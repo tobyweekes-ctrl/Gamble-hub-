@@ -29,6 +29,14 @@ const UI = (() => {
     const root = $('#modal-root');
     root.innerHTML = `<div class="modal-bg" data-act="closeModal"><div class="modal ${cls || ''}"><button class="x" data-act="closeModal">✕</button>${html}</div></div>`;
   }
+  function ask(msg, yes) {
+    return new Promise(res => {
+      const el = document.createElement('div'); el.className = 'ask-bg';
+      el.innerHTML = `<div class="ask"><p>${esc(msg)}</p><div class="btnrow center"><button class="btn primary" data-a="1">${esc(yes || 'Yes')}</button><button class="btn" data-a="0">Cancel</button></div></div>`;
+      el.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b && e.target !== el) return; e.stopPropagation(); el.remove(); res(!!(b && b.dataset.a === '1')); });
+      document.body.appendChild(el);
+    });
+  }
   function closeModal() { $('#modal-root').innerHTML = ''; }
   ACT.closeModal = (d, el, e) => { if (el && el.classList.contains('modal-bg') && e && e.target !== el) return; closeModal(); };
 
@@ -245,10 +253,10 @@ const UI = (() => {
   ACT.sortRoster = d => { st.sort = d.k; go('roster', d.tid); };
   CHG.rosterTeam = el => go('roster', el.value);
   ACT.team = d => go('roster', d.tid);
-  ACT.release = d => {
+  ACT.release = async d => {
     const p = L.P(+d.id);
     if (L.roster(G().userTid).length <= L.ROSTER_MIN) return toast(`You need at least ${L.ROSTER_MIN} players.`, 'bad');
-    if (!confirm(`Release ${p.name}? ${p.sal > L.MIN_SAL * 1.5 ? 'Half his salary (' + U.money(p.sal * 0.5) + ') stays on your books as dead money this season.' : ''}`)) return;
+    if (!(await ask(`Release ${p.name}? ${p.sal > L.MIN_SAL * 1.5 ? 'Half his salary (' + U.money(p.sal * 0.5) + ') stays on your books as dead money this season.' : ''}`, 'Release'))) return;
     L.release(p.id); render(); toast(`${p.name} released.`);
   };
 
@@ -390,5 +398,5 @@ const UI = (() => {
   document.addEventListener('change', e => { const el = e.target.closest('[data-chg]'); if (el && CHG[el.dataset.chg]) CHG[el.dataset.chg](el, e); });
   document.addEventListener('input', e => { const el = e.target.closest('[data-inp]'); if (el && CHG[el.dataset.inp]) CHG[el.dataset.inp](el, e); });
 
-  return { st, ACT, CHG, VIEWS, render, go, shell, modal, closeModal, toast, logo, head, ovr, plink, tlink, injTag, perGame, rec, boxScore, playerModal, poLabel, $ };
+  return { ask, st, ACT, CHG, VIEWS, render, go, shell, modal, closeModal, toast, logo, head, ovr, plink, tlink, injTag, perGame, rec, boxScore, playerModal, poLabel, $ };
 })();

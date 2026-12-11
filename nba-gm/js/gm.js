@@ -237,22 +237,26 @@
       <label>Trade AI ${sel('tradeDiff', [['easy', 'Generous'], ['normal', 'Realistic'], ['hard', 'Tough negotiators']])}</label>
       <label>Live match default speed ${sel('liveSpeed', [['1', 'Slow'], ['2', 'Normal'], ['4', 'Fast'], ['hl', 'Highlights only']])}</label>
       </div><h3>Save data</h3><div class="btnrow">
-      <button class="btn" data-act="save">💾 Save now</button><button class="btn" data-act="exportSave">⬇ Export save file</button>
-      <label class="btn">⬆ Import save<input type="file" accept=".json" data-chg="importSave" hidden></label>
+      <button class="btn" data-act="save">💾 Save now</button><button class="btn" data-act="exportSave">⬇ Export save</button><button class="btn" data-act="importPaste">⬆ Paste save</button>
+      <label class="btn">⬆ Import file<input type="file" accept=".json" data-chg="importSave" hidden></label>
       <button class="btn danger" data-act="newGameConfirm">Start a new game</button></div>
       <div class="muted small">The game autosaves to this browser after every sim. Export to keep a backup or move it to another device.</div>
       <h3>About the data</h3><div class="muted small">Rosters, contracts and injuries: ESPN, ${G().season - 1}-${String(G().season).slice(2)} season. Ratings are derived from real Basketball-Reference stats (2025-26 + 2026-27 to date: BPM, usage, shooting splits, rate stats), mapped onto a 2K-style 0–99 scale. Draft prospects are fictional.</div></div>`;
   };
   CHG.setting = el => { G().settings[el.dataset.k] = el.value; L.save(); toast('Saved.'); };
   ACT.exportSave = () => {
-    const blob = new Blob([L.exportSave()], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `nba-gm-${L.team(G().userTid).abbr}-${G().season}.json`; a.click();
+    modal(`<h2>Export save</h2><div class="muted small">Copy this text and keep it somewhere safe. Paste it into “Import save” to restore.</div><textarea id="exp-txt" class="savebox" readonly>${esc(L.exportSave())}</textarea><div class="btnrow"><button class="btn primary" data-act="copySave">Copy to clipboard</button></div>`);
   };
+  ACT.copySave = async () => { const t = document.getElementById('exp-txt'); try { await navigator.clipboard.writeText(t.value); toast('Copied!', 'good'); } catch (e) { t.select(); toast('Select-all is done — press Ctrl/Cmd+C to copy.'); } };
+  ACT.importPaste = () => {
+    modal(`<h2>Import save</h2><div class="muted small">Paste a previously exported save.</div><textarea id="imp-txt" class="savebox"></textarea><div class="btnrow"><button class="btn primary" data-act="doImport">Import</button></div>`);
+  };
+  ACT.doImport = () => { try { L.load(document.getElementById('imp-txt').value.trim()); L.save(); closeModal(); go('home'); toast('Save imported.', 'good'); } catch (e) { toast('That text is not a valid save.', 'bad'); } };
   CHG.importSave = el => {
     const f = el.files[0]; if (!f) return;
     const rd = new FileReader(); rd.onload = () => { try { L.load(rd.result); L.save(); go('home'); toast('Save imported.', 'good'); } catch (e) { toast('Could not read that file.', 'bad'); } }; rd.readAsText(f);
   };
-  ACT.newGameConfirm = () => { if (confirm('Start a new game? Your current save will be overwritten.')) { L.wipe(); App.newGameScreen(); } };
+  ACT.newGameConfirm = async () => { if (await UI.ask('Start a new game? Your current save will be overwritten.', 'Start new game')) { L.wipe(); App.newGameScreen(); } };
   ACT.save = () => { const ok = L.save(); toast(ok ? 'Game saved.' : 'Save failed (storage full?) — try exporting.', ok ? 'good' : 'bad'); };
 
   // ---------- sim controls ----------

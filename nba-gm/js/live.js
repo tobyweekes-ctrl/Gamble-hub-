@@ -386,7 +386,7 @@ const Live = (() => {
   ACT.lvSubs = async () => {
     if (S.popResolve) { if (S.popKind === 'talk') S.popResolve('subs'); return; }
     const was = S.paused; S.paused = true; await popup(subsHtml(), null, 'subs'); S.paused = was; if (!was && S.resume) { S.resume(); S.resume = null; } renderLineups(); };
-  ACT.lvSimEnd = () => { if (confirm('Simulate the rest of the game instantly? Remaining clutch moments will be auto-resolved.')) { S.simEnd = true; S.timelapse = true; S.paused = false; if (S.resume) { S.resume(); S.resume = null; } } };
+  ACT.lvSimEnd = async () => { if (await UI.ask('Simulate the rest of the game instantly? Remaining clutch moments will be auto-resolved.', 'Sim to end')) { S.simEnd = true; S.timelapse = true; S.paused = false; if (S.resume) { S.resume(); S.resume = null; } } };
   ACT.lvPick = d => { ACT.lvSubs(); };
 
   function onKey(e) {

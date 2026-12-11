@@ -745,7 +745,7 @@ const L = (() => {
     G = JSON.parse(raw); rebuildMap(); return G;
   }
   function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
-  function wipe() { localStorage.removeItem(SAVE_KEY); G = null; }
+  function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } G = null; }
   function exportSave() { const s = Object.assign({}, G); delete s.pmap; delete s.byDay; return JSON.stringify(s); }
 
   return {
