@@ -4,6 +4,9 @@ const Live = (() => {
   const esc = U.esc;
   let S = null;
   const W = 940, H = 500, SC = 10; // 10px per foot
+  const DPR = Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+  // idle 'breathing' movement so players never look frozen between possessions
+  const sway = (a, now) => a.tx == null && S && !S.paused ? [Math.sin(now / 620 + a.pid * 1.7) * 2.6, Math.cos(now / 830 + a.pid * 0.9) * 1.8] : [0, 0];
 
   // ---------- setup ----------
   function start(gm) {
@@ -37,7 +40,7 @@ const Live = (() => {
       <div class="lv-score" id="lv-score"></div>
       <div class="lv-main">
         <div class="lv-left" id="lv-left"></div>
-        <div class="lv-center"><canvas id="lv-canvas" width="${W}" height="${H}"></canvas><div class="lv-banner" id="lv-banner"></div><div class="lv-pop" id="lv-pop"></div></div>
+        <div class="lv-center"><canvas id="lv-canvas" width="${W * DPR}" height="${H * DPR}" style="width:${W}px"></canvas><div class="lv-banner" id="lv-banner"></div><div class="lv-pop" id="lv-pop"></div></div>
         <div class="lv-right"><div class="tabs sm"><a data-act="lvTab" data-t="feed" class="on">Commentary</a><a data-act="lvTab" data-t="box">Box score</a></div><div id="lv-feed" class="lv-feed"></div></div>
       </div>
       <div class="lv-controls" id="lv-controls"></div></div>`;
@@ -120,6 +123,7 @@ const Live = (() => {
   function draw(now) {
     const c = S.ctx;
     c.save();
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
     // floor
     const grd = c.createLinearGradient(0, 0, W, 0); grd.addColorStop(0, '#c98d55'); grd.addColorStop(0.5, '#d9a066'); grd.addColorStop(1, '#c98d55');
     c.fillStyle = grd; c.fillRect(0, 0, W, H);
@@ -154,7 +158,7 @@ const Live = (() => {
     // players
     const acts = Object.values(S.actors).sort((a, b) => a.y - b.y);
     for (const a of acts) {
-      const x = a.x * SC, y = a.y * SC, col = S.colors[a.side];
+      const sw = sway(a, now), x = a.x * SC + sw[0], y = a.y * SC + sw[1], col = S.colors[a.side];
       const p = P(a.pid);
       c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(x + 2, y + 4, 13, 7, 0, 0, Math.PI * 2); c.fill();
       c.fillStyle = col; c.beginPath(); c.arc(x, y, 13, 0, Math.PI * 2); c.fill();
@@ -164,7 +168,8 @@ const Live = (() => {
       c.font = '600 11px Inter, system-ui, sans-serif'; c.fillStyle = 'rgba(0,0,0,0.75)'; c.fillText(nm(a.pid), x + 1, y + 25); c.fillStyle = '#fff'; c.fillText(nm(a.pid), x, y + 24);
     }
     // ball
-    const bxp = S.ball.x * SC, byp = S.ball.y * SC - S.ball.h * SC;
+    const hs = S.holder != null && !S.flight && S.actors[S.holder] ? sway(S.actors[S.holder], now) : [0, 0];
+    const bxp = S.ball.x * SC + hs[0], byp = S.ball.y * SC - S.ball.h * SC + hs[1];
     c.fillStyle = 'rgba(0,0,0,0.3)'; c.beginPath(); c.ellipse(S.ball.x * SC, S.ball.y * SC + 3, 6, 3, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#ff7a1a'; c.beginPath(); c.arc(bxp, byp, 6 + S.ball.h * 0.25, 0, Math.PI * 2); c.fill(); c.strokeStyle = '#5a2a00'; c.lineWidth = 1.2; c.stroke();
     // floats

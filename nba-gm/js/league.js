@@ -1,9 +1,11 @@
 // ---------- League state: schedule, standings, stats, trades, draft, playoffs, offseason ----------
 const L = (() => {
-  const CAP = 165000000, TAX = 201000000, APRON = 222000000, MIN_SAL = 1272870;
+  const CAP = 165000000, TAX = 201000000, APRON1 = 209700000, APRON2 = 222000000, APRON = APRON2, MIN_SAL = 1272870;
   const ROSTER_MAX = 18, ROSTER_MIN = 13;
   const SAVE_KEY = 'nbagm_save_v1';
   let G = null;
+  let stCache = null, stVer = 0;
+  const bump = () => { stVer++; };
 
   // ---------- basic access ----------
   const team = tid => G.teams[tid];
@@ -22,10 +24,10 @@ const L = (() => {
     G = {
       v: 1, season: D.season, start: (D.season - 1) + '-10-20', userTid, day: 0, phase: 'regular',
       teams: D.teams.map(t => Object.assign(t, { tactics: { pace: 0, focus: 'balanced', def: 'man', dbl: false }, rotation: null, autoRot: true, dead: 0 })),
-      players: D.players.map(p => Object.assign(p, { st: {}, morale: 70, tradedDay: -99 })),
+      players: D.players.map(p => Object.assign(p, { st: {}, mood: 65, tradedDay: -99, signedDay: -99 })),
       games: [], news: [], history: [], picks: [], nextPid: D.players.length + 1, scoutPts: 8, scoutLevel: 2,
       settings: Object.assign({ clutch: 'normal', autoplayUser: false }, opts || {}),
-      dropped: [],
+      dropped: [], inbox: [], offers: [], transactions: [], board: [], tstats: {}, v: 2,
     };
     G.teams[userTid].autoRot = false;
     G.teams.forEach((t, i) => t.rotation = autoRotation(i));
@@ -33,7 +35,8 @@ const L = (() => {
     genSchedule();
     genPicks(G.season); genPicks(G.season + 1);
     G.draftClass = genDraftClass(G.season);
-    rebuildMap();
+    rebuildMap(); bump();
+    if (typeof X !== 'undefined') X.newSeasonSetup(true);
     news(`Welcome, GM of the ${team(userTid).full}! The ${D.seasonLabel} season tips off ${U.fmtDate(G.start, { month: 'long', day: 'numeric' })}.`, 'big');
     return G;
   }
@@ -168,6 +171,7 @@ const L = (() => {
 
   // ---------- standings ----------
   function standings() {
+    if (stCache && stCache.ver === stVer && stCache.g === G) return stCache.rec;
     const rec = G.teams.map((t, i) => ({ tid: i, w: 0, l: 0, hw: 0, hl: 0, aw: 0, al: 0, cw: 0, cl: 0, dw: 0, dl: 0, pf: 0, pa: 0, streak: 0, l10: [] }));
     for (const g of G.games) {
       if (!g.played || g.po) continue;
@@ -182,6 +186,7 @@ const L = (() => {
       upd(H, hw, true); upd(A, !hw, false);
     }
     rec.forEach(r => { r.pct = r.w + r.l ? r.w / (r.w + r.l) : 0; r.diff = r.w + r.l ? (r.pf - r.pa) / (r.w + r.l) : 0; });
+    stCache = { ver: stVer, g: G, rec };
     return rec;
   }
   function confRank(conf, st) {
@@ -201,7 +206,7 @@ const L = (() => {
     }, opts || {}));
   }
   function applyResult(g, res) {
-    g.played = true; g.hs = res.hs; g.as = res.as; g.ot = res.ot; g.qs = res.q;
+    g.played = true; g.hs = res.hs; g.as = res.as; g.ot = res.ot; g.qs = res.q; bump();
     const sk = g.po ? 'p' + G.season : String(G.season);
     res.box.forEach((lines, side) => {
       const tid = side === 0 ? g.h : g.a;
@@ -211,6 +216,10 @@ const L = (() => {
         if (l.sec > 0) { s.g++; for (const k of GameSim.BOX_KEYS) s[k] += l[k]; s.gs += l.gs; }
         s.tid = tid;
       });
+      const ts = (G.tstats[sk] = G.tstats[sk] || {}), T0 = ts[tid] = ts[tid] || { g: 0, pts: 0, opp: 0, fgm: 0, fga: 0, tpm: 0, tpa: 0, ftm: 0, fta: 0, orb: 0, drb: 0, ast: 0, stl: 0, blk: 0, tov: 0, oreb: 0, ofga: 0, ofgm: 0, otpa: 0, otpm: 0, otov: 0 };
+      T0.g++;
+      lines.forEach(l => { for (const k of ['pts', 'fgm', 'fga', 'tpm', 'tpa', 'ftm', 'fta', 'orb', 'drb', 'ast', 'stl', 'blk', 'tov']) T0[k] += l[k]; });
+      res.box[1 - side].forEach(l => { T0.opp += l.pts; T0.ofga += l.fga; T0.ofgm += l.fgm; T0.otpa += l.tpa; T0.otpm += l.tpm; T0.otov += l.tov; T0.oreb += l.orb + l.drb; });
     });
     // compact box: keep all for user games, top line otherwise (full box kept while recent)
     g.box = res.box.map(lines => lines.filter(l => l.sec > 0).map(l => [l.pid, l.sec, l.pts, l.fgm, l.fga, l.tpm, l.tpa, l.ftm, l.fta, l.orb, l.drb, l.ast, l.stl, l.blk, l.tov, l.pf, l.pm, l.gs]));
@@ -252,8 +261,9 @@ const L = (() => {
   function endDay() {
     // weekly scouting points
     if (G.phase === 'regular' && G.day % 7 === 6) G.scoutPts += [1, 1, 2, 3][G.scoutLevel] || 2;
-    // morale drift, AI moves
-    if (G.phase === 'regular' && G.day < G.deadlineDay && U.chance(0.05)) aiTrade();
+    // trades, morale, development, events
+    if (typeof T !== 'undefined') T.daily();
+    if (typeof X !== 'undefined') X.daily();
     G.day++;
     if (G.phase === 'regular' && G.day > G.lastRegDay) { startPlayoffs(); }
     else if (G.phase === 'playoffs') playoffDay();
@@ -269,34 +279,8 @@ const L = (() => {
     if (p.age >= 31) s *= Math.max(0.45, 1 - (p.age - 30) * 0.08);
     return Math.max(MIN_SAL, Math.round(s / 10000) * 10000);
   }
-  function playerValue(p, tid) {
-    const f = p.age <= 20 ? 0.65 : p.age <= 22 ? 0.5 : p.age <= 24 ? 0.3 : p.age <= 26 ? 0.12 : 0;
-    const eff = p.ovr + (p.pot - p.ovr) * f;
-    let v = Math.pow(Math.max(0, eff - 55) / 10, 2.6);
-    if (p.age > 30) v *= Math.max(0.3, 1 - (p.age - 30) * 0.1);
-    const surplus = (marketSalary(p) - p.sal) / 1e6;
-    v += surplus * Math.min(p.yrs, 3) * 0.06;
-    if (p.inj && p.inj.games > 20) v *= 0.75;
-    // rebuilding teams prefer youth, contenders prefer present
-    if (tid != null && tid >= 0) {
-      const st = standings()[tid];
-      const contend = st.w + st.l > 10 ? st.pct > 0.55 : teamOvr(tid) >= 80;
-      if (contend && p.age >= 27) v *= 1.08;
-      if (!contend && p.age <= 24) v *= 1.1;
-      if (!contend && p.age >= 30) v *= 0.85;
-    }
-    return Math.max(0.05, v);
-  }
-  function pickValue(pk) {
-    const st = standings();
-    const r = st[pk.orig];
-    const games = r.w + r.l;
-    const pct = games > 8 ? r.pct : (teamOvr(pk.orig) - 70) / 20;
-    const projPick = U.clamp(Math.round(1 + (pct) * 29), 1, 30);
-    let v = pk.round === 1 ? interp([[1, 14], [3, 10], [5, 8], [10, 5], [15, 3.5], [20, 2.6], [30, 1.6]], projPick) : 0.4;
-    if (pk.season > G.season) v *= 0.85;
-    return v;
-  }
+  const playerValue = (p, tid) => T.playerValue(p, tid);
+  const pickValue = (pk, tid) => T.pickValue(pk, tid);
   function teamOvr(tid) {
     const r = roster(tid).filter(healthy).sort((a, b) => b.ovr - a.ovr).slice(0, 10);
     const w = [0.18, 0.16, 0.14, 0.12, 0.1, 0.08, 0.07, 0.06, 0.05, 0.04];
@@ -307,53 +291,12 @@ const L = (() => {
     if (G.phase === 'regular') return G.day <= G.deadlineDay;
     return G.phase !== 'playoffs';
   }
-  function evaluateTrade(a, b, aPids, bPids, aPicks, bPicks) {
-    // a = proposer (user), b = AI. returns {ok, reason, give, get}
-    const out = { ok: false, reason: '' };
-    if (!tradeAllowed()) { out.reason = 'The trade deadline has passed.'; return out; }
-    if (!aPids.length && !bPids.length && !aPicks.length && !bPicks.length) { out.reason = 'Add players or picks.'; return out; }
-    const aSalOut = aPids.reduce((s, id) => s + P(id).sal, 0), bSalOut = bPids.reduce((s, id) => s + P(id).sal, 0);
-    const aAfter = payroll(a) - aSalOut + bSalOut, bAfter = payroll(b) - bSalOut + aSalOut;
-    const rsA = roster(a).length - aPids.length + bPids.length, rsB = roster(b).length - bPids.length + aPids.length;
-    if (rsA > ROSTER_MAX) { out.reason = `You would have ${rsA} players (max ${ROSTER_MAX}). Release someone first.`; return out; }
-    if (rsB > ROSTER_MAX) { out.reason = `${team(b).abbr} would have too many players (${rsB}).`; return out; }
-    if (rsB < ROSTER_MIN - 1) { out.reason = `${team(b).abbr} would not have enough players.`; return out; }
-    if (aAfter > CAP && bSalOut > aSalOut * 1.25 + 250000) { out.reason = `Salary mismatch: you're over the cap, so incoming salary (${U.money(bSalOut)}) can't exceed 125% of outgoing (${U.money(aSalOut)}) + $250K.`; return out; }
-    if (bAfter > CAP && aSalOut > bSalOut * 1.25 + 250000) { out.reason = `Salary mismatch: ${team(b).abbr} are over the cap and can't take back ${U.money(aSalOut)} for ${U.money(bSalOut)}.`; return out; }
-    const recent = [...aPids, ...bPids].map(P).find(p => G.day - p.tradedDay < 14 && G.phase === 'regular');
-    if (recent) { out.reason = `${recent.name} was traded recently and can't be moved again yet.`; return out; }
-    const get = aPids.reduce((s, id) => s + playerValue(P(id), b), 0) + aPicks.reduce((s, pk) => s + pickValue(pk), 0);
-    let give = bPids.reduce((s, id) => s + playerValue(P(id), b), 0) + bPicks.reduce((s, pk) => s + pickValue(pk), 0);
-    // AI values its own stars a little more; and roster-filler cost
-    give *= 1.06 + (G.settings.tradeDiff === 'hard' ? 0.1 : G.settings.tradeDiff === 'easy' ? -0.05 : 0);
-    give += 0.2;
-    out.get = get; out.give = give;
-    out.ratio = get / Math.max(0.01, give);
-    if (get >= give) { out.ok = true; out.reason = U.pick([`${team(b).abbr} accept the deal.`, `"We have a deal." — ${team(b).abbr} front office`]); }
-    else if (out.ratio > 0.85) out.reason = `${team(b).abbr}: "We're close. Add a little more value."`;
-    else if (out.ratio > 0.6) out.reason = `${team(b).abbr}: "Not enough for us — we'd need significantly more."`;
-    else out.reason = `${team(b).abbr}: "That's not a serious offer."`;
-    return out;
-  }
-  function executeTrade(a, b, aPids, bPids, aPicks, bPicks) {
-    aPids.forEach(id => { const p = P(id); p.tid = b; p.tradedDay = G.day; });
-    bPids.forEach(id => { const p = P(id); p.tid = a; p.tradedDay = G.day; });
-    aPicks.forEach(pk => pk.owner = b); bPicks.forEach(pk => pk.owner = a);
-    [a, b].forEach(tid => { if (!team(tid).autoRot) sanitizeRotation(tid); else team(tid).rotation = autoRotation(tid); });
-    const desc = (pids, picks) => [...pids.map(id => P(id).name), ...picks.map(pickLabel)].join(', ') || 'nothing';
-    news(`TRADE: ${team(a).abbr} send ${desc(aPids, aPicks)} to ${team(b).abbr} for ${desc(bPids, bPicks)}.`, 'big');
-  }
-  function aiTrade() {
-    // occasional AI-to-AI trade for a living league
-    const tids = U.shuffle(G.teams.map((t, i) => i).filter(i => i !== G.userTid));
-    const a = tids[0], b = tids[1];
-    const pa = U.pick(roster(a).filter(p => p.ovr >= 70 && p.ovr < 88));
-    if (!pa) return;
-    const va = playerValue(pa, b);
-    const cands = roster(b).filter(p => Math.abs(p.sal - pa.sal) < pa.sal * 0.25 + 2e6 && p.ovr < 88);
-    const pb = cands.find(p => { const vb = playerValue(p, a); return vb > va * 0.85 && vb < va * 1.15 && playerValue(pa, b) > vb * 0.95; });
-    if (!pb) return;
-    executeTrade(a, b, [pa.id], [pb.id], [], []);
+  const evaluateTrade = (...a) => T.evaluate(...a);
+  const executeTrade = (...a) => T.execute(...a);
+  function inbox(type, title, body, data) {
+    G.inbox = G.inbox || [];
+    G.inbox.unshift(Object.assign({ id: 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), day: G.day, date: G.phase === 'regular' || G.phase === 'playoffs' ? dateOf(G.day) : null, season: G.season, type, title, body, read: false }, data || {}));
+    if (G.inbox.length > 150) G.inbox.length = 150;
   }
 
   // ---------- picks ----------
@@ -390,7 +333,7 @@ const L = (() => {
     const p = {
       id, espn: 0, name: U.pick(FIRST) + ' ' + U.pick(LAST), pos, age, hgt, wgt: Math.round(180 + (hgt - 72) * 6.5 + U.r(-10, 15)), jersey: '', exp: 0,
       college: U.pick(SCHOOLS), ovr, pot, a: makeAttrs(pos, ovr, hgt), usg: Math.round(usg * 10) / 10,
-      t3: U.clamp(0.42 - (hgt - 77) * 0.06 + U.r(-0.1, 0.1), 0.02, 0.6), ftr: U.r(0.15, 0.4), sal: 0, yrs: 0, inj: null, real: null, st: {}, morale: 70, tradedDay: -99,
+      t3: U.clamp(0.42 - (hgt - 77) * 0.06 + U.r(-0.1, 0.1), 0.02, 0.6), ftr: U.r(0.15, 0.4), sal: 0, yrs: 0, inj: null, real: null, st: {}, mood: 65, tradedDay: -99, signedDay: -99,
       tid: forFA ? -1 : -2, draftYear: season,
     };
     p.first = p.name.split(' ')[0]; p.last = p.name.split(' ').slice(1).join(' ');
@@ -399,6 +342,7 @@ const L = (() => {
     p.sc = { err: 7, perr: 9, eo: Math.round(ovr + U.gauss(0, 4)), ep: Math.round(pot + U.gauss(0, 6)), mo: 0, mp: 0, times: 0 };
     p.sc.mo = Math.round(ovr + U.gauss(0, err)); p.sc.mp = Math.round(pot + U.gauss(0, err + 2));
     p.sc.uo = Math.round(ovr + U.gauss(0, p.sc.err)); p.sc.up = Math.round(pot + U.gauss(0, p.sc.perr));
+    if (typeof X !== 'undefined') X.enrichProspect(p);
     return p;
   }
   function genDraftClass(season) {
@@ -431,6 +375,7 @@ const L = (() => {
     G.poDay = G.day + 2;
     news(`The regular season is over! Play-in tournament begins ${U.fmtDate(dateOf(G.poDay))}.`, 'big');
     awardsRegular(st);
+    if (typeof X !== 'undefined') X.combine();
     G.day = G.poDay;
     schedulePlayinGames();
   }
@@ -518,6 +463,8 @@ const L = (() => {
     h.userRec = `${st[G.userTid].w}-${st[G.userTid].l}`;
     if (!G.history.includes(h)) G.history.push(h);
     news(`🏆 The ${team(champ).full} are NBA champions!`, champ === G.userTid ? 'good' : 'big');
+    roster(champ).forEach(p => { p.aw = p.aw || []; p.aw.push({ s: G.season, t: 'NBA Champion' }); });
+    X.seasonReview();
     startOffseason();
   }
   function awardsRegular(st) {
@@ -528,11 +475,13 @@ const L = (() => {
     const roy = pool.filter(p => p.exp === 0).sort((a, b) => score(b) - score(a))[0];
     const dscore = p => { const s = p.st[sk]; if (!s || s.g < 50) return -1; return (s.stl * 1.4 + s.blk * 1.4 + s.drb * 0.3) / s.g + (p.a.pd + p.a.id) / 40 + st[p.tid].pct * 3; };
     const dpoy = pool.slice().sort((a, b) => dscore(b) - dscore(a))[0];
-    const h = { season: G.season, mvp: mvp && mvp.id, roy: roy && roy.id, dpoy: dpoy && dpoy.id };
-    G.history.push(h);
+    let h = G.history.find(x => x.season === G.season);
+    if (!h) { h = { season: G.season }; G.history.push(h); }
+    Object.assign(h, { mvp: mvp && mvp.id, roy: roy && roy.id, dpoy: dpoy && dpoy.id });
     if (mvp) news(`${mvp.name} (${team(mvp.tid).abbr}) is named MVP.`, 'big');
     if (dpoy) news(`${dpoy.name} (${team(dpoy.tid).abbr}) wins Defensive Player of the Year.`, 'big');
     if (roy) news(`${roy.name} (${team(roy.tid).abbr}) wins Rookie of the Year.`, 'big');
+    X.awards(h, st);
   }
 
   // ---------- offseason ----------
@@ -585,8 +534,12 @@ const L = (() => {
     const nv = U.clamp(p.ovr + d, 40, 99);
     const delta = nv - p.ovr;
     p.ovr = nv;
-    for (const k in p.a) { if (k === 'ath' && p.age > 28) p.a[k] = U.clamp(p.a[k] - U.ri(1, 4), 25, 99); else p.a[k] = U.clamp(p.a[k] + Math.round(delta * U.r(0.4, 1.3)), 25, 99); }
+    const fw = (typeof X !== 'undefined') ? X.focusWeights(p.focus) : {};
+    for (const k in p.a) { if (k === 'ath' && p.age > 28) p.a[k] = U.clamp(p.a[k] - U.ri(1, 4), 25, 99); else p.a[k] = U.clamp(p.a[k] + Math.round(delta * U.r(0.4, 1.3) * (delta > 0 ? (fw[k] || 1) : 1 / (fw[k] || 1))), 25, 99); }
+    if (p.focus && p.focus !== 'balanced' && delta >= 0 && fw) for (const k in fw) if (fw[k] > 1 && U.chance(0.6)) p.a[k] = U.clamp(p.a[k] + 1, 25, 99);
+    p.hist = p.hist || []; p.hist.push({ s: G.season, ovr: nv, pot: 0, age: p.age });
     if (p.age <= 24) p.pot = U.clamp(Math.round(p.pot + U.gauss(0, 2.5)), p.ovr, 99); else p.pot = Math.max(p.ovr, Math.min(p.pot, p.ovr + Math.max(0, 27 - p.age) * 2));
+    p.hist[p.hist.length - 1].pot = p.pot;
     if (p.inj) p.inj = null;
     p.usg = U.clamp(p.usg + delta * 0.35, 9, 38);
   }
@@ -596,7 +549,9 @@ const L = (() => {
     const p = P(pid);
     p.tid = slot.owner; p.exp = 0;
     p.sal = slot.round === 1 ? Math.round(ROOKIE_SCALE[slot.pick - 1] * 1e6) : MIN_SAL;
-    p.yrs = slot.round === 1 ? 5 : 3; // incl. the season about to roll over p.draft = { year: G.season, pick: slot.pick, round: slot.round, tid: slot.owner };
+    p.yrs = slot.round === 1 ? 5 : 3; // incl. the season about to roll over
+    p.draft = { year: G.season, pick: slot.pick, round: slot.round, tid: slot.owner };
+    p.signedDay = -99; p.mood = 70;
     p.jersey = String(U.ri(0, 99));
     slot.pid = pid;
     const pk = G.picks.find(x => x.season === G.season && x.round === slot.round && x.orig === slot.orig); if (pk) pk.used = true;
@@ -606,7 +561,13 @@ const L = (() => {
   function aiDraftPick() {
     const slot = G.draft.order[G.draft.idx];
     const pool = prospects();
-    const best = pool.map(p => ({ p, v: p.sc.mp * 0.65 + p.sc.mo * 0.35 + U.gauss(0, 2.5) })).sort((a, b) => b.v - a.v)[0];
+    if (slot.owner === G.userTid && G.board && G.board.length) {
+      const id = G.board.find(id => P(id) && P(id).tid === -2);
+      if (id) { draftPlayer(id); return slot; }
+    }
+    const mine = slot.owner === G.userTid;
+    const need = {}; roster(slot.owner).forEach(p => need[p.pos] = (need[p.pos] || 0) + (p.ovr >= 75 ? 1.5 : 1));
+    const best = pool.map(p => ({ p, v: (mine ? p.sc.up * 0.65 + p.sc.uo * 0.35 : p.sc.mp * 0.65 + p.sc.mo * 0.35 + U.gauss(0, 2.5)) - (mine ? 0 : Math.max(0, (need[p.pos] || 0) - 2) * 0.8) })).sort((a, b) => b.v - a.v)[0];
     if (best) draftPlayer(best.p.id);
     else G.draft.idx++;
     return slot;
@@ -623,16 +584,18 @@ const L = (() => {
   }
   function prefYears(p) { return p.age < 26 ? 4 : p.age < 29 ? 3 : p.age < 32 ? 2 : 1; }
   function askFor(p) { return { sal: Math.round(marketSalary(p) * U.r(0.95, 1.12) / 10000) * 10000, yrs: prefYears(p) }; }
-  function offerAccepted(p, sal, yrs) {
+  // mood multiplier on what a player wants from his current team (re-sign / extension)
+  function moodMult(p) { const m = p.mood ?? 65; return m >= 80 ? 0.92 : m >= 60 ? 1 : m >= 40 ? 1.1 : m >= 25 ? 1.25 : 99; }
+  function offerAccepted(p, sal, yrs, own) {
     const ask = p.ask || askFor(p);
-    const mult = 1 + Math.abs(yrs - ask.yrs) * 0.05;
+    const mult = (1 + Math.abs(yrs - ask.yrs) * 0.05) * (own ? moodMult(p) : 1);
     return sal >= ask.sal * mult;
   }
   function resign(pid, sal, yrs) {
     const p = P(pid);
-    if (!offerAccepted(p, sal, yrs)) return false;
+    if (!offerAccepted(p, sal, yrs, p.tid === G.userTid)) return false;
     p.sal = sal; p.yrs = yrs + 1; // +1: decremented at new season rollover
-    p.resigned = true;
+    p.resigned = true; p.signedDay = G.day; p.offSigned = true; p.mood = Math.max(p.mood ?? 65, 65);
     G.expiring = G.expiring.filter(id => id !== pid);
     news(`${p.name} re-signs with the ${team(p.tid).full}: ${yrs} yr / ${U.money(sal)} per year.`, p.tid === G.userTid ? 'good' : 'info');
     return true;
@@ -650,6 +613,7 @@ const L = (() => {
     G.phase = 'fa';
     G.faDay = 0;
     news('Free agency is open!', 'big');
+    T.offseasonActivity(12);
   }
   const freeAgents = () => G.players.filter(p => p.tid === -1 && !p.retired);
   function canSign(tid, sal) {
@@ -661,7 +625,7 @@ const L = (() => {
     const p = P(pid);
     const why = canSign(tid, sal); if (why) return why;
     if (tid === G.userTid && !offerAccepted(p, sal, yrs)) return `${p.name} rejects the offer. He's asking ~${U.money(p.ask.sal)} for ${p.ask.yrs} yr.`;
-    p.tid = tid; p.sal = sal; p.yrs = G.phase === 'fa' ? yrs + 1 : yrs; p.tradedDay = G.day;
+    p.tid = tid; p.sal = sal; p.yrs = G.phase === 'fa' ? yrs + 1 : yrs; p.signedDay = G.day; p.offSigned = G.phase !== 'regular'; p.mood = 68; p.tradeReq = false; p.block = false;
     if (!team(tid).autoRot) sanitizeRotation(tid);
     news(`${team(tid).full} sign ${p.name} (${p.ovr} OVR): ${yrs} yr / ${U.money(sal)}.`, tid === G.userTid ? 'good' : 'info');
     return null;
@@ -702,7 +666,8 @@ const L = (() => {
     G.season++;
     G.start = (G.season - 1) + '-10-20';
     G.day = 0; G.phase = 'regular';
-    G.players.forEach(p => { if (p.tid >= 0) { p.yrs = Math.max(1, p.yrs - 1); p.exp = (p.exp || 0) + (p.st[String(G.season - 1)] ? 1 : 0); p.resigned = false; } });
+    G.players.forEach(p => { if (p.tid >= 0) { p.yrs = Math.max(1, p.yrs - 1); p.exp = (p.exp || 0) + (p.st[String(G.season - 1)] ? 1 : 0); p.resigned = false; if (p.nextSal) { p.sal = p.nextSal; delete p.nextSal; } } p.signedDay = p.offSigned ? 26 : -99; p.offSigned = false; p.tradedDay = -99; });
+    G.offers = []; G.board = [];
     // reset remaining FA contracts
     G.players.filter(p => p.tid === -1).forEach(p => { p.ask = askFor(p); });
     G.teams.forEach(t => t.dead = 0);
@@ -714,7 +679,8 @@ const L = (() => {
     G.players = G.players.filter(p => !(p.tid === -3 && !p.st[String(G.season - 1)] && !p.st[String(G.season - 2)]));
     G.draftClass = genDraftClass(G.season);
     G.teams.forEach((t, i) => { if (t.autoRot || i !== G.userTid) t.rotation = autoRotation(i); else sanitizeRotation(i); });
-    rebuildMap();
+    rebuildMap(); bump();
+    X.newSeasonSetup(false);
     news(`The ${G.season - 1}-${String(G.season).slice(2)} season begins!`, 'big');
   }
   function release(pid) {
@@ -742,14 +708,20 @@ const L = (() => {
   function load(json) {
     const raw = json || localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    G = JSON.parse(raw); rebuildMap(); return G;
+    G = JSON.parse(raw); migrate(); rebuildMap(); bump(); return G;
+  }
+  function migrate() {
+    G.inbox = G.inbox || []; G.offers = G.offers || []; G.transactions = G.transactions || []; G.board = G.board || []; G.tstats = G.tstats || {};
+    G.players.forEach(p => { if (p.mood == null) p.mood = p.morale != null ? p.morale : 65; delete p.morale; if (p.signedDay == null) p.signedDay = -99; if (p.tid === -2 && typeof X !== 'undefined') X.enrichProspect(p); });
+    if (!G.owner && typeof X !== 'undefined') X.newSeasonSetup(true, true);
+    G.v = 2;
   }
   function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
   function wipe() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } G = null; }
   function exportSave() { const s = Object.assign({}, G); delete s.pmap; delete s.byDay; return JSON.stringify(s); }
 
   return {
-    get G() { return G; }, CAP, TAX, APRON, MIN_SAL, ROSTER_MAX, ROSTER_MIN,
+    get G() { return G; }, CAP, TAX, APRON, APRON1, APRON2, MIN_SAL, inbox, bump, moodMult, prefYears, progressPlayer, ROSTER_MAX, ROSTER_MIN,
     newGame, team, P, roster, payroll, dateOf, seasonKey, standings, confRank, autoRotation, sanitizeRotation, makeSim, applyResult,
     simDay, endDay, gamesOn, userGameOn, teamOvr, playerValue, pickValue, evaluateTrade, executeTrade, teamPicks, pickLabel,
     prospects, scout, draftPlayer, aiDraftPick, draftDone, finishDraft, resign, offerAccepted, askFor, startFreeAgency, freeAgents,
