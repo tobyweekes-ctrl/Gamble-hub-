@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#1d0f33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>One Nudge</title>
+<meta name="claude:search" content="A cartoon physics puzzle game set in a wedding marquee. Pick one object, drag to aim, and let go to set off a slapstick chain reaction; the most damage in pounds wins, with medals, secret combos and five daily tries. Bold, colourful side-on scene with thick outlines, like a Rube Goldberg or domino-effect game.">
 <style>
 :root{
   --ink:#2b1838; --cream:#fff4e0; --pink:#ff5d8f; --pinkD:#d63f72; --yellow:#ffd23f; --teal:#33c3c9;
@@ -1828,7 +1829,7 @@ async function share() {
   }
   const btn = $('rShare'); const old = btn.textContent;
   if (ok) { btn.textContent = 'Copied! ✓'; setTimeout(() => (btn.textContent = old), 1600); }
-  else window.prompt('Copy your result:', t);
+  else { $('rNote').textContent = t.replace(/\n/g, '  ·  '); btn.textContent = 'Copy the text above'; setTimeout(() => (btn.textContent = old), 2400); }
 }
 
 /* ---------------- input ---------------- */

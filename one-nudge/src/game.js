@@ -976,7 +976,7 @@ async function share() {
   }
   const btn = $('rShare'); const old = btn.textContent;
   if (ok) { btn.textContent = 'Copied! ✓'; setTimeout(() => (btn.textContent = old), 1600); }
-  else window.prompt('Copy your result:', t);
+  else { $('rNote').textContent = t.replace(/\n/g, '  ·  '); btn.textContent = 'Copy the text above'; setTimeout(() => (btn.textContent = old), 2400); }
 }
 
 /* ---------------- input ---------------- */
