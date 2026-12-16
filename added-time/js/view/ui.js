@@ -217,11 +217,18 @@
 
   /* ---------------- check list (VAR) ---------------- */
   function saveVar(rec) { const list = store.get('checklist', []); list.push(rec); store.set('checklist', list); }
-  function exportVar() {
+  // Download the list as JSON, and also copy it (downloads are blocked inside some hosted frames).
+  function exportVar(ev) {
     const list = store.get('checklist', []);
-    const blob = new Blob([JSON.stringify({ exported: new Date().toISOString(), note: 'Answers accepted by VAR in Added Time. Check, then add to data/categories.js if right.', items: list }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'added-time-check-list.json'; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    const text = JSON.stringify({ exported: new Date().toISOString(), note: 'Answers accepted by VAR in Added Time. Check, then add to data/categories.js if right.', items: list }, null, 2);
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = 'added-time-check-list.json'; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { /* blocked: the copy below still works */ }
+    const btn = ev && ev.currentTarget, was = btn && btn.textContent;
+    const done = msg => { if (btn) { btn.textContent = msg; setTimeout(() => { btn.textContent = was; }, 1800); } };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => done('Saved, and copied too'), () => done('Saved'));
   }
   $('exportBtn').addEventListener('click', exportVar);
   $('lidExport').addEventListener('click', exportVar);
