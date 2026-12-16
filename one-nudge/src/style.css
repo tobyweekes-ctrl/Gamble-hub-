@@ -36,7 +36,7 @@ button{font-family:var(--font);cursor:pointer;border:0}
 #liveScore{font-weight:900;font-size:clamp(30px,7vw,54px);color:var(--yellow);-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;
   text-shadow:0 5px 0 var(--ink);line-height:1}
 #liveScore.bump{animation:bump .25s}
-@keyframes bump{40%{transform:scale(1.18) rotate(-2deg)}}
+@keyframes bump{30%{transform:scale(1.1)}100%{transform:scale(1)}}
 #liveChain{margin-top:6px;font-weight:900;font-size:15px;color:var(--cream);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
 #timebar{width:160px;height:10px;margin:8px auto 0;border:3px solid var(--ink);border-radius:9px;background:#00000055;overflow:hidden}
 #timebar b{display:block;height:100%;width:100%;background:var(--teal);transform-origin:left}
@@ -51,9 +51,9 @@ button{font-family:var(--font);cursor:pointer;border:0}
 #hint small{display:block;font-size:12px;font-weight:700;opacity:.7}
 
 /* ---- toasts (secrets) ---- */
-#toast{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) scale(.6) rotate(-4deg);opacity:0;pointer-events:none;text-align:center;
-  transition:transform .35s cubic-bezier(.2,1.8,.4,1),opacity .2s}
-#toast.on{transform:translate(-50%,-50%) scale(1) rotate(-4deg);opacity:1}
+#toast{position:absolute;left:50%;top:38%;transform:translate(-50%,-42%) scale(.88) rotate(-3deg);opacity:0;pointer-events:none;text-align:center;
+  transition:transform .5s cubic-bezier(.16,1,.3,1),opacity .3s ease-out}
+#toast.on{transform:translate(-50%,-50%) scale(1) rotate(-3deg);opacity:1}
 #toast .t1{font-size:14px;font-weight:900;color:var(--ink);background:var(--yellow);display:inline-block;padding:3px 10px;border:3px solid var(--ink);border-radius:8px;margin-bottom:6px}
 #toast .t2{font-size:clamp(30px,8vw,60px);font-weight:900;color:var(--pink);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);white-space:nowrap}
 #toast .t3{font-size:20px;font-weight:900;color:var(--yellow);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
@@ -63,7 +63,7 @@ button{font-family:var(--font);cursor:pointer;border:0}
   background:radial-gradient(ellipse at center, #1d0f3399 0%, #1d0f33dd 75%);opacity:0;pointer-events:none;transition:opacity .25s;overflow:auto}
 .overlay.on{opacity:1;pointer-events:auto}
 .card{background:var(--cream);border:4px solid var(--ink);border-radius:26px;box-shadow:0 8px 0 var(--ink);padding:22px 20px 18px;
-  width:min(420px,100%);text-align:center;position:relative;transform:translateY(20px) rotate(-1deg);transition:transform .35s cubic-bezier(.2,1.6,.4,1);margin:auto}
+  width:min(420px,100%);text-align:center;position:relative;transform:translateY(24px) scale(.97);transition:transform .55s cubic-bezier(.16,1,.3,1);margin:auto}
 .overlay.on .card{transform:none}
 .btn{display:block;width:100%;padding:13px 14px;border-radius:16px;border:3.5px solid var(--ink);box-shadow:0 5px 0 var(--ink);
   font-weight:900;font-size:18px;color:var(--ink);background:var(--yellow);margin-top:12px}
@@ -96,14 +96,30 @@ button{font-family:var(--font);cursor:pointer;border:0}
 .medal.silver .disc{background:radial-gradient(circle at 35% 30%,#fff,var(--silver) 55%,#8c99ad)}
 .medal.bronze .disc{background:radial-gradient(circle at 35% 30%,#ffd9b3,var(--bronze) 55%,#9c5524)}
 .medal.none .disc{background:#e9dcc9}
-.medal.pop{animation:medalpop .6s cubic-bezier(.2,1.8,.4,1)}
-@keyframes medalpop{0%{transform:scale(0) rotate(-90deg)}100%{transform:scale(1)}}
+.medal.pop{animation:medalpop .7s .1s cubic-bezier(.16,1,.3,1) both}
+@keyframes medalpop{0%{transform:translateY(-14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .medal-name{font-weight:900;font-size:14px;text-transform:uppercase;letter-spacing:1px;opacity:.7}
 .total{font-weight:900;font-size:clamp(40px,12vw,58px);color:var(--pink);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);line-height:1.05;margin:2px 0 6px}
-.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0 4px}
+.breakdown{font-size:12px;font-weight:800;opacity:.6;margin-top:-2px}
+.titlebox{margin:8px auto 2px;padding:6px 12px 7px;background:var(--yellow);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);display:inline-block;max-width:100%;transform:rotate(-1.5deg)}
+.titlebox b{display:block;font-size:20px;font-weight:900;line-height:1.1}
+.titlebox span{display:block;font-size:12px;font-weight:700;opacity:.75;line-height:1.25;margin-top:2px}
+.titlebox.in{animation:titlein .6s .35s cubic-bezier(.16,1,.3,1) both}
+@keyframes titlein{0%{opacity:0;transform:translateY(8px) rotate(-1.5deg) scale(.94)}100%{opacity:1;transform:rotate(-1.5deg)}}
+.trylist{display:flex;gap:6px;margin-top:6px}
+.trylist div{flex:1;border:2.5px solid var(--ink);border-radius:10px;padding:3px 2px;font-weight:900;font-size:14px;background:#fff}
+.trylist small{display:block;font-size:10px;font-weight:800;opacity:.6}
+.trylist div.empty{border-style:dashed;border-color:#2b183866;background:transparent;opacity:.7}
+.trylist div.cur{background:#fff3c4}
+.trylist div.best small::after{content:' ★'}
+.crowd{margin-top:10px;border:3px dashed #2b183866;border-radius:14px;padding:8px 10px;text-align:left;background:#ffffff55}
+.crowd b{display:block;font-size:13px;font-weight:900}
+.crowd em{font-style:normal;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;background:#2b18381a;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.crowd span{display:block;font-size:11.5px;font-weight:700;opacity:.65;line-height:1.3;margin-top:2px}
 .stat{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 4px}
-.stat b{display:block;font-size:22px;font-weight:900}
-.stat span{font-size:12px;font-weight:800;opacity:.7}
+.stat b{display:block;font-size:20px;font-weight:900}
+.stat span{font-size:11px;font-weight:800;opacity:.7}
 .secrets{display:flex;gap:6px;margin-top:10px}
 .secrets div{flex:1;border:3px dashed #2b183866;border-radius:12px;padding:6px 4px;font-size:12px;font-weight:900;line-height:1.15;min-height:46px;display:grid;place-items:center}
 .secrets div.found{border:3px solid var(--ink);background:var(--yellow)}
@@ -121,7 +137,16 @@ button{font-family:var(--font);cursor:pointer;border:0}
 @media (orientation:portrait) and (max-width:600px){ #rotate.show{display:block} }
 
 #resultScreen{padding-top:64px}
+@media (min-width:700px) and (min-height:521px){
+  #resultScreen .card{width:min(760px,100%)}
+  .rcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+  .rr .secrets{margin-top:0}
+}
 @media (max-height:700px) and (orientation:portrait){
+  .titlebox{margin-top:6px;padding:4px 10px 5px} .titlebox b{font-size:17px} .titlebox span{font-size:11px}
+  .trylist{margin-top:4px} .trylist div{font-size:13px;padding:2px}
+  .crowd{margin-top:8px;padding:6px 9px} .crowd span{font-size:10.5px}
+  .medal-name{font-size:12px}
   #resultScreen{padding-top:52px}
   .medal{width:76px;height:76px;margin-top:-50px} .medal .disc{font-size:32px}
   .total{font-size:40px} .stat b{font-size:18px} .stats{gap:6px;margin:6px 0 2px}
@@ -141,4 +166,14 @@ button{font-family:var(--font);cursor:pointer;border:0}
   .medal{width:64px;height:64px;margin:0 auto 2px} .medal .disc{font-size:28px}
   .total{font-size:38px} .stat b{font-size:17px} .stats{gap:6px;margin:6px 0 0}
   .secrets{margin-top:0} .secrets div{min-height:36px}
+  .titlebox{margin-top:4px;padding:3px 10px 4px} .titlebox b{font-size:16px} .titlebox span{font-size:11px}
+  .crowd{margin-top:6px;padding:5px 9px} .crowd span{font-size:10.5px}
+  .trylist div{font-size:13px;padding:2px}
+}
+@media (max-height:600px) and (orientation:portrait){
+  #resultScreen{padding-top:44px}
+  .medal{width:64px;height:64px;margin-top:-44px} .medal .disc{font-size:28px}
+  .total{font-size:34px} .stat b{font-size:16px} .stat{padding:4px} .breakdown{font-size:11px}
+  .titlebox span{display:none} .crowd span{display:none} .secrets div{min-height:32px;font-size:11px}
+  .btn{padding:8px;font-size:15px;margin-top:7px}
 }

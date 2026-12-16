@@ -31,3 +31,14 @@ using the shared `TYPES`, plus `links` (balloon strings, the chandelier rope, th
 * Every body starts **asleep** and constraints only join the world once a body they hold is awake,
   so nothing can creep before the nudge.
 * Nudge input is quantised (1° and 1 % power), so a nudge is exactly reproducible.
+* Animation smoothing is render-only: objects are drawn interpolated between the last two
+  physics steps, and squash/stretch, breathing, camera shake and particles never touch the sim.
+
+## Daily mode
+
+* 3 tries a day; the best one counts. Each try's score is saved, and the share text lists all three
+  (`—` for a try not yet played) plus the style title of your best run. It never reveals the nudge.
+* After every run you get a style title (`styleTitle` in `src/game.js`) based on power, damage,
+  chain, secrets and the object you nudged, e.g. *Silent Assassin* for a gentle nudge with huge damage.
+* The result screen has an empty "What everyone else nudged" panel, reserved for real shared
+  results later. It shows no numbers until there is real data behind it.

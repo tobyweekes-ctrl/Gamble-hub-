@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1d0f33">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>One Nudge</title>
-<meta name="claude:search" content="A cartoon physics puzzle game set in a wedding marquee. Pick one object, drag to aim, and let go to set off a slapstick chain reaction; the most damage in pounds wins, with medals, secret combos and five daily tries. Bold, colourful side-on scene with thick outlines, like a Rube Goldberg or domino-effect game.">
+<meta name="claude:search" content="A cartoon physics puzzle game set in a wedding marquee. Pick one object, drag to aim, and let go to set off a slapstick chain reaction; the most damage in pounds wins, with medals, secret combos and three daily tries. Bold, colourful side-on scene with thick outlines, like a Rube Goldberg or domino-effect game.">
 <style>
 /*CSS*/
 </style>
@@ -58,21 +58,28 @@
       <div class="medal none" id="rMedal"><div class="disc" id="rMedalDisc">–</div></div>
       <div class="medal-name" id="rMedalName"></div>
       <div class="total" id="rTotal">£0</div>
+      <div class="breakdown" id="rBreak"></div>
+      <div class="titlebox" id="rTitleBox"><b id="rTitle"></b><span id="rTitleLine"></span></div>
       <div class="stats">
         <div class="stat"><b id="rChain">0</b><span>longest chain</span></div>
-        <div class="stat"><b id="rTries">0</b><span id="rTriesLbl">tries left</span></div>
-        <div class="stat"><b id="rDamage">£0</b><span>raw damage</span></div>
         <div class="stat"><b id="rBest">£0</b><span id="rBestLbl">best today</span></div>
       </div>
+      <div class="trylist" id="rTryList"></div>
       </div><div class="rr">
       <div class="secrets" id="rSecrets"></div>
+      <div class="crowd" aria-label="What everyone else nudged">
+        <b>What everyone else nudged <em>coming soon</em></b>
+        <span>Not live yet. Once people start sharing results, today's most popular nudges will show up here.</span>
+      </div>
       <div class="note" id="rNote"></div>
       <div class="row">
         <button class="btn plain" id="rReplay">↺ Replay</button>
         <button class="btn teal" id="rShare">Share</button>
       </div>
-      <button class="btn pink" id="rAgain">Nudge again</button>
-      <button class="btn plain" id="rPractice">Practice mode</button>
+      <div class="row">
+        <button class="btn pink" id="rAgain">Nudge again</button>
+        <button class="btn plain" id="rPractice">Practice</button>
+      </div>
     </div></div></div>
   </div>
 
@@ -88,7 +95,7 @@
         <li>Heavy things barely budge. Light things fly.</li>
         <li>Longer chain reactions multiply your damage.</li>
         <li>There are <b>3 secret chain reactions</b> worth big bonuses.</li>
-        <li>Daily mode: 5 tries, best one counts. Practice: unlimited.</li>
+        <li>Daily mode: 3 tries, best one counts. Practice: unlimited.</li>
       </ul>
       <div class="vals" id="valueList"></div>
       <p class="note">Every nudge plays out the same way every time on this device.</p>
