@@ -38,7 +38,7 @@
     if (type === 'quick') speed *= 0.7;
     let blunder = ch.blunder * Math.pow(0.8, stage - 1) * (1 + pressure * 0.6);
 
-    let t = speed * lognorm(r, 0.38) * (1 + pressure * 0.55) * (1 + usedFrac * 0.9);
+    let t = speed * lognorm(r, 0.38) * (1 + pressure * 0.55) * (1 + usedFrac * 0.9) * (1 + Math.min(periodPasses, 12) * 0.11);  // long periods wear everyone down
     t = Math.max(0.7, t);
 
     // The freeze: under pressure, nervy characters sometimes go blank.

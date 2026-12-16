@@ -8,18 +8,18 @@
   const S = isNode ? require('./schedule.js') : root.AT.schedule;
 
   const T = {
-    intro: 2.4,      // category card on screen
-    flight: 0.75,    // ball in the air (timer paused)
-    whistle: 1.5,    // whistle + card
-    exit: 1.7,       // extra time for a red-card exit
-    between: 0.5,
-    stageWon: 3.2
+    intro: 1.6,      // category card on screen
+    flight: 0.6,     // ball in the air (timer paused)
+    whistle: 1.1,    // whistle + card
+    exit: 1.3,       // extra time for a red-card exit
+    between: 0.3,
+    stageWon: 2.6
   };
   const TIMER = {
-    classic: { min: 10, max: 30, floor: 8 },
-    nobig:   { min: 10, max: 30, floor: 8 },
-    switch:  { min: 10, max: 30, floor: 8 },
-    quick:   { min: 7,  max: 15, floor: 6 }
+    classic: { min: 8, max: 22, floor: 7, minFloor: 4 },
+    nobig:   { min: 8, max: 22, floor: 7, minFloor: 4 },
+    switch:  { min: 8, max: 22, floor: 7, minFloor: 4 },
+    quick:   { min: 6, max: 12, floor: 5, minFloor: 3 }
   };
   const TYPE_NAMES = { classic: 'Classic', nobig: 'No Big Ones', switch: 'Switch', quick: 'Quick Feet' };
 
@@ -73,7 +73,7 @@
       const banned = new Set(q.type === 'nobig' ? index.entries.filter(e => e.big).map(e => e.idx) : []);
       this.round = {
         n: this.qi + 1, cat: q.cat, type: q.type, index, banned, used: new Set(), custom: new Set(), said: new Set(),
-        whistles: 0, maxWhistles: q.cat.short ? 1 : 2, known: {}
+        whistles: 0, maxWhistles: 1, known: {}  // a new topic after every card
       };
       for (const p of this.players) if (!p.human && !p.out) this.round.known[p.id] = AI.learn(p.ch, index, this.stage, this.r);
       this.dir = 1;
@@ -241,7 +241,10 @@
     }
 
     passTo(j, nutmeg) {
-      const floor = TIMER[this.round.type].floor;
+      // The reset floor shrinks as a period goes on (one second every 3 passes), so a long run of quick
+      // passes can't hold the whistle off for ever.
+      const cfg = TIMER[this.round.type];
+      const floor = Math.max(cfg.minFloor, cfg.floor - this.periodPasses / 3);
       if (this.timeLeft < floor) this.timeLeft = floor;
       const from = this.holder;
       this.phase = 'flight'; this.wait = T.flight; this.nextHolder = j;

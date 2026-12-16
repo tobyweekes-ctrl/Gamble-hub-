@@ -27,11 +27,13 @@ A server could run the same engine and broadcast the events.
 
 ## Rules as built
 
-- Hidden timer of 10–30 s per whistle, shared as the ball moves. If under 8 s remain on a pass, it resets to 8.
-  Quick Feet uses 7–15 s and resets to 6. The clock pauses while the ball is in the air (0.75 s) and while you pick a nutmeg target.
+- Hidden timer of 8–22 s per whistle, shared as the ball moves. If too little is left on a pass, it is topped up to a
+  floor that starts at 7 s and drops by a second every three passes, down to 4 s, so long runs of quick passing still
+  end. Quick Feet uses 6–12 s with a floor of 5 down to 3. The clock pauses while the ball is in the air (0.6 s) and
+  while you pick a nutmeg target. Opponents also slow down as a period drags on.
 - Holding the ball at the whistle: yellow. Second yellow: off. Last one standing clears the table; the five come back wound up
   tighter (faster, know more, fewer slips) until you're sent off.
-- Each category lasts two whistles (one for the deliberately short sudden-death lists), or until fewer than three answers are left.
+- A new category after every card, or sooner if fewer than three answers are left.
   If nothing is left, the whistle goes almost at once.
 - Score: 1 per successful pass, +2 for a rare answer. Rare answers also give you a NUTMEG: choose who gets it.
 - VAR: once a game, after a rejected answer (not a repeat or a ban), press VAR. It counts, and goes on a check list
@@ -47,7 +49,7 @@ A server could run the same engine and broadcast the events.
 
 `#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,
 starting with an approachable one. Categories are chosen least-recently-used, with a 30-day cooldown that only applies once
-there are enough categories to honour it. With 31 categories and 6 a day, a category comes back after 3–6 days.
+there are enough categories to honour it. With 29 categories and 6 a day, a category comes back after 3–6 days.
 The 30-day rule starts working at about 190 categories. If a game outlasts the 6, it carries on with the rest of the pool
 in a fixed order, so everyone still gets the same sequence.
 
@@ -87,7 +89,7 @@ Lists I could not fully verify, or that rest on partly summarised pages:
 
 - `node tests/logic.test.js`: 2,257 checks: every answer resolves to itself, no decoy leaks into a real answer, typo and accent
   cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
-- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 18% / 68% / 88% of the time.
+- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 20% / 55% / 91% of the time. Whistles come about every 26 s; the first table takes about 5 minutes.
 - Performance: with the CPU throttled 4× (Chrome devtools), the page is ready in about 0.35 s. Drawing the table, crowd
   and background from cached images, and dropping the pixel ratio automatically when frames run slow, keeps it at
   60 fps.

@@ -24,7 +24,6 @@
     nfl:       { name: 'NFL',           niche: false },
     rugby:     { name: 'Rugby',         niche: false },
     golf:      { name: 'Golf',          niche: false },
-    cycling:   { name: 'Cycling',       niche: true  },
     athletics: { name: 'Athletics',     niche: false },
     winter:    { name: 'Winter sports', niche: true  },
     sumo:      { name: 'Sumo',          niche: true  },
@@ -298,25 +297,6 @@
       'Tug of war|!rare', 'Pole pushing|!rare', 'Crucifix|!rare', 'Giant dumbbell press|Dumbbell press', 'Conan\'s Wheel|Basque circle|Stone circle|!rare',
       'Norse Hammers|!rare', 'Circus barbell|!rare'],
     decoys: ['Tyre flip|Big in gyms, not listed at WSM.', 'Bench press', 'Arm wrestling']
-  },
-
-  /* ---------------- CYCLING ---------------- */
-  {
-    id: 'tdf-winners', sport: 'cycling', kind: 'winners', difficulty: 2, people: true,
-    title: 'Tour de France winners since 1986', hint: 'Official winners only',
-    source: 'Wikipedia: List of Tour de France general classification winners (through 2026)', checked: CHECKED,
-    answers: ['Tadej Pogacar|Pogi|!big', 'Chris Froome|!big', 'Miguel Indurain|Big Mig|!big', 'Bradley Wiggins|Wiggo', 'Geraint Thomas|G', 'Jonas Vingegaard',
-      'Alberto Contador', 'Greg LeMond', 'Vincenzo Nibali|The Shark', 'Cadel Evans', 'Egan Bernal', 'Marco Pantani|Il Pirata', 'Jan Ullrich',
-      'Bjarne Riis|!rare', 'Carlos Sastre|!rare', 'Andy Schleck|!rare', 'Oscar Pereiro|!rare', 'Stephen Roche|!rare', 'Pedro Delgado|Perico|!rare'],
-    decoys: ['Lance Armstrong|Stripped.', 'Floyd Landis|Disqualified.', 'Mark Cavendish|Sprinter. Never the yellow at the end.', 'Remco Evenepoel|Second in 2026.', 'Fränk Schleck|Wrong Schleck.']
-  },
-  {
-    id: 'monuments', sport: 'cycling', kind: 'venues', difficulty: 3, short: true,
-    title: 'Cycling\'s five Monuments', hint: 'Sudden death: just five',
-    source: 'Wikipedia: Cycling monument', checked: CHECKED,
-    answers: ['Paris-Roubaix|Roubaix|Hell of the North|!big', 'Tour of Flanders|Ronde van Vlaanderen|Flanders|Ronde', 'Milan-San Remo|Milano-Sanremo|San Remo|Sanremo',
-      'Liege-Bastogne-Liege|Liege|La Doyenne', 'Il Lombardia|Giro di Lombardia|Lombardia|Tour of Lombardy|!rare'],
-    decoys: ['Strade Bianche|Some want it to be the sixth. It isn\'t.', 'Amstel Gold', 'Gent-Wevelgem', 'Fleche Wallonne']
   },
 
   /* ---------------- ATHLETICS / OLYMPICS ---------------- */

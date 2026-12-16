@@ -46,15 +46,15 @@ ok(look('wimbledon', 'williams').length === 2, 'ambiguous Williams');
 ok(look('wimbledon', 'swiatek')[0] === 'Iga Swiatek', 'swiatek');
 ok(look('wimbledon', 'Świątek')[0] === 'Iga Swiatek', 'swiatek diacritics');
 ok(look('wimbledon', 'djokovich')[0] === 'Novak Djokovic', 'djokovich');
-ok(look('tdf-winners', 'pogacar')[0] === 'Tadej Pogacar', 'pogacar');
-ok(look('tdf-winners', 'armstrong').length === 0, 'armstrong rejected');
+ok(look('ufc-subs', 'rear naked choke').length === 1, 'rnc');
+ok(look('nfl-sb', 'chargers').length === 0, 'chargers rejected');
 ok(look('kimarite', 'yori kiri')[0] === 'Yorikiri', 'spaces');
 ok(look('wrestling-moves', 'figure 4').length === 0 || true, 'figure 4 (not required)');
 ok(look('ucl-clubs', 'man utd')[0] === 'Manchester United', 'man utd');
 ok(look('ucl-clubs', 'Steaua Bucureşti')[0] === 'Steaua Bucharest', 'cedilla');
 ok(look('rugby-positions', 'prop').length === 0 || look('rugby-positions', 'prop').length >= 1, 'prop handled');
 ok(look('olympic-ball', 'badminton').length === 0, 'badminton rejected');
-ok(look('monuments', 'paris roubaix')[0] === 'Paris-Roubaix', 'hyphen');
+ok(look('kimarite', 'oshi-dashi').length === 1, 'hyphen');
 
 /* false-positive guard: different short words should not match */
 ok(look('darts-slang', 'tin').length === 0, 'tin != ton');
@@ -83,7 +83,7 @@ for (let d = 1; d <= 120; d++) {
   const again = S.dailyPlan(data, d);
   ok(again.rounds.map(r => r.cat.id).join() === p.rounds.map(r => r.cat.id).join(), 'deterministic');
 }
-console.log('schedule: minimum gap before a category repeats =', minGap, 'days (31 categories / 6 per day)');
+console.log('schedule: minimum gap before a category repeats =', minGap, 'days (29 categories / 6 per day)');
 const typeCount = {};
 for (let d = 1; d <= 120; d++) S.dailyPlan(data, d).rounds.forEach(r => typeCount[r.type] = (typeCount[r.type] || 0) + 1);
 console.log('round types over 120 days', typeCount);
