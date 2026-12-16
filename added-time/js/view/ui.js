@@ -11,6 +11,7 @@
 
   let game = null, scene = null, lid = null, mode = 'daily';
   let last = performance.now(), tickAcc = 0, running = false;
+  const perf = { n: 0, sum: 0, lastNow: performance.now() };
   const SPEED = Math.min(8, Math.max(1, +new URLSearchParams(location.search).get('speed') || 1)); // test aid only
 
   /* ---------------- layout that survives the on-screen keyboard ---------------- */
@@ -67,8 +68,9 @@
     switch (e.type) {
       case 'round': {
         const rd = e.round, cat = rd.cat;
+        const lab = $('label'); lab.classList.remove('flip'); void lab.offsetWidth; lab.classList.add('flip');
         $('sportName').textContent = DATA.SPORTS[cat.sport].name;
-        const rt = $('roundType'); rt.textContent = e.typeName; rt.className = 't-' + rd.type;
+        const rt = $('roundType'); rt.textContent = e.typeName; rt.className = 't-' + rd.type; void rt.offsetWidth; rt.classList.add('stamp');
         $('roundNo').textContent = (game.stage > 1 ? 'Table ' + game.stage + ' · ' : '') + 'Round ' + rd.n;
         $('catTitle').textContent = cat.title;
         const hint = $('catHint');
@@ -222,6 +224,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   $('exportBtn').addEventListener('click', exportVar);
+  $('lidExport').addEventListener('click', exportVar);
 
   /* ---------------- screens ---------------- */
   function show(id) { ['titleScreen', 'howScreen', 'endScreen'].forEach(s => $(s).hidden = s !== id); }
@@ -234,7 +237,8 @@
     if (st.streak) bits.push('Streak ' + st.streak + (st.streak === 1 ? ' day' : ' days'));
     if (st.best) bits.push('Best ' + st.best + ' pts');
     const cl = store.get('checklist', []).length;
-    if (cl) bits.push('Check list: ' + cl);
+    $('lidExport').hidden = !cl;
+    if (cl) $('lidExport').textContent = 'Export VAR check list (' + cl + ')';
     if (done) bits.push('Today: done, ' + done.score + ' pts');
     if (!store.persistent) bits.push('(Storage is blocked, so nothing will be kept)');
     $('stats').textContent = bits.join(' \u00b7 ');
@@ -317,6 +321,12 @@
   /* ---------------- main loop ---------------- */
   function loop(now) {
     const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
+    // adaptive quality: if frames run slow for a couple of seconds, draw fewer pixels
+    if (running && !document.hidden) {
+      perf.n++; perf.sum += (now - perf.lastNow); 
+      if (perf.n >= 120) { const avg = perf.sum / perf.n; if (avg > 24 && scene.maxDpr !== 1) { scene.maxDpr = (scene.maxDpr || 2) > 1.5 ? 1.5 : 1; scene.resize(); } perf.n = 0; perf.sum = 0; }
+    }
+    perf.lastNow = now;
     if (game && running) {
       game.tick(dt);
       const t = game.tension();

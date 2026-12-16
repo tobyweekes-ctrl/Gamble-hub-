@@ -32,7 +32,7 @@
       strong: 'Strongman, UFC, boxing, wrestling, NFL', weak: 'Tennis, golf, winter sports',
       knowledge: { strongman: 0.95, ufc: 0.9, boxing: 0.85, wrestling: 0.9, nfl: 0.7, football: 0.7, rugby: 0.65, nba: 0.55, darts: 0.5, f1: 0.45, sumo: 0.5,
         cricket: 0.3, snooker: 0.3, cycling: 0.25, athletics: 0.45, esports: 0.45, oddball: 0.5, tennis: 0.2, golf: 0.15, winter: 0.15, _: 0.4 },
-      speed: 1.5, nerves: 0.3, blunder: 0.22, memory: 0.6,
+      speed: 1.85, nerves: 0.3, blunder: 0.22, memory: 0.6,
       paint: { body: '#b8862f', trim: '#2b2b2b', skin: '#c98f68', hair: '#2b1d14', base: '#3e4a2e', accent: '#a3302b' },
       look: 'kev'
     },

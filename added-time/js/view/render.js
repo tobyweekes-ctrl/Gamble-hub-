@@ -1,6 +1,6 @@
 /* The table scene. Knows nothing about rules: the UI tells it what happened. */
 (function (root) {
-  const { TOPS, PROPS, BALLS, rnd, ell, INK } = root.AT.themes;
+  const { TOPS, PROPS, BALLS, VARIANTS, rnd, ell, INK } = root.AT.themes;
   const { Figure, Spring, shade, setReduced, lineXY } = root.AT.figures;
   const TAU = Math.PI * 2;
   const W = 400;
@@ -55,7 +55,7 @@
 
     resize() {
       const r = this.cv.getBoundingClientRect();
-      const dpr = Math.min(2, root.devicePixelRatio || 1);
+      const dpr = Math.min(this.maxDpr || 2, root.devicePixelRatio || 1);
       this.cw = Math.max(50, r.width); this.ch = Math.max(50, r.height);
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.dpr = dpr;
@@ -73,7 +73,7 @@
       this.ox = (this.cw - W * k) / 2; this.oy = Math.max(0, (this.ch - h * k) / 2);
       useLayout(this.L);
       this.topCache = {};
-      this.bg = null;
+      this.bg = null; this.bodyKey = null;
     }
 
     seatPos(i) {
@@ -107,7 +107,10 @@
       const dir = B.x >= A.x ? 1 : -1;
       fa.think(false);
       fa.anticipate(dir);
-      const style = BALLS[sport] || BALLS.football;
+      const base = BALLS[sport] || BALLS.football;
+      const vs = VARIANTS[sport];
+      const v = vs ? vs[Math.floor(Math.random() * vs.length)] : {};
+      const style = Object.assign({}, base, v, { h: (v.h || base.h || 20) * (0.8 + Math.random() * 0.4) });
       const lead = this.reduced ? 0.05 : 0.15;
       this.holder = -1; fa.holding = false;
       this.ball = { from, to, A, B, style, t: -lead, dur: Math.max(0.3, duration - lead), sport, nutmeg, dir, rot: 0, released: false };
@@ -306,6 +309,19 @@
     }
 
     drawTable(c) {
+      const key = this.k + '/' + this.dpr + '/' + CY + '/' + RY;
+      if (this.bodyKey !== key) {
+        const pad = 30, sc = this.k * this.dpr;
+        const cv = document.createElement('canvas'); cv.width = Math.ceil((W + pad * 2) * sc); cv.height = Math.ceil((RY * 2 + TH + 60 + pad) * sc);
+        const g = cv.getContext('2d'); g.scale(sc, sc); g.translate(pad, -(CY - RY) + pad);
+        this.drawTableBody(g);
+        this.body = cv; this.bodyKey = key; this.bodyPad = pad;
+      }
+      c.drawImage(this.body, -this.bodyPad, CY - RY - this.bodyPad, W + this.bodyPad * 2, RY * 2 + TH + 60 + this.bodyPad);
+      this.drawTableTop(c);
+    }
+
+    drawTableBody(c) {
       // floor shadow
       c.fillStyle = 'rgba(8,5,2,.5)'; ell(c, CX + 10, CY + TH + 16, RX * 0.98, RY * 0.55); c.fill();
       // side of the table: worn painted wood
@@ -324,6 +340,9 @@
       c.fillStyle = '#b08d3c'; c.fillRect(CX - 26, CY + RY + 3, 52, 11); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(CX - 26, CY + RY + 3, 52, 11);
       c.fillStyle = INK; c.font = '7px "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ADDED TIME', CX, CY + RY + 9);
       c.fillStyle = '#6e5420'; for (const x of [-23, 23]) { c.beginPath(); c.arc(CX + x, CY + RY + 8.5, 1.1, 0, TAU); c.fill(); }
+    }
+
+    drawTableTop(c) {
       this.drawCrank(c);
 
       // top: cavity with clockwork, then the panel at its current flip angle
@@ -388,6 +407,20 @@
       return cv;
     }
 
+    spectator(p, s) {
+      const key = this.k + '/' + this.dpr;
+      if (p.spr && p.sprKey === key) return p.spr;
+      const sc = s * this.k * this.dpr, cv = document.createElement('canvas');
+      cv.width = Math.ceil(18 * sc); cv.height = Math.ceil(32 * sc);
+      const c = cv.getContext('2d'); c.scale(sc, sc); c.translate(9, 31);
+      c.fillStyle = p.col; c.beginPath(); c.moveTo(-7, 0); c.lineTo(-6, -14); c.quadraticCurveTo(0, -18, 6, -14); c.lineTo(7, 0); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = p.skin; c.beginPath(); c.arc(0, -21, 6, 0, TAU); c.fill(); c.stroke();
+      if (p.hat) { c.fillStyle = p.hat; c.fillRect(-6.5, -29, 13, 4); c.strokeRect(-6.5, -29, 13, 4); }
+      c.fillStyle = INK; c.fillRect(-2.5, -22, 1.4, 1.4); c.fillRect(1.5, -22, 1.4, 1.4);
+      c.fillStyle = 'rgba(30,20,12,.38)'; c.fillRect(-9, -31, 18, 32);
+      p.spr = cv; p.sprKey = key; return cv;
+    }
+
     drawCrowd(c) {
       // a tin grandstand of peg spectators behind the table; only drawn if there's wall to put it on
       const bottom = CY - RY - 6, rowH = 26;
@@ -402,15 +435,10 @@
         const y = top + p.row * rowH + rowH - 6;
         const bob = this.reduced ? 0 : Math.abs(Math.sin(t * (p.sp + ten * 6) + p.ph)) * (1 + ten * 3) + jump * 10 * Math.abs(Math.sin(p.ph + t * 9));
         const s = 0.62 + p.row * 0.06;
-        c.save(); c.translate(p.x, y - bob); c.scale(s, s);
-        c.fillStyle = p.col; c.beginPath(); c.moveTo(-7, 0); c.lineTo(-6, -14); c.quadraticCurveTo(0, -18, 6, -14); c.lineTo(7, 0); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke();
-        c.fillStyle = p.skin; c.beginPath(); c.arc(0, -21, 6, 0, TAU); c.fill(); c.stroke();
-        if (p.hat) { c.fillStyle = p.hat; c.fillRect(-6.5, -29, 13, 4); c.strokeRect(-6.5, -29, 13, 4); }
-        c.fillStyle = INK; c.fillRect(-2.5, -22, 1.4, 1.4); c.fillRect(1.5, -22, 1.4, 1.4);
-        c.restore();
+        const spr = this.spectator(p, s);
+        c.drawImage(spr, p.x - 9 * s, y - bob - 31 * s, 18 * s, 32 * s);
       }
-      // dim them: they're further from the lamp
-      c.fillStyle = 'rgba(30,20,12,.38)'; c.fillRect(0, top - 30, W, bottom - top + 32);
+      c.fillStyle = 'rgba(30,20,12,.3)'; c.fillRect(0, top - 30, W, bottom - top + 32);
     }
 
     drawRef(c) {

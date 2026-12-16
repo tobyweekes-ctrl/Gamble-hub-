@@ -181,6 +181,25 @@
     oddball: { motion: 'roll', size: 7, sound: 'roll', wheel: true, draw(c, r, rot) { c.fillStyle = '#d6a93a'; ell(c, 0, 0, r * .55, r); c.fill(); outline(c); c.fillStyle = '#e8c56a'; ell(c, -r * .2, 0, r * .4, r * .85); c.fill(); c.save(); c.rotate(rot); c.fillStyle = '#a8342b'; c.fillRect(-1, -r * .5, 2, r); c.restore(); } }
   };
 
+  // different ways of passing the same object, picked at random each pass
+  const VARIANTS = {
+    football: [{ motion: 'arc', h: 26 }, { motion: 'roll' }, { motion: 'arc', h: 48 }, { motion: 'bounce', h: 10 }],
+    nba: [{ motion: 'bounce', h: 14 }, { motion: 'arc', h: 18 }, { motion: 'arc', h: 42 }],
+    tennis: [{ motion: 'arc', h: 40 }, { motion: 'arc', h: 14 }, { motion: 'bounce', h: 20 }],
+    cricket: [{ motion: 'bounce', h: 18 }, { motion: 'arc', h: 34 }, { motion: 'roll' }],
+    golf: [{ motion: 'arc', h: 44 }, { motion: 'roll' }, { motion: 'arc', h: 60 }],
+    rugby: [{ motion: 'arc', h: 18 }, { motion: 'arc', h: 8 }, { motion: 'bounce', h: 22 }],
+    nfl: [{ motion: 'arc', h: 32 }, { motion: 'arc', h: 12 }, { motion: 'arc', h: 50 }],
+    boxing: [{ motion: 'arc', h: 16 }, { motion: 'slide' }],
+    ufc: [{ motion: 'arc', h: 16 }, { motion: 'slide' }],
+    wrestling: [{ motion: 'arc', h: 26 }, { motion: 'arc', h: 44 }],
+    cycling: [{ motion: 'arc', h: 22 }, { motion: 'arc', h: 10 }],
+    athletics: [{ motion: 'arc', h: 12 }, { motion: 'arc', h: 30 }],
+    darts: [{ motion: 'dart', h: 10 }, { motion: 'dart', h: 24 }],
+    sumo: [{ motion: 'salt', h: 30 }, { motion: 'salt', h: 46 }],
+    snooker: [{ motion: 'roll' }, { motion: 'slide' }]
+  };
+
   const ACCENT = {
     football: '#4e7a38', f1: '#a8342b', darts: '#7a2e2a', snooker: '#2f6b3c', cricket: '#62883f', tennis: '#b8613a', boxing: '#a8342b', ufc: '#2a2118',
     nba: '#c58d52', nfl: '#4b7535', rugby: '#557c3b', golf: '#4d7a35', cycling: '#b5844f', athletics: '#a8452f', winter: '#8fa3a0', sumo: '#c9a46a',
@@ -188,5 +207,5 @@
   };
 
   root.AT = root.AT || {};
-  root.AT.themes = { TOPS, PROPS, BALLS, ACCENT, rnd, ell, INK };
+  root.AT.themes = { TOPS, PROPS, BALLS, VARIANTS, ACCENT, rnd, ell, INK };
 })(window);

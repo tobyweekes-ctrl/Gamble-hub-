@@ -87,7 +87,10 @@ Lists I could not fully verify, or that rest on partly summarised pages:
 
 - `node tests/logic.test.js`: 2,257 checks: every answer resolves to itself, no decoy leaks into a real answer, typo and accent
   cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
-- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 16% / 66% / 87% of the time.
+- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 18% / 68% / 88% of the time.
+- Performance: with the CPU throttled 4× (Chrome devtools), the page is ready in about 0.35 s. Drawing the table, crowd
+  and background from cached images, and dropping the pixel ratio automatically when frames run slow, keeps it at
+  60 fps.
 - Browser: 10 full games played by a bot through the real input box on a phone viewport (typos, surnames, repeats,
   bans, nonsense, VAR, nutmeg, ambiguity), plus targeted checks for keyboard focus, storage blocked, reduced motion,
   and frame-by-frame captures of all six exits.
