@@ -5,7 +5,7 @@
 'use strict';
 (function () {
 
-const SCENE = SCENES.wedding;
+let SCENE = SCENES.wedding;
 const INK = '#2b1838';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -24,18 +24,12 @@ const Store = (() => {
     get(k, d) { try { const v = ok ? localStorage.getItem(k) : mem[k]; return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { const s = JSON.stringify(v); mem[k] = s; if (ok) { try { localStorage.setItem(k, s); } catch (e) { /* full or blocked */ } } },
     del(k) { delete mem[k]; if (ok) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } } },
+    clear(prefix) {
+      for (const k of Object.keys(mem)) if (k.startsWith(prefix)) delete mem[k];
+      if (ok) { try { for (let i = localStorage.length - 1; i >= 0; i--) { const k = localStorage.key(i); if (k && k.startsWith(prefix)) localStorage.removeItem(k); } } catch (e) { /* ignore */ } }
+    },
   };
 })();
-const KEY = 'onenudge:v1:scene' + SCENE.number;
-function today() { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; }
-if (/[?&]fresh\b/.test(location.search)) { Store.del(KEY); Store.del(KEY + ':secrets'); Store.del(KEY + ':practice'); }
-function daily() {
-  let d = Store.get(KEY, null);
-  if (!d || d.day !== today()) d = { day: today(), used: 0, best: 0, bestChain: 0, bestDamage: 0, scores: [], bestTitle: '' };
-  if (!Array.isArray(d.scores)) d.scores = [];
-  return d;
-}
-const TRIES = 3;
 
 /* ======================================================================
    AUDIO — tiny synth, no files
@@ -457,6 +451,229 @@ const DRAW = {
   cork(c) { box(c, -5, -4, 10, 8, 3, '#d9a066', 2.2); },
 };
 
+/* ---------------- supermarket artwork ---------------- */
+const SKIN = '#ffcfae';
+function face(c, x, y, mood, T, look = 1) {
+  // mood: calm | bored | wide | spiral | shut | grit
+  if (mood === 'spiral') { eye(c, x - 5, y, 3.6, 'spiral', 0, T); eye(c, x + 5, y, 3.6, 'spiral', 0, T); return; }
+  if (mood === 'shut') { eye(c, x - 5, y, 3.2, 'closed'); eye(c, x + 5, y, 3.2, 'closed'); return; }
+  if (mood === 'bored') { eye(c, x - 5, y, 3.4, 'half', look); eye(c, x + 5, y, 3.4, 'half', look); return; }
+  if (mood === 'wide') { eye(c, x - 5, y, 3.6, 'wide', look); eye(c, x + 5, y, 3.6, 'wide', look); return; }
+  eye(c, x - 5, y, 3.2, 'open', look); eye(c, x + 5, y, 3.2, 'open', look);
+  if (mood === 'grit') { line(c, [x - 9, y - 7, x - 2, y - 5], 2.4); line(c, [x + 2, y - 5, x + 9, y - 7], 2.4); }
+}
+Object.assign(DRAW, {
+  tin(c, o) {
+    const dent = o.broken;
+    if (dent) { c.save(); c.rotate(0.06); }
+    box(c, -12, -14, 24, 28, 3, '#c9ced8');
+    box(c, -12, -9, 24, 17, 1, o.def.color || '#e8503a', 2);
+    c.fillStyle = '#fff4e0'; c.font = `900 6px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BEANS', 0, -1);
+    c.fillStyle = '#f2b33d'; c.beginPath(); c.arc(0, 4, 2.4, 0, 7); c.fill();
+    shine(c, -9, -12, 3, 22, 0.35);
+    if (dent) { line(c, [4, -14, 2, -6, 6, 0], 2); c.restore(); }
+  },
+  sample(c, o) {
+    box(c, -5.5, -5.5, 11, 11, 2, o.color || '#ffd23f', 2);
+    line(c, [0, -5, 1, -14], 1.6, '#c9962e'); circ(c, 1, -15, 1.6, '#ff5d8f', 1.2);
+  },
+  stand(c, o) {
+    const w = o.w, h = o.h, top = -h / 2;
+    box(c, -w / 2 + 8, top + 8, 8, h - 8, 2, '#d6d1c8'); box(c, w / 2 - 16, top + 8, 8, h - 8, 2, '#d6d1c8');
+    box(c, -w / 2 + 2, top + 22, w - 4, h - 30, 4, '#fff8ea');
+    c.fillStyle = '#ff5d8f'; c.font = `900 13px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FREE', 0, top + 42);
+    c.fillStyle = INK; c.font = `800 9px ${FONT}`; c.fillText('TRY ME', 0, top + 56);
+    box(c, -w / 2 - 3, top - 2, w + 6, 10, 3, '#33c3c9');
+    if (o.broken) line(c, [-6, top + 24, 4, top + 40, -4, top + 58, 6, h / 2 - 8], 2.6);
+  },
+  nan(c, o, T) {
+    const st = o.state, f = o.face || 1, run = st === 'run', down = st === 'slip' || o.hit && st !== 'run' && st !== 'notice';
+    c.save(); c.scale(f, 1);
+    const ph = run ? T / 55 : 0;
+    // legs + sensible shoes
+    const l1 = run ? Math.sin(ph) * 7 : 0, l2 = -l1;
+    limb(c, [-7, 30, -7 + l1, 50], 6, '#f2c2a0'); limb(c, [7, 30, 7 + l2, 50], 6, '#f2c2a0');
+    box(c, -13 + l1, 46, 14, 7, 3, '#5a3a2a', 2.2); box(c, 1 + l2, 46, 14, 7, 3, '#5a3a2a', 2.2);
+    // coat
+    c.beginPath(); c.moveTo(-17, -18); c.quadraticCurveTo(-22, 20, -19, 34); c.lineTo(19, 34); c.quadraticCurveTo(22, 20, 17, -18); c.closePath(); fs(c, '#7f5ab8');
+    for (const y of [-8, 6, 20]) circ(c, 4, y, 2, '#ffd23f', 1.4);
+    // handbag
+    line(c, [-16, -8, -24, 4], 2); box(c, -30, 2, 14, 12, 3, '#e8503a', 2.2);
+    // arms: pushing forward when running, up when noticing
+    if (st === 'notice') { limb(c, [12, -12, 22, -30], 6, '#7f5ab8'); circ(c, 23, -32, 4, SKIN, 2); }
+    else if (run) { limb(c, [12, -10, 28, -4], 6, '#7f5ab8'); circ(c, 30, -4, 4, SKIN, 2); }
+    else limb(c, [12, -12, 16, 8], 6, '#7f5ab8');
+    // head, curls, specs
+    circ(c, 0, -32, 15, SKIN);
+    for (const [x, y] of [[-12, -42], [-5, -48], [3, -49], [11, -44], [-14, -33]]) circ(c, x, y, 6, '#e9e6f2', 2);
+    const mood = st === 'slip' ? 'wide' : down ? 'spiral' : st === 'notice' || run ? 'grit' : 'calm';
+    face(c, 4, -32, mood, T, 1);
+    if (mood !== 'spiral') { c.beginPath(); c.arc(-1, -32, 5, 0, 7); c.moveTo(14, -32); c.arc(9, -32, 5, 0, 7); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke(); }
+    if (run || st === 'notice') ell(c, 6, -22, 3, 2, '#7a2030', 1.6); else line(c, [2, -22, 9, -22], 2);
+    c.restore();
+  },
+  shopper(c, o) {
+    box(c, -13, -26, 26, 44, 6, '#3f8a5c');
+    c.save(); c.beginPath(); rrect(c, -13, -26, 26, 44, 6); c.clip();
+    c.strokeStyle = 'rgba(230,80,58,.7)'; c.lineWidth = 3; for (let x = -12; x < 14; x += 8) { c.beginPath(); c.moveTo(x, -26); c.lineTo(x, 18); c.stroke(); }
+    c.strokeStyle = 'rgba(255,210,63,.6)'; c.lineWidth = 2; for (let y = -22; y < 18; y += 8) { c.beginPath(); c.moveTo(-13, y); c.lineTo(13, y); c.stroke(); }
+    c.restore(); c.beginPath(); rrect(c, -13, -26, 26, 44, 6); c.lineWidth = LW; c.strokeStyle = INK; c.stroke();
+    limb(c, [-10, -26, -14, -29], 3, '#9aa0ad');
+    circ(c, -6, 22, 6, '#2d2a3a', 2.4); circ(c, 8, 22, 6, '#2d2a3a', 2.4);
+    if (o.broken) line(c, [-6, -20, 2, -10, -4, 0], 2);
+  },
+  trolley(c, o) {
+    // basket
+    c.beginPath(); c.moveTo(-40, -34); c.lineTo(36, -34); c.lineTo(28, 12); c.lineTo(-32, 12); c.closePath(); fs(c, 'rgba(201,206,216,.35)');
+    c.save(); c.clip(); c.strokeStyle = '#9aa0ad'; c.lineWidth = 2;
+    for (let x = -40; x < 40; x += 9) { c.beginPath(); c.moveTo(x, -34); c.lineTo(x - 4, 12); c.stroke(); }
+    for (let y = -26; y < 12; y += 9) { c.beginPath(); c.moveTo(-42, y); c.lineTo(40, y); c.stroke(); }
+    c.restore();
+    c.beginPath(); c.moveTo(-40, -34); c.lineTo(36, -34); c.lineTo(28, 12); c.lineTo(-32, 12); c.closePath(); c.lineWidth = LW; c.strokeStyle = INK; c.stroke();
+    limb(c, [-40, -34, -46, -40], 4, '#e8503a');
+    line(c, [-28, 12, -24, 26], 3.5); line(c, [24, 12, 22, 26], 3.5); line(c, [-30, 22, 28, 22], 3);
+    circ(c, -24, 31, 6, '#2d2a3a', 2.4); circ(c, 22, 31, 6, '#2d2a3a', 2.4);
+    if (o.broken) line(c, [10, -34, 4, -18, 12, -4], 2.4);
+  },
+  wetsign(c, o) {
+    c.beginPath(); c.moveTo(-6, -27); c.lineTo(6, -27); c.lineTo(17, 27); c.lineTo(-17, 27); c.closePath(); fs(c, '#ffd23f');
+    c.beginPath(); c.moveTo(0, -14); c.lineTo(9, 4); c.lineTo(-9, 4); c.closePath(); fs(c, '#fff', 2);
+    c.fillStyle = INK; c.font = `900 11px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('!', 0, -2);
+    c.font = `900 6.5px ${FONT}`; c.fillText('WET', 0, 12); c.fillText('FLOOR', 0, 19);
+  },
+  ladder(c, o) {
+    const h = o.h, w = o.w;
+    limb(c, [-w / 2 + 4, h / 2, -w / 2 + 10, -h / 2 + 6], 5, '#9aa0ad');
+    limb(c, [w / 2 - 4, h / 2, w / 2 - 10, -h / 2 + 6], 5, '#9aa0ad');
+    for (let y = -h / 2 + 28; y < h / 2 - 8; y += 26) { const k = (y + h / 2) / h; line(c, [-w / 2 + 10 - k * 6, y, w / 2 - 10 + k * 6, y], 4); line(c, [-w / 2 + 10 - k * 6, y, w / 2 - 10 + k * 6, y], 1.8, '#c9ced8'); }
+    box(c, -w / 2 + 4, -h / 2, w - 8, 9, 2, '#ff5d8f');
+  },
+  stacker(c, o, T) {
+    const st = o.state, f = o.face || 1, flail = st === 'trip', down = st === 'down';
+    c.save(); c.scale(f, 1);
+    limb(c, [-6, 26, -6, 46], 7, '#2d3e66'); limb(c, [6, 26, 6, 46], 7, '#2d3e66');
+    box(c, -12, 42, 12, 6, 3, '#2d2a3a', 2); box(c, 1, 42, 12, 6, 3, '#2d2a3a', 2);
+    box(c, -16, -18, 32, 46, 10, '#ff8a1f');
+    line(c, [-15, 0, 15, 0], 4, '#f5f0a0'); line(c, [-15, 12, 15, 12], 4, '#f5f0a0');
+    const w1 = Math.sin(T / 60) * 0.6, w2 = Math.cos(T / 55) * 0.6;
+    if (flail) {
+      limb(c, [-12, -12, -24 + w1 * 8, -30, -20 + w1 * 10, -46], 6, '#ff8a1f'); circ(c, -20 + w1 * 10, -48, 4, SKIN, 2);
+      limb(c, [12, -12, 24 + w2 * 8, -30, 20 + w2 * 10, -46], 6, '#ff8a1f'); circ(c, 20 + w2 * 10, -48, 4, SKIN, 2);
+    } else {
+      limb(c, [12, -12, 22, -26], 6, '#ff8a1f'); box(c, 16, -42, 18, 16, 2, '#c9a06a', 2.2);
+      limb(c, [-12, -12, -16, 6], 6, '#ff8a1f');
+    }
+    circ(c, 0, -30, 13, SKIN);
+    c.beginPath(); c.arc(0, -33, 13.5, Math.PI, 0); c.lineTo(17, -33); c.lineTo(17, -30); c.lineTo(-13, -30); c.closePath(); fs(c, '#33c3c9', 2.4);
+    face(c, 3, -28, flail ? 'wide' : down ? 'spiral' : 'calm', T, 1);
+    if (flail) ell(c, 4, -19, 3, 3.5, '#7a2030', 1.6); else line(c, [0, -20, 7, -20], 2);
+    c.restore();
+  },
+  shelf(c, o) {
+    const w = o.w, h = o.h, top = -h / 2;
+    box(c, -w / 2, top, w, h, 3, '#8d97a8');
+    box(c, -w / 2 + 8, top + 8, w - 16, h - 14, 2, '#dfe3ea', 2);
+    for (const sy of [0, 0.36, 0.7]) box(c, -w / 2 + 4, top + sy * (h - 10), w - 8, 10, 2, '#b8bfcc', 2.2);
+    box(c, -w / 2 + 4, h / 2 - 12, w - 8, 12, 2, '#b8bfcc', 2.2);
+    for (const sy of [0.36, 0.7]) { box(c, -12, top + sy * (h - 10) + 9, 24, 9, 1, '#fff', 1.6); c.fillStyle = '#e8503a'; c.font = `900 6px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('£2.49', 0, top + sy * (h - 10) + 14); }
+    if (o.broken) { line(c, [-w / 2 + 12, top + 30, -w / 2 + 30, top + 60, -w / 2 + 16, top + 90], 2.4); }
+  },
+  jar(c, o) {
+    box(c, -9, -13, 18, 4, 2, '#d6d1c8', 2);
+    box(c, -11, -10, 22, 25, 5, 'rgba(225,245,255,.55)');
+    c.save(); c.beginPath(); rrect(c, -11, -10, 22, 25, 5); c.clip(); c.fillStyle = o.color || '#7fbf4d'; c.fillRect(-11, -3, 22, 18);
+    c.fillStyle = 'rgba(255,255,255,.35)'; for (const [x, y] of [[-5, 4], [3, 9], [5, 1]]) { c.beginPath(); c.arc(x, y, 2.4, 0, 7); c.fill(); } c.restore();
+    c.beginPath(); rrect(c, -11, -10, 22, 25, 5); c.lineWidth = 2.4; c.strokeStyle = INK; c.stroke();
+    box(c, -8, 1, 16, 8, 1, '#fff4e0', 1.4);
+    shine(c, -8, -7, 2.5, 18, 0.5);
+  },
+  sign(c, o) {
+    const w = o.w, h = o.h;
+    box(c, -w / 2, -h / 2, w, h, 5, o.def.text === 'AISLE 3' ? '#33c3c9' : '#ffd23f');
+    c.fillStyle = INK; c.font = `900 ${o.def.text.length > 7 ? 13 : 16}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(o.def.text, 0, 1);
+    if (o.broken) line(c, [-10, -h / 2, -2, 0, -8, h / 2], 2.4);
+  },
+  counter(c, o) {
+    const w = o.w, h = o.h;
+    box(c, -w / 2, -h / 2 + 14, w, h - 14, 3, '#f2f2f2');
+    box(c, -w / 2 + 6, -h / 2 + 22, w - 12, 34, 3, 'rgba(190,232,255,.6)', 2);
+    c.fillStyle = '#dff3ff'; for (let x = -w / 2 + 10; x < w / 2 - 10; x += 10) { c.beginPath(); c.arc(x, -h / 2 + 50, 4, 0, 7); c.fill(); }
+    box(c, -w / 2 - 3, -h / 2 + 8, w + 6, 8, 3, '#e8503a');
+    c.fillStyle = INK; c.font = `900 9px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('FRESH FISH', 0, h / 2 - 22);
+    if (o.broken) line(c, [-20, -h / 2 + 24, -8, -h / 2 + 40, -18, -h / 2 + 54], 2.4);
+  },
+  fish(c, o, T) {
+    c.beginPath(); c.moveTo(-26, 0); c.quadraticCurveTo(-8, -10, 18, -4); c.lineTo(32, -9); c.lineTo(28, 0); c.lineTo(32, 9); c.lineTo(18, 4); c.quadraticCurveTo(-8, 10, -26, 0); c.closePath(); fs(c, '#f08a6a');
+    c.beginPath(); c.moveTo(-14, -3); c.quadraticCurveTo(2, -7, 14, -2); c.lineWidth = 2; c.strokeStyle = '#ffd0be'; c.stroke();
+    circ(c, -18, -1, 2.6, '#fff', 1.6); circ(c, -18.5, -1, 1.2, INK, 0);
+    line(c, [-24, 3, -20, 2], 1.6);
+  },
+  freezer(c, o) {
+    const w = o.w, h = o.h;
+    box(c, -w / 2, -h / 2, w, h, 6, '#f6fbff');
+    box(c, -w / 2 - 2, -h / 2 - 2, w + 4, 14, 5, '#c9e9ff');
+    box(c, -w / 2 + 8, -h / 2 + 22, w - 16, h - 34, 4, '#e8f4fc', 2);
+    c.fillStyle = '#33c3c9'; c.font = `900 9px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('ICE LOLLIES', 0, -h / 2 + 38);
+    for (const [x, col] of [[-26, '#ff5d8f'], [-8, '#ffd23f'], [10, '#7fbf4d'], [28, '#ff8a1f']]) { box(c, x - 5, -h / 2 + 50, 10, 16, 4, col, 1.8); line(c, [x, -h / 2 + 66, x, -h / 2 + 72], 2, '#c9a06a'); }
+    if (o.broken) { c.beginPath(); c.moveTo(-w / 2 + 14, -h / 2); c.quadraticCurveTo(-w / 2 + 24, -h / 2 + 12, -w / 2 + 34, -h / 2); c.lineWidth = 2.6; c.strokeStyle = INK; c.stroke(); }
+  },
+  guard(c, o, T) {
+    const st = o.state, f = o.face || 1, flail = st === 'trip', down = st === 'down';
+    c.save(); c.scale(f, 1);
+    // sitting: legs forward over the freezer edge
+    limb(c, [-4, 26, 16, 30, 18, 38], 8, '#2d2a3a'); box(c, 12, 34, 16, 7, 3, '#141018', 2);
+    box(c, -17, -14, 34, 44, 10, '#3d4a6b');
+    box(c, -6, -10, 12, 6, 2, '#ffd23f', 1.6);
+    line(c, [0, -14, 0, 28], 1.6, 'rgba(255,255,255,.35)');
+    const w1 = Math.sin(T / 60) * 0.6;
+    if (flail) { limb(c, [-12, -8, -26 + w1 * 8, -28], 7, '#3d4a6b'); limb(c, [12, -8, 26 - w1 * 8, -28], 7, '#3d4a6b'); }
+    else { limb(c, [12, -8, 20, 8, 8, 10], 7, '#3d4a6b'); limb(c, [-12, -8, -6, 10], 7, '#3d4a6b'); box(c, 2, 4, 12, 10, 3, '#fff', 2); }
+    circ(c, 0, -26, 13, '#d9a27c');
+    box(c, -15, -40, 30, 10, 3, '#2d3550'); box(c, -4, -48, 22, 10, 4, '#2d3550'); box(c, 10, -34, 12, 4, 2, '#141018', 1.6);
+    face(c, 3, -24, flail ? 'wide' : down ? 'spiral' : 'bored', T, 1);
+    if (flail) ell(c, 4, -14, 3, 3, '#7a2030', 1.6); else line(c, [-1, -15, 7, -14], 2);
+    c.restore();
+  },
+});
+
+function drawMarketBg(c) {
+  const wet = SCENE.wet;
+  // walls
+  c.fillStyle = '#3a3f4f'; c.fillRect(-3000, -2000, 7000, 5000);
+  c.fillStyle = '#f3efe2'; c.fillRect(0, 70, 1000, 530);
+  c.fillStyle = '#e6e0cd'; for (let y = 90; y < 600; y += 40) c.fillRect(0, y, 1000, 2);
+  c.fillStyle = '#e6e0cd'; for (let x = 0, i = 0; x < 1000; x += 40, i++) for (let y = 70 + (i % 2) * 20; y < 600; y += 40) c.fillRect(x, y, 2, 20);
+  // green band + store name
+  c.fillStyle = '#3f8a5c'; c.fillRect(0, 110, 1000, 34);
+  c.fillStyle = '#fff4e0'; c.font = `900 22px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('BASKETFUL', 250, 128); c.font = `800 13px ${FONT}`; c.fillText('Open till ten. Mostly.', 700, 128);
+  // background shelving, flat and faded so the real objects read first
+  for (const [x0, x1] of [[150, 360], [600, 1000]]) {
+    c.fillStyle = '#d9d3c2'; c.fillRect(x0, 200, x1 - x0, 400);
+    for (let y = 240; y < 600; y += 70) {
+      c.fillStyle = '#c4bda9'; c.fillRect(x0, y, x1 - x0, 8);
+      for (let x = x0 + 6, k = 0; x < x1 - 14; x += 16, k++) { c.fillStyle = ['#e9b7a3', '#b9d3b0', '#f1d9a0', '#b7c6e0'][(k + y / 70) % 4 | 0]; c.fillRect(x, y - 26, 12, 26); }
+    }
+  }
+  // ceiling + strip lights
+  c.fillStyle = '#d7d9de'; c.fillRect(-3000, -2000, 7000, 2070);
+  c.fillStyle = '#c3c6cd'; for (let x = 0; x < 1000; x += 100) c.fillRect(x, 0, 2, 70);
+  for (const x of [120, 380, 640, 900]) { box(c, x - 60, 52, 120, 12, 4, '#fffbe6', 2.4); }
+  line(c, [-1000, 70, 4000, 70], LW);
+  // floor tiles
+  c.fillStyle = '#c7ccd6'; c.fillRect(-3000, 600, 7000, 3000);
+  c.strokeStyle = '#aeb4c0'; c.lineWidth = 2;
+  for (let x = -40; x < 1040; x += 40) { c.beginPath(); c.moveTo(x, 600); c.lineTo(x - 30, 650); c.stroke(); }
+  for (const y of [616, 634]) { c.beginPath(); c.moveTo(-40, y); c.lineTo(1040, y); c.stroke(); }
+  // wet patch: a puddle with highlights
+  if (wet) {
+    c.fillStyle = 'rgba(120,190,235,.55)'; c.beginPath(); c.ellipse((wet.x0 + wet.x1) / 2, 604, (wet.x1 - wet.x0) / 2 + 18, 9, 0, 0, 7); c.fill();
+    c.strokeStyle = 'rgba(255,255,255,.8)'; c.lineWidth = 2.4;
+    for (const x of [wet.x0 + 30, wet.x0 + 90, wet.x1 - 40]) { c.beginPath(); c.moveTo(x, 603); c.lineTo(x + 22, 603); c.stroke(); }
+  }
+  c.lineWidth = LW; c.strokeStyle = INK; c.beginPath(); c.moveTo(-1000, 600); c.lineTo(4000, 600); c.stroke();
+}
+
 function drawFlame(c, x, y, k, T) {
   const f = 1 + Math.sin(T / 90) * 0.12 + Math.sin(T / 37) * 0.06;
   c.save(); c.translate(x, y); c.scale(k, k * f);
@@ -480,8 +697,14 @@ function buildBackground() {
   const c = bg.getContext('2d');
   c.scale(cam.dpr, cam.dpr);
   const horizon = 560 * cam.base.s + cam.base.oy;
+  if (!SCENE.roof) {
+    c.fillStyle = '#3a3f4f'; c.fillRect(0, 0, cam.cw, cam.ch);
+    bgSky = document.createElement('canvas'); bgSky.width = bg.width; bgSky.height = bg.height; bgSky.getContext('2d').drawImage(bg, 0, 0);
+    c.save(); c.translate(cam.base.ox, cam.base.oy); c.scale(cam.base.s, cam.base.s); c.lineJoin = 'round'; c.lineCap = 'round'; drawWorldBg(c); c.restore();
+    roofCache = null; return;
+  }
   const g = c.createLinearGradient(0, 0, 0, Math.max(horizon, 1));
-  g.addColorStop(0, '#1d0f33'); g.addColorStop(0.55, '#4b2466'); g.addColorStop(0.85, '#b54a72'); g.addColorStop(1, '#ff9a6b');
+  g.addColorStop(0, '#1f2a4a'); g.addColorStop(0.55, '#3d4f7c'); g.addColorStop(0.85, '#c9786a'); g.addColorStop(1, '#ffb27a');
   c.fillStyle = g; c.fillRect(0, 0, cam.cw, cam.ch);
   seed = 99;
   for (let i = 0; i < 90; i++) {
@@ -490,7 +713,7 @@ function buildBackground() {
   }
   // moon
   const m = { x: -200 * cam.base.s + cam.base.ox, y: 80 * cam.base.s + cam.base.oy }; c.fillStyle = '#fff4e0'; c.beginPath(); c.arc(Math.max(40, m.x), Math.max(40, m.y), 26, 0, 7); c.fill();
-  c.fillStyle = '#4b2466'; c.beginPath(); c.arc(Math.max(40, m.x) + 10, Math.max(40, m.y) - 6, 22, 0, 7); c.fill();
+  c.fillStyle = '#2c3a62'; c.beginPath(); c.arc(Math.max(40, m.x) + 10, Math.max(40, m.y) - 6, 22, 0, 7); c.fill();
   bgSky = document.createElement('canvas'); bgSky.width = bg.width; bgSky.height = bg.height; bgSky.getContext('2d').drawImage(bg, 0, 0);
   c.save(); c.translate(cam.base.ox, cam.base.oy); c.scale(cam.base.s, cam.base.s); c.lineJoin = 'round'; c.lineCap = 'round'; drawWorldBg(c); c.restore();
   roofCache = document.createElement('canvas'); roofCache.width = bg.width; roofCache.height = bg.height;
@@ -501,15 +724,16 @@ let bgSky = null, roofCache = null;
 
 let glowGrad = null;
 function drawWorldBg(c) {
+  if (!SCENE.roof) { drawMarketBg(c); return; }
   // hills + grass
-  c.fillStyle = '#3d2a5e'; c.beginPath(); c.moveTo(-1000, 600); for (let x = -1000; x <= 2000; x += 200) c.lineTo(x, 520 + Math.sin(x / 300) * 30); c.lineTo(2000, 600); c.fill();
+  c.fillStyle = '#34446a'; c.beginPath(); c.moveTo(-1000, 600); for (let x = -1000; x <= 2000; x += 200) c.lineTo(x, 520 + Math.sin(x / 300) * 30); c.lineTo(2000, 600); c.fill();
   c.fillStyle = '#2f6b45'; c.fillRect(-3000, 596, 7000, 3000);
   c.fillStyle = '#245a39'; for (let x = -600; x < 1600; x += 18) { c.beginPath(); c.moveTo(x, 600); c.lineTo(x + 5, 590); c.lineTo(x + 9, 600); c.fill(); }
   // marquee interior
   const r = SCENE.roof;
   c.save(); c.beginPath(); c.moveTo(28, 600); c.lineTo(28, r.eaveY); c.lineTo(r.apexX, r.apexY); c.lineTo(972, r.eaveY); c.lineTo(972, 600); c.closePath(); c.clip();
   for (let x = 28, i = 0; x < 972; x += 36, i++) { c.fillStyle = i % 2 ? '#ffd8e2' : '#fff0dc'; c.fillRect(x, 0, 36, 600); }
-  if (!glowGrad) { glowGrad = c.createRadialGradient(500, 420, 40, 500, 420, 520); glowGrad.addColorStop(0, 'rgba(255,220,150,.35)'); glowGrad.addColorStop(1, 'rgba(120,40,90,.25)'); }
+  if (!glowGrad) { glowGrad = c.createRadialGradient(500, 420, 40, 500, 420, 520); glowGrad.addColorStop(0, 'rgba(255,220,150,.35)'); glowGrad.addColorStop(1, 'rgba(90,60,60,.2)'); }
   c.fillStyle = glowGrad; c.fillRect(0, 0, 1000, 600);
   // fairy lights
   for (let k = 0; k < 2; k++) {
@@ -574,7 +798,7 @@ const G = {
   state: 'title', mode: 'daily', sim: null, sel: null, drag: null, aim: null,
   acc: 0, tScale: 1, slowmo: 0, shake: 0, evIdx: 0, particles: [], popups: [], bubbles: [],
   shown: 0, endTimer: 0, last: null, replay: false, newSecrets: [], T: 0, zoomT: 0, focus: null,
-  trauma: 0, animT: 0, alpha: 1, squash: {}, aimShow: null,
+  trauma: 0, animT: 0, alpha: 1, squash: {}, aimShow: null, marks: [], pmarks: {}, react: {}, kind: null, day: null,
 };
 
 function burst(type, x, y, n, opts = {}) {
@@ -597,6 +821,7 @@ function bubble(id, text, big) { G.bubbles = G.bubbles.filter((b) => b.id !== id
 // offset follows smooth layered sine noise rather than per-frame random jitter.
 function shake(k) { G.trauma = Math.min(1, G.trauma + k / 18); }
 function squash(id, k) { if (id) G.squash[id] = { t0: G.animT, k: Math.min(0.16, k) }; }
+function react(id, type) { if (id) G.react[id] = { type, t0: G.animT }; }
 function slowmo(ms) { G.slowmo = Math.max(G.slowmo, ms); }
 
 function handleEvent(e) {
@@ -641,11 +866,23 @@ function handleEvent(e) {
     case 'ouch': squash(e.id, 0.13); burst('star', e.x, e.y - 10, 5, { color: '#ffd23f', max: 2, life: 60, g: 0, s0: 5, s1: 7 }); Sfx.play('boing'); break;
     case 'snap': Sfx.play('twang'); popup(e.x, e.y - 20, 'SNAP!', { color: '#fff', life: 50 }); break;
     case 'timber': popup(500, 270, 'TIMBER!', { big: true, color: '#ff5d8f', life: 140 }); Sfx.play('timber'); shake(20); slowmo(1600); break;
-    case 'secret': showToast(e.name, e.bonus); Sfx.play('kaching'); slowmo(1400); bumpScore(); if (!G.replay) markSecret(e.id); break;
+    case 'secret': showToast(e.name, e.bonus); Sfx.play('kaching'); slowmo(1400); bumpScore(); break;
     case 'chain': if (e.chain >= 2) Sfx.play('tick', e.chain); updateLive(0); break;
     case 'thud': squash(e.id, Math.min(0.12, e.sev * 0.012)); if (e.sev > 3) { Sfx.play('thud', e.sev / 8); burst('dust', e.x, e.y + 10, 3, { color: '#e0cdb5', max: 1.5, life: 30, g: -0.02, s0: 4, s1: 8 }); } break;
     case 'clink': Sfx.play('clink', e.sev / 3); break;
-    case 'trip': shake(4); squash(e.id, 0.1); break;
+    case 'trip': shake(4); squash(e.id, 0.1); react(e.id, 'alarm'); break;
+    case 'bark': react(e.id, 'alarm'); break;
+    case 'notice': react(e.id, 'spot'); Sfx.play('eh'); break;
+    case 'wobble': react(e.id, 'wobble'); Sfx.play('whoa', 0.6); break;
+    case 'slip': react(e.id, 'alarm'); Sfx.play('whoa'); break;
+    case 'land': {
+      const o = s.byId[e.id]; if (!o) break;
+      react(e.id, 'land'); squash(e.id, 0.16); shake(5); Sfx.play('thud', 1);
+      burst('dust', o.body.position.x, 596, 10, { color: '#e0cdb5', max: 2.4, life: 45, g: -0.02, s0: 6, s1: 13, up: 0.3 });
+      break;
+    }
+    case 'grab': Sfx.play('screech'); break;
+    case 'fling': popup(e.x || 860, (e.y || 480) - 30, 'SPLOSH!', { color: '#bdf0ff', life: 50 }); Sfx.play('splat'); break;
   }
 }
 
@@ -670,7 +907,7 @@ function snoise(t, seed) { return Math.sin(t * 0.0817 + seed) * 0.5 + Math.sin(t
 function render() {
   const c = ctx, T = G.animT;
   c.setTransform(1, 0, 0, 1, 0, 0);
-  c.fillStyle = '#1d0f33'; c.fillRect(0, 0, cv.width, cv.height);
+  c.fillStyle = '#1b2030'; c.fillRect(0, 0, cv.width, cv.height);
   const tr = Math.pow(G.trauma, 1.6) * 16;
   const sx = tr ? snoise(G.T, 1.7) * tr : 0, sy = tr ? snoise(G.T, 5.2) * tr * 0.8 : 0;
   const zoomed = G.zoomT > 0;
@@ -724,10 +961,15 @@ function render() {
       else { const v = q.k * Math.exp(-age / 9) * Math.cos(age / 2.6); sqy = 1 - v; sqx = 1 + v * 0.7; }
     }
     // characters breathe; the running dog bobs on its stride
-    if ((o.kind === 'uncle' || o.kind === 'waiter' || o.kind === 'dog') && o.state !== 'down') {
+    if (o.t.character && o.state !== 'down' && o.state !== 'slip') {
       const rate = o.state === 'sleep' ? 900 : 520;
       sqy *= 1 + Math.sin(T / rate + o.z) * (o.state === 'sleep' ? 0.022 : 0.012);
       if (o.kind === 'dog' && o.state === 'run') c.translate(0, -Math.abs(Math.sin(T / 40)) * 3.5);
+    }
+    const rc = G.react[o.id];
+    if (rc && rc.type === 'wobble') {          // a wobble sways about the feet and dies away
+      const age = (T - rc.t0) / 16.67, hb = (o.h || 0) / 2;
+      if (age < 90) { c.translate(0, hb); c.rotate(Math.sin(age / 3.2) * 0.09 * Math.exp(-age / 30)); c.translate(0, -hb); }
     }
     if (sqx !== 1 || sqy !== 1) { const hb = (o.h || 0) / 2; c.translate(0, hb); c.scale(sqx, sqy); c.translate(0, -hb); }
     c.translate(-o.off.x, -o.off.y);
@@ -741,7 +983,8 @@ function render() {
     const t = Math.max(0, s.stepN - s.collapse.step - 1 + G.alpha);
     sag = Math.max(0, 1 - Math.exp(-t / 16) * Math.cos(t / 10));
   }
-  if (sag > 0 || zoomed || !roofCache) drawRoof(c, sag, T);
+  if (!SCENE.roof) { /* flat ceiling is part of the background */ }
+  else if (sag > 0 || zoomed || !roofCache) drawRoof(c, sag, T);
   else { c.save(); c.setTransform(1, 0, 0, 1, sx * cam.dpr, sy * cam.dpr); c.drawImage(roofCache, 0, 0); c.restore(); }
 
   // zzz
@@ -778,15 +1021,57 @@ function render() {
   c.globalAlpha = 1;
 
   // dizzy stars over hit characters
-  for (const id of ['waiter', 'dog', 'uncle']) {
-    const o = s.byId[id]; if (!o || o.dead) continue;
-    const dazed = (id === 'waiter' && o.state === 'down') || (id === 'dog' && o.state === 'dazed') || (id === 'uncle' && o.hit);
+  for (const o of s.objs) {
+    if (!o.t.character || o.dead) continue; const id = o.id;
+    const dazed = o.state === 'down' || o.state === 'dazed' || (o.kind === 'uncle' && o.hit) || (o.state === 'slip' && s.stepN - o.stateStep > 50);
     if (!dazed) continue;
     const b = o.body, top = { x: P[id].x, y: b.bounds.min.y + dyOf(o) - 8 };
     for (let i = 0; i < 3; i++) {
       const a = T / 380 + i * 2.094, depth = Math.sin(a);
       c.globalAlpha = 0.55 + 0.45 * (depth + 1) / 2;
       star(c, top.x + Math.cos(a) * 16, top.y + depth * 5, 4 + depth * 1.2, '#ffd23f');
+    }
+    c.globalAlpha = 1;
+  }
+
+  // reactions: '!' when someone notices or panics, sweat when it all goes wrong
+  for (const id in G.react) {
+    const rc = G.react[id], o = s.byId[id]; if (!o || o.dead || !P[id]) continue;
+    const age = (T - rc.t0) / 16.67; if (age > 70) { if (rc.type !== 'wobble' || age > 90) delete G.react[id]; continue; }
+    if (rc.type !== 'spot' && rc.type !== 'alarm') continue;
+    const top = o.body.bounds.min.y + dyOf(o) - 10, x = P[id].x + 22 * (o.face || 1);
+    const k = age < 8 ? easeOutBack(age / 8) : 1;
+    c.globalAlpha = clamp((70 - age) / 15, 0, 1);
+    c.save(); c.translate(x, top - 6 - Math.min(age, 10)); c.scale(k, k); c.rotate(-0.12);
+    c.font = `900 30px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineWidth = 7; c.strokeStyle = INK; c.strokeText('!', 0, 0); c.fillStyle = rc.type === 'spot' ? '#ffd23f' : '#ff5d8f'; c.fillText('!', 0, 0);
+    c.restore();
+    if (rc.type === 'alarm') {
+      for (let i = 0; i < 2; i++) {          // sweat drops flicking off
+        const t = ((age / 26) + i * 0.5) % 1, sx2 = P[id].x - 14 * (o.face || 1) - i * 8 - t * 14, sy2 = top + 14 + t * 18;
+        c.globalAlpha = (1 - t) * clamp((70 - age) / 15, 0, 1);
+        c.beginPath(); c.moveTo(sx2, sy2 - 6); c.quadraticCurveTo(sx2 + 4, sy2, sx2, sy2 + 3); c.quadraticCurveTo(sx2 - 4, sy2, sx2, sy2 - 6);
+        c.fillStyle = '#8fd8f5'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
+      }
+    }
+    c.globalAlpha = 1;
+  }
+
+  // markers: where you've already nudged today, which way, and what it did
+  if (G.state === 'aim' && G.marks.length) {
+    const seen = {};
+    for (const m of G.marks) {
+      const o = s.byId[m.id]; if (!o || !P[m.id]) continue;
+      const n = (seen[m.id] = (seen[m.id] || 0) + 1) - 1;
+      const x = P[m.id].x, y = o.body.bounds.min.y - 16 - n * 22, a = m.a * Math.PI / 180;
+      c.save(); c.translate(x, y); c.globalAlpha = 0.92;
+      const label = `${m.tag} ${fmt(m.score)}`;
+      c.font = `900 11px ${FONT}`; const w = c.measureText(label).width + 30;
+      c.beginPath(); rrect(c, -w / 2, -9, w, 18, 8); fs(c, m.tag === 'P' ? '#bfeff1' : '#fff4e0', 2.2);
+      c.save(); c.translate(-w / 2 + 10, 0); c.rotate(a);
+      line(c, [-5, 0, 5, 0], 2.6); line(c, [1, -3.5, 5, 0, 1, 3.5], 2.6); c.restore();
+      c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(label, -w / 2 + 19, 0.5);
+      c.restore();
     }
     c.globalAlpha = 1;
   }
@@ -870,16 +1155,16 @@ function frame(now) {
     G.tScale += (target - G.tScale) * (1 - Math.exp(-dt / (target < G.tScale ? 70 : 320)));
     if (Math.abs(target - G.tScale) < 0.002) G.tScale = target;
     G.slowmo = Math.max(0, G.slowmo - dt);
-    G.acc += dt * G.tScale;
+    G.acc += dt * G.tScale * (G.speed || 1);
     let n = 0;
-    while (G.acc >= STEP_MS && n < 4 && !G.sim.done) {
+    while (G.acc >= STEP_MS && n < (G.speed ? 4 * G.speed : 4) && !G.sim.done) {
       snapshot(G.sim);
       G.sim.step(); G.acc -= STEP_MS; n++;
       while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
     }
-    if (n === 4) G.acc = Math.min(G.acc, STEP_MS);
+    if (n === 4 && !G.speed) G.acc = Math.min(G.acc, STEP_MS);
     updateLive(dt);
-    if (G.sim.done) { G.endTimer += dt; if (G.endTimer > 1400) finishRun(); }
+    if (G.sim.done) { G.endTimer += dt * (G.speed || 1); if (G.endTimer > 1400) finishRun(); }
   }
   G.alpha = running && !G.sim.done ? clamp(G.acc / STEP_MS, 0, 1) : 1;
   G.animT += dt * (running ? G.tScale : 1);
@@ -926,13 +1211,6 @@ function stepParticle(p, k) {
    UI
    ====================================================================== */
 function setHint(html) { const h = $('hint'); if (html) { h.innerHTML = html; h.classList.remove('off'); } else h.classList.add('off'); }
-function updateTries() {
-  const el = $('tries'); el.innerHTML = '';
-  if (G.mode === 'practice') { $('modePill').textContent = 'Practice'; $('modePill').classList.add('practice'); return; }
-  $('modePill').textContent = '#' + SCENE.number; $('modePill').classList.remove('practice');
-  const d = daily();
-  for (let i = 0; i < TRIES; i++) { const p = document.createElement('i'); if (i < d.used) p.className = 'used'; el.appendChild(p); }
-}
 let lastScoreShown = -1;
 function updateLive(dt = 16.7) {
   const s = G.sim; if (!s) return;
@@ -940,7 +1218,7 @@ function updateLive(dt = 16.7) {
   G.shown += (target - G.shown) * (1 - Math.exp(-dt / 110)); if (Math.abs(target - G.shown) < 1) G.shown = target;
   const v = Math.round(G.shown);
   if (v !== lastScoreShown) { $('liveScore').textContent = fmt(v); lastScoreShown = v; }
-  $('liveChain').textContent = s.chain >= 2 ? `🔗 Chain ${s.chain} · ×${chainMult(s.chain).toFixed(1)}` : '';
+  $('liveChain').textContent = s.chain >= 2 ? `Chain ${s.chain} · ×${chainMult(s.chain).toFixed(1)}` : '';
   $('timebar').firstElementChild.style.transform = `scaleX(${Math.max(0, 1 - s.stepN / MAX_STEPS)})`;
 }
 function bumpScore() { const el = $('liveScore'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
@@ -962,48 +1240,82 @@ function nextToast() {
 function clearToasts() { toastQ.length = 0; clearTimeout(toastTimer); toastTimer = 0; G.toastOn = false; $('toast').classList.remove('on'); }
 function show(id, on) { $(id).classList.toggle('on', on); }
 
-function markSecret(id) {
-  const k = KEY + ':secrets'; const list = Store.get(k, []);
-  if (!list.includes(id)) { list.push(id); Store.set(k, list); G.newSecrets.push(id); }
+/* ======================================================================
+   DAYS, STORAGE, SCHEDULE
+   A day is a UK calendar day (Europe/London). Each day keeps its own record:
+   the scouting go, the five proper goes, hints used and practice best.
+   ====================================================================== */
+const V = 'onenudge:v2:';
+const QS = new URLSearchParams(location.search);
+const TOTAL = 5;
+for (const k in SCENES) SCENES[k].id = k;
+if (QS.has('fresh')) Store.clear(V);
+
+let clockShift = 0;                                   // test hook only
+const DATE_Q = /^\d{4}-\d{2}-\d{2}$/.test(QS.get('date') || '') ? QS.get('date') : null;
+function ukDate(ms) {
+  try {
+    const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms));
+    const g = (t) => p.find((x) => x.type === t).value;
+    return `${g('year')}-${g('month')}-${g('day')}`;
+  } catch (e) { return new Date(ms).toISOString().slice(0, 10); }
+}
+const dayMs = (s) => Date.parse(s + 'T12:00:00Z');
+const addDays = (s, n) => new Date(dayMs(s) + n * 864e5).toISOString().slice(0, 10);
+function todayStr() { return DATE_Q ? addDays(DATE_Q, Math.round(clockShift / 864e5)) : ukDate(Date.now() + clockShift); }
+function dayIndex(s) { return Math.round((dayMs(s) - dayMs(SCHEDULE.start)) / 864e5); }
+function sceneOn(s) { const i = Math.max(0, dayIndex(s)); return i < SCHEDULE.order.length ? SCENES[SCHEDULE.order[i]] : null; }
+function weekday(s) { return new Date(dayMs(s)).toLocaleDateString('en-GB', { weekday: 'long', timeZone: 'UTC' }); }
+function pastScenes(s) { const i = dayIndex(s); return SCHEDULE.order.slice(0, Math.max(0, Math.min(i, SCHEDULE.order.length))).map((k) => SCENES[k]); }
+
+function blankDay(date, sc) { return { v: 2, date, scene: sc ? sc.id : null, scout: null, goes: [], pending: null, answerSeen: false, practiceBest: 0, route: 0, hints: {} }; }
+function loadDay(date) {
+  const sc = sceneOn(date);
+  let d = Store.get(V + 'day:' + date, null);
+  if (!d || d.v !== 2 || d.scene !== (sc ? sc.id : null)) d = blankDay(date, sc);
+  return d;
+}
+function saveDay(d) { Store.set(V + 'day:' + d.date, d); }
+
+const massCache = {};
+function objInfo(sc, id) {
+  if (!massCache[sc.id]) { const s = new Sim(sc); massCache[sc.id] = {}; for (const o of s.objs) massCache[sc.id][o.id] = { mass: o.body.mass, type: o.type, label: o.label, value: o.value, t: o.t }; }
+  return massCache[sc.id][id] || { mass: 1, type: '', label: id, value: 0, t: {} };
+}
+function weightOf(mass) { return mass < 1.5 ? 'light' : mass < 6 ? 'medium' : 'heavy'; }
+function pctOf(sc, score) { return Math.round(100 * score / sc.bestFound); }
+function dirWords(a) {
+  const names = ['right', 'down and right', 'down', 'down and left', 'left', 'up and left', 'up', 'up and right'];
+  return names[Math.round(((a % 360) + 360) % 360 / 45) % 8];
 }
 
-function newScene() {
-  G.sim = new Sim(SCENE); G.evIdx = 0; G.sel = null; G.aim = null; G.drag = null;
-  G.particles = []; G.popups = []; G.bubbles = []; G.squash = {}; G.trauma = 0; G.toastDim = 0; clearToasts(); G.aimShow = null; G.shown = 0; G.tScale = 1; G.slowmo = 0; G.acc = 0; G.endTimer = 0;
-  lastScoreShown = -1; $('liveScore').textContent = fmt(0); $('liveChain').textContent = '';
+function makeRec(sc, p, r) {
+  return { id: p.id, a: p.a, p: p.p, score: r.score, chain: r.chain, secrets: r.secrets, note: r.note, title: styleTitle(r, p, sc).title };
+}
+function bestOf(d) { return d.goes.reduce((b, g) => (g.score > (b ? b.score : -1) ? g : b), null); }
+function bumpStreak(d) {
+  const s = Store.get(V + 'streak', { last: null, n: 0 });
+  if (s.last !== d.date) { s.n = s.last === addDays(d.date, -1) ? s.n + 1 : 1; s.last = d.date; Store.set(V + 'streak', s); }
+  return s.n;
+}
+function streakNow() { const s = Store.get(V + 'streak', { last: null, n: 0 }); const t = todayStr(); return s.last === t || s.last === addDays(t, -1) ? s.n : 0; }
+
+/* A go that was still playing when the page closed is finished headless on the
+   next visit. The same nudge gives the same result, so nothing is lost. */
+function settlePending(d) {
+  if (!d.pending) return null;
+  const p = d.pending, sc = SCENES[d.scene]; d.pending = null;
+  const rec = makeRec(sc, p, simulateNudge(sc, p.id, p.a, p.p));
+  if (p.kind === 'scout' && !d.scout) d.scout = rec;
+  else if (p.kind === 'go' && d.goes.length < TOTAL) d.goes.push(rec);
+  saveDay(d);
+  if (d.goes.length >= TOTAL) bumpStreak(d);
+  return { kind: p.kind, rec };
 }
 
-function startAim() {
-  newScene(); G.state = 'aim'; G.replay = false; $('rotate').classList.remove('show');
-  show('titleScreen', false); show('resultScreen', false); $('live').classList.remove('on');
-  updateTries();
-  setHint('<b>Tap</b> anything to pick it');
-}
-
-function fire() {
-  const o = G.sel, a = G.aim; if (!o || !a) return;
-  if (G.mode === 'daily') {
-    const d = daily(); if (d.used >= TRIES) return;
-    d.used++; d.scores[d.used - 1] = 0; Store.set(KEY, d); updateTries();
-  }
-  G.last = { id: o.id, angle: a.angle, power: a.power, mode: G.mode };
-  G.newSecrets = [];
-  G.sim.nudge(o.id, a.angle, a.power);
-  G.state = 'run'; G.sel = null; G.aim = null;
-  setHint(''); $('live').classList.add('on');
-  while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
-}
-
-function replay() {
-  if (!G.last) return;
-  newScene(); G.replay = true;
-  show('resultScreen', false);
-  G.sim.nudge(G.last.id, G.last.angle, G.last.power);
-  G.state = 'run'; $('live').classList.add('on'); setHint('');
-  while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
-}
-
-/* A funny title for how you played. Reads only the nudge and the result. */
+/* ======================================================================
+   STYLE TITLES — a joke about how you played. Uses only the nudge and result.
+   ====================================================================== */
 const OBJ_TITLES = {
   uncle: ['Rude Awakening', 'You poked a sleeping uncle. He will remember this.'],
   dog: ['Let Sleeping Dogs Lie', 'You did not.'],
@@ -1022,16 +1334,33 @@ const OBJ_TITLES = {
   chair: ['Musical Chairs', 'The music stopped. So did everything else.'],
   bottle: ['Vintage Vandal', 'Good year. Bad idea.'],
   cake: ['Cake Botherer', 'Everyone pushes the cake. The cake is fine.'],
+  tin: ['Bean Counter', 'Everyone goes for the pyramid. Nobody learns.'],
+  nan: ['Queue Jumper', 'She has been through worse. She will tell you about it.'],
+  shopper: ['Tartan Menace', 'Wheeled it six inches. Exhausting.'],
+  trolley: ['Trolley Dash', 'Some push. Not much dash.'],
+  stand: ['Sample Size', 'Small. Like the damage.'],
+  sample: ['Cheese Course', 'You fiddled with the cheese. Nobody noticed.'],
+  wetsign: ['Health & Safety Breach', 'It said wet floor. It meant it.'],
+  ladder: ['Ladder Kicker', 'Dev held on. This time.'],
+  stacker: ['Workplace Hazard', 'He has filled in a form about you.'],
+  shelf: ['Shelf Life', 'Shorter than expected. Not short enough.'],
+  jar: ['In a Pickle', 'One jar. One sad little jar.'],
+  sign: ['Sign of the Times', 'It swung. It stopped.'],
+  counter: ["Fishmonger's Nightmare", 'Mostly just a nightmare for you.'],
+  fish: ['Something Fishy', 'The salmon remains unbothered.'],
+  freezer: ['Cold Caller', 'Nobody answered.'],
+  guard: ['Security Breach', 'Keith did not get up. Keith rarely does.'],
 };
-function styleTitle(r, last) {
-  const o = G.sim.byId[last.id], p = last.power, mass = o ? o.body.mass : 1, type = o ? o.type : '';
-  const has = (id) => r.secrets.includes(id), gold = SCENE.medals.gold;
+function styleTitle(r, n, sc) {
+  const info = objInfo(sc, n.id), p = n.p, type = info.type;
+  const has = (id) => r.secrets.includes(id), gold = sc.medals.gold;
   const T = (title, line) => ({ title, line });
   const obj = OBJ_TITLES[type] ? T(...OBJ_TITLES[type]) : null;
   if (r.score >= gold && p <= 0.45) return T('Silent Assassin', 'A whisper of a nudge. Total devastation.');
-  if (r.secrets.length === SCENE.secrets.length) return T('Agent of Chaos', 'Every secret in one go. The wedding planner has resigned.');
-  if (has('houseDown')) return T('Wrecking Ballroom', 'You brought the house down. Literally.');
-  if (type === 'cake' && r.score < 1000) return obj;
+  if (r.secrets.length === sc.secrets.length) return T('Agent of Chaos', 'Every secret in one go. Someone will have to write this up.');
+  const big = sc.secrets.slice().sort((a, b) => b.bonus - a.bonus).find((s) => has(s.id));
+  if (big && big === sc.secrets.reduce((a, b) => (b.bonus > a.bonus ? b : a))) return T(...big.title);
+  if ((type === 'cake' || type === 'tin') && r.score < 1000) return obj;
   if (r.score === 0) {
     if (p >= 0.8) return T('Sledgehammer, Meet Walnut', 'Full power. Not a scratch. Impressive, in a way.');
     if (p <= 0.25) return T('The Wallflower', 'So gentle nobody noticed you were here.');
@@ -1039,101 +1368,190 @@ function styleTitle(r, last) {
   }
   if (r.score >= gold) return T('Chaos Architect', 'Big shove, bigger bill.');
   if (r.chain >= 8) return T('Domino Whisperer', `${r.chain} things in a row. Beautiful, horrible.`);
-  if (has('walkies')) return T('Dog Whisperer', 'You weaponised a sausage dog. He is fine. The glasses are not.');
-  if (has('corkBlimey')) return T('Pop Idol', 'One cork, one balloon, one very startled aunt.');
+  if (big) return T(...big.title);
   if (r.score >= 1000 && r.chain <= 2) return T('Bull in a China Shop', 'Direct. Expensive. Zero finesse.');
   if (r.score < 500) {
     if (p >= 0.9) return T('Big Swing, Small Ding', 'All that effort for a dented napkin.');
     if (p <= 0.2) return T('Gentle Menace', 'Barely touched it. Still owes money.');
     if (r.chain >= 4) return T('Chain Gang', 'One thing led to another. And another.');
-    if (obj && (r.damage + last.angle) % 2) return obj;   // mix object jokes with the general one
+    if (obj && (r.damage + n.a) % 2) return obj;
     return T('Health & Safety Hazard', 'Small damage, big paperwork.');
   }
-  if (mass > 8) return T('Furniture Remover', 'Why nudge a glass when you can shove a table?');
+  if (info.mass > 8) return T('Furniture Remover', 'Why nudge a glass when you can shove a table?');
   if (r.chain >= 4) return T('Chain Gang', 'One thing led to another. And another.');
-  return T('Wedding Crasher', 'Not invited. Made an impression anyway.');
+  return T('Gatecrasher', 'Not invited. Made an impression anyway.');
+}
+
+/* ======================================================================
+   UI
+   ====================================================================== */
+const D0 = { day: null };       // today's record lives in G.day
+function updateHud() {
+  const el = $('tries'); el.innerHTML = ''; const pill = $('modePill');
+  const sc = SCENE, d = G.day;
+  pill.classList.toggle('practice', G.kind === 'practice' || G.kind === 'answer');
+  if (G.kind === 'practice') { pill.textContent = `#${sc.number} Practice`; return; }
+  if (G.kind === 'answer') { pill.textContent = `#${sc.number} Yesterday's answer`; return; }
+  pill.textContent = `#${sc.number}` + (G.kind === 'scout' ? ' · Scouting go' : G.kind === 'go' ? ` · Go ${Math.min(TOTAL, d.goes.length + (G.state === 'aim' ? 1 : 0))} of ${TOTAL}` : '');
+  if (!d || d.scene !== sc.id) return;
+  const s = document.createElement('i'); s.className = 'scout' + (d.scout ? ' used' : ''); s.title = 'Scouting go'; el.appendChild(s);
+  for (let i = 0; i < TOTAL; i++) { const p = document.createElement('i'); if (i < d.goes.length) p.className = 'used'; el.appendChild(p); }
+}
+
+/* Markers: where you already nudged today, which way, and what it did. */
+function buildMarks() {
+  const d = G.day, out = [];
+  if (G.kind !== 'answer' && d && d.scene === SCENE.id) {
+    if (d.scout) out.push({ ...d.scout, tag: 'S' });
+    d.goes.forEach((g, i) => out.push({ ...g, tag: String(i + 1) }));
+  }
+  if (G.kind === 'practice') (G.pmarks[SCENE.id] || []).slice(-4).forEach((g) => out.push({ ...g, tag: 'P' }));
+  G.marks = out.slice(-8);
+}
+
+function newScene() {
+  G.sim = new Sim(SCENE); G.evIdx = 0; G.sel = null; G.aim = null; G.drag = null;
+  G.particles = []; G.popups = []; G.bubbles = []; G.squash = {}; G.react = {}; G.trauma = 0; G.toastDim = 0; clearToasts(); G.aimShow = null; G.shown = 0; G.tScale = 1; G.slowmo = 0; G.acc = 0; G.endTimer = 0;
+  lastScoreShown = -1; $('liveScore').textContent = fmt(0); $('liveChain').textContent = '';
+}
+function setScene(sc) {
+  if (SCENE === sc && bg) return;
+  SCENE = sc; glowGrad = null; buildBackground();
+  $('c').setAttribute('aria-label', sc.name);
+  valueList();
+}
+function hideOverlays() {
+  document.body.classList.add('playing'); for (const id of ['titleScreen', 'goScreen', 'finalScreen', 'practiceScreen', 'helpScreen']) show(id, false); }
+
+function startGo(kind) {
+  const d = G.day;
+  if (kind === 'scout' && (d.scout || d.goes.length)) kind = 'go';
+  if (kind === 'go' && d.goes.length >= TOTAL) { showFinal(); return; }
+  G.kind = kind;
+  if (kind !== 'practice') setScene(SCENES[d.scene]);
+  newScene(); G.state = 'aim'; $('rotate').classList.remove('show'); $('answerBar').classList.remove('on');
+  hideOverlays(); $('live').classList.remove('on');
+  buildMarks(); updateHud();
+  setHint(kind === 'scout' ? '<b>Scouting go</b> · tap anything to pick it<small>Plays out in full. Does not count.</small>'
+    : kind === 'practice' ? practiceHint() : `<b>Go ${d.goes.length + 1} of ${TOTAL}</b> · tap anything to pick it<small>Tapping only looks. It never uses a go.</small>`);
+}
+
+function fire() {
+  const o = G.sel, a = G.aim; if (!o || !a) return;
+  const n = { id: o.id, a: a.angle, p: a.power };
+  if (G.kind === 'scout' || G.kind === 'go') {
+    const d = G.day;
+    if (G.kind === 'go' && d.goes.length >= TOTAL) return;
+    d.pending = { kind: G.kind, ...n }; saveDay(d);     // survives the page closing mid-go
+    G.runDay = d;
+  }
+  G.last = { ...n, kind: G.kind, scene: SCENE.id };
+  G.sim.nudge(n.id, n.a, n.p);
+  G.state = 'run'; G.sel = null; G.aim = null; G.marks = [];
+  setHint(''); $('live').classList.add('on');
+  while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
+}
+
+function replay() {
+  if (!G.last) return;
+  setScene(SCENES[G.last.scene]);
+  newScene(); G.kind = 'replay'; G.marks = [];
+  hideOverlays();
+  G.sim.nudge(G.last.id, G.last.a, G.last.p);
+  G.state = 'run'; $('live').classList.add('on'); setHint('');
+  while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
 }
 
 function finishRun() {
   if (G.state !== 'run') return;
-  G.state = 'result'; $('live').classList.remove('on');
-  const r = G.sim.summary();
-  const medal = medalFor(SCENE, r.score);
-  let best = 0, bestLbl = 'best (practice)';
-  if (!G.replay) {
-    if (G.last.mode === 'daily') {
-      const d = daily();
-      const st = styleTitle(r, G.last);
-      d.scores[d.used - 1] = r.score;
-      if (r.score > d.best || !d.bestTitle) { d.best = Math.max(d.best, r.score); d.bestChain = r.chain; d.bestDamage = r.damage; d.bestTitle = st.title; }
-      Store.set(KEY, d); best = d.best; bestLbl = 'best today';
-    } else {
-      const pk = KEY + ':practice'; const p = Store.get(pk, { best: 0, bestChain: 0 });
-      if (r.score > p.best) { p.best = r.score; p.bestChain = r.chain; Store.set(pk, p); }
-      best = p.best;
-    }
-  } else {
-    best = G.last.mode === 'daily' ? daily().best : Store.get(KEY + ':practice', { best: 0 }).best;
-    bestLbl = G.last.mode === 'daily' ? 'best today' : 'best (practice)';
-  }
+  G.state = 'result'; $('live').classList.remove('on'); $('answerBar').classList.remove('on');
+  const r = G.sim.summary(), sc = SCENE, n = G.last;
   G.lastResult = r;
-  // fill card
-  const m = $('rMedal'); m.className = 'medal ' + (medal || 'none'); void m.offsetWidth; m.classList.add('pop');
-  $('rMedalDisc').textContent = medal ? { gold: '1', silver: '2', bronze: '3' }[medal] : '–';
-  $('rMedalName').textContent = medal ? medal + ' medal' : `${fmt(SCENE.medals.bronze)} for bronze`;
-  $('rTotal').textContent = fmt(r.score);
-  const st = styleTitle(r, G.last);
-  $('rTitle').textContent = st.title; $('rTitleLine').textContent = st.line;
-  const tt = $('rTitleBox'); tt.classList.remove('in'); void tt.offsetWidth; tt.classList.add('in');
-  $('rBreak').textContent = r.score ? `${fmt(r.damage)} damage${r.mult > 1 ? ' × ' + r.mult.toFixed(1) + ' chain' : ''}${r.bonus ? ' + ' + fmt(r.bonus) + ' secrets' : ''}` : 'no damage';
-  // this run's three daily tries
-  const dd = daily(), tries = $('rTryList');
-  if (G.last.mode === 'daily') {
-    tries.style.display = '';
-    tries.innerHTML = Array.from({ length: TRIES }, (_, i) => {
-      const v = dd.scores[i], cur = !G.replay && i === dd.used - 1;
-      return `<div class="${v === undefined ? 'empty' : ''}${cur ? ' cur' : ''}${v !== undefined && v === dd.best && v > 0 ? ' best' : ''}"><small>Try ${i + 1}</small>${v === undefined ? '—' : fmt(v)}</div>`;
-    }).join('');
-  } else tries.style.display = 'none';
-  $('rChain').textContent = r.chain + (r.chain >= 2 ? ` (×${r.mult.toFixed(1)})` : '');
-  $('rBest').textContent = fmt(best); $('rBestLbl').textContent = bestLbl;
-  const found = Store.get(KEY + ':secrets', []);
-  $('rSecrets').innerHTML = SCENE.secrets.map((s) => {
-    const thisRun = r.secrets.includes(s.id), ever = found.includes(s.id);
-    return `<div class="${ever ? 'found' : ''} ${G.newSecrets.includes(s.id) ? 'new' : ''}">${ever ? s.name + (thisRun ? ' ✓' : '') : '???<br><small>secret chain</small>'}</div>`;
+  if (G.kind === 'answer') { showAnswerDone(r); return; }
+  let rec = makeRec(sc, n, r);
+  if (G.kind === 'scout' || G.kind === 'go') {
+    const d = G.runDay;
+    if (d.pending) {
+      d.pending = null;
+      if (G.kind === 'scout') d.scout = rec; else d.goes.push(rec);
+      saveDay(d);
+      if (d.goes.length >= TOTAL) G.streak = bumpStreak(d);
+    }
+  } else if (G.kind === 'practice') {
+    const key = V + 'pbest:' + sc.id + ':' + G.day.date;
+    Store.set(key, Math.max(Store.get(key, 0), r.score));
+    (G.pmarks[sc.id] = G.pmarks[sc.id] || []).push(rec);
+  }
+  showGoCard(r, rec);
+}
+
+/* ---------------- after each go ---------------- */
+function showGoCard(r, rec) {
+  const sc = SCENE, d = G.day, kind = G.kind, pct = pctOf(sc, r.score);
+  const st = styleTitle(r, G.last, sc);
+  const label = kind === 'scout' ? 'Scouting go · does not count' : kind === 'go' ? `Go ${d.goes.length} of ${TOTAL}` : kind === 'replay' ? 'Replay' : 'Practice';
+  $('gLabel').textContent = label;
+  $('gTotal').textContent = fmt(r.score);
+  $('gPct').innerHTML = r.score > sc.bestFound ? `<b>${pct}%</b> · better than the best we found` : `${pct}% of the best found so far`;
+  $('gNote').textContent = r.note;
+  $('gTitle').textContent = st.title; $('gTitleLine').textContent = st.line;
+  const tb = $('gTitleBox'); tb.classList.remove('in'); void tb.offsetWidth; tb.classList.add('in');
+  $('gSecrets').innerHTML = r.secrets.map((id) => `<span>${sc.secrets.find((s) => s.id === id).name}</span>`).join('');
+  let next = '', act = '';
+  if (kind === 'scout') { next = `Start go 1 of ${TOTAL}`; act = 'go'; }
+  else if (kind === 'go') { if (d.goes.length >= TOTAL) { next = "Today's result"; act = 'final'; } else { next = `Go ${d.goes.length + 1} of ${TOTAL}`; act = 'go'; } }
+  else if (kind === 'practice') { next = 'Practise again'; act = 'practice'; }
+  else { next = G.day.goes.length >= TOTAL ? "Today's result" : 'Back'; act = G.day.goes.length >= TOTAL ? 'final' : 'title'; }
+  $('gNext').textContent = next; $('gNext').dataset.act = act;
+  $('gHints').style.display = kind === 'practice' ? '' : 'none';
+  show('goScreen', true);
+  if (r.score > sc.bestFound && (kind === 'go' || kind === 'practice')) celebrate();
+  Sfx.play(r.score >= sc.medals.silver ? 'fanfare' : r.score ? 'tick' : 'sad', 3);
+  if (G.dayChanged) checkDay(true);
+}
+
+function celebrate() {
+  for (let i = 0; i < 4; i++) burst('confetti', 200 + i * 200, 120, 30, { colors: ['#ffd23f', '#ff5d8f', '#33c3c9', '#fff'], max: 7, life: 90 });
+  Sfx.play('kaching');
+}
+
+/* ---------------- today's result ---------------- */
+function showFinal() {
+  const d = G.day, sc = SCENES[d.scene], best = bestOf(d);
+  if (!best) { showTitle(); return; }
+  G.state = 'final'; hideOverlays(); setHint(''); $('live').classList.remove('on');
+  const medal = medalFor(sc, best.score), pct = pctOf(sc, best.score);
+  const m = $('fMedal'); m.className = 'medal ' + (medal || 'none'); void m.offsetWidth; m.classList.add('pop');
+  $('fMedalDisc').textContent = medal ? { gold: '1', silver: '2', bronze: '3' }[medal] : '–';
+  $('fMedalName').textContent = medal ? medal + ' medal' : `${fmt(sc.medals.bronze)} for bronze`;
+  $('fTotal').textContent = fmt(best.score);
+  $('fPct').innerHTML = best.score > sc.bestFound ? `<b>${pct}%.</b> You beat the best we found. Properly impressive.` : `You found <b>${pct}%</b> of the best found so far`;
+  const shown = d.goes.length;
+  $('fGoes').innerHTML = Array.from({ length: TOTAL }, (_, i) => {
+    const g = d.goes[i];
+    return `<div class="${g ? '' : 'empty'}${g && g === best ? ' best' : ''}"><small>Go ${i + 1}</small>${g ? fmt(g.score) : '—'}</div>`;
   }).join('');
-  const d = daily();
-  const out = G.last.mode === 'daily' && d.used >= TRIES;
-  let note = '';
-  if (r.score === 0) note = 'Nothing broke. Try something lighter — or sneakier.';
-  else if (r.chain <= 2) note = 'Tip: the best nudges set off long chains, not big shoves.';
-  else if (!medal) note = 'Getting there. Look for things that set off other things.';
-  if (out) note = `That's all ${TRIES} nudges for today. Your best: ${fmt(d.best)}. Practice is still open.`;
-  if (G.replay) note = 'Replay — same nudge, same result.';
-  $('rNote').textContent = note;
-  $('rAgain').style.display = (G.last.mode === 'daily' && out) ? 'none' : '';
-  $('rAgain').textContent = G.last.mode === 'daily' ? `Again (${TRIES - d.used} left)` : 'Nudge again';
-  $('rPractice').style.display = G.last.mode === 'daily' ? '' : 'none';
-  $('rShare').textContent = G.last.mode === 'daily' ? 'Share' : 'Share (practice)';
-  show('resultScreen', true);
-  if (!G.replay) Sfx.play(medal ? 'fanfare' : 'sad');
+  const chain = Math.max(0, ...d.goes.map((g) => g.chain));
+  const found = new Set(); d.goes.forEach((g) => g.secrets.forEach((s) => found.add(s)));
+  $('fChain').textContent = chain;
+  $('fSecretCount').textContent = `${found.size}/${sc.secrets.length}`;
+  $('fStreak').textContent = streakNow();
+  $('fSecrets').innerHTML = sc.secrets.map((s) => `<div class="${found.has(s.id) ? 'found' : ''}">${found.has(s.id) ? s.name : '???'}</div>`).join('');
+  const st = styleTitle({ ...best, damage: 0 }, best, sc);
+  $('fTitle').textContent = st.title; $('fTitleLine').textContent = st.line;
+  $('fDone').textContent = shown >= TOTAL ? 'Score locked for today. Tomorrow: the best nudge we found, played back.' : `${TOTAL - shown} go${TOTAL - shown === 1 ? '' : 's'} left.`;
+  $('fPractice').style.display = shown >= TOTAL ? '' : 'none';
+  $('fShare').textContent = 'Share';
+  show('finalScreen', true);
+  if (best.score > sc.bestFound) celebrate();
 }
 
 function shareText() {
-  const d = daily();
-  const practice = !!(G.last && G.last.mode === 'practice');
-  const score = practice ? G.lastResult.score : d.best;
-  const chain = practice ? G.lastResult.chain : d.bestChain;
-  const title = practice ? styleTitle(G.lastResult, G.last).title : d.bestTitle;
-  const medal = medalFor(SCENE, score);
-  const em = medal ? { gold: '🥇', silver: '🥈', bronze: '🥉' }[medal] : '';
-  const found = Store.get(KEY + ':secrets', []).length;
-  let t = `One Nudge #${SCENE.number}${practice ? ' (practice)' : ''}\n💥 ${fmt(score)} ${em}`.trimEnd();
-  if (!practice) t += '\n🎯 ' + Array.from({ length: TRIES }, (_, i) => (d.scores[i] === undefined ? '—' : fmt(d.scores[i]))).join(' · ');
-  t += `\n🔗 Chain of ${chain}`;
-  if (title) t += `\n🏷️ ${title}`;
-  if (found) t += `\n🤫 ${found}/${SCENE.secrets.length} secrets`;
-  return t;
+  const d = G.day, sc = SCENES[d.scene], best = bestOf(d);
+  if (!best) return '';
+  const medal = medalFor(sc, best.score);
+  const em = medal ? ' ' + { gold: '🥇', silver: '🥈', bronze: '🥉' }[medal] : '';
+  return `One Nudge #${sc.number}${em} ${pctOf(sc, best.score)}%\n` + d.goes.map((g) => fmt(g.score)).join(' → ');
 }
 async function share() {
   const t = shareText(); let ok = false;
@@ -1144,9 +1562,186 @@ async function share() {
       document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, 999); ok = document.execCommand('copy'); ta.remove();
     } catch (e) { ok = false; }
   }
-  const btn = $('rShare'); const old = btn.textContent;
-  if (ok) { btn.textContent = 'Copied! ✓'; setTimeout(() => (btn.textContent = old), 1600); }
-  else { $('rNote').textContent = t.replace(/\n/g, '  ·  '); btn.textContent = 'Copy the text above'; setTimeout(() => (btn.textContent = old), 2400); }
+  const btn = $('fShare');
+  if (ok) { btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = 'Share'), 1600); }
+  else { $('fDone').textContent = t.replace(/\n/g, '  ·  '); btn.textContent = 'Copy the line above'; setTimeout(() => (btn.textContent = 'Share'), 2400); }
+}
+
+/* ---------------- practice: routes and hints ---------------- */
+function practiceScene() { return G.practiceScene || SCENES[G.day.scene]; }
+function hintState(sc) {
+  const d = G.day;
+  if (d.scene === sc.id) return d;
+  const k = V + 'hints:' + sc.id; const h = Store.get(k, { route: 0, hints: {} });
+  h.save = () => Store.set(k, { route: h.route, hints: h.hints });
+  return h;
+}
+function practiceHint() {
+  const sc = practiceScene(), h = hintState(sc), r = sc.routes[h.route || 0];
+  const shown = (r.hints || []).slice(0, h.hints[h.route || 0] || 0);
+  return `<b>Practice</b> · ${r.name}${shown.length ? '<small>' + shown.join(' · ') + '</small>' : '<small>Tap anything to pick it. Nothing here counts.</small>'}`;
+}
+function showPractice(sc) {
+  G.practiceScene = sc || practiceScene(); sc = G.practiceScene;
+  setScene(sc);
+  const d = G.day, h = hintState(sc), today = d.scene === sc.id;
+  const todayBest = today ? (bestOf(d) || { score: 0 }).score : null;
+  const pbest = Store.get(V + 'pbest:' + sc.id + ':' + d.date, 0);
+  $('pHead').textContent = `Practice · #${sc.number} ${sc.name}`;
+  $('pStats').innerHTML = (today ? `<div class="stat"><b>${fmt(todayBest)}</b><span>Today</span></div>` : '') + `<div class="stat"><b>${fmt(pbest)}</b><span>Practice best</span></div>`;
+  $('pRoutes').innerHTML = sc.routes.map((r, i) => {
+    const n = h.hints[i] || 0, sel = (h.route || 0) === i;
+    return `<div class="route${sel ? ' sel' : ''}" data-route="${i}">
+      <div class="rh"><b>${r.name}</b><span>${r.blurb}</span></div>
+      <ol>${r.hints.slice(0, n).map((t, j) => `<li><small>${['Where', 'What', 'Which way'][j]}</small>${t}</li>`).join('')}</ol>
+      ${n < 3 ? `<button class="btn plain small" data-hint="${i}">Hint ${n + 1} of 3</button>` : '<div class="note">That is every hint for this one.</div>'}
+    </div>`;
+  }).join('');
+  $('pAnswer').innerHTML = today ? 'No exact answer today. The best nudge we found is played back tomorrow.'
+    : `Answer: <b>${objInfo(sc, sc.best.id).label}</b>, ${dirWords(sc.best.angle)} (${sc.best.angle}°), ${Math.round(sc.best.power * 100)}% power.`;
+  hideOverlays(); show('practiceScreen', true); G.state = 'title';
+}
+
+/* ---------------- yesterday's answer ---------------- */
+function answerScene() {
+  const d = G.day, i = dayIndex(d.date);
+  if (i < 1) return null;                                   // day one: nothing to show
+  const prev = sceneOn(addDays(d.date, -1));
+  return prev && prev.best ? prev : null;
+}
+function watchAnswer(sc) {
+  sc = sc || answerScene(); if (!sc) return;
+  G.answerScene = sc;
+  setScene(sc); newScene(); G.kind = 'answer'; G.marks = [];
+  hideOverlays(); updateHud();
+  const b = sc.best, o = G.sim.byId[b.id];
+  $('answerText').innerHTML = `<b>#${sc.number}'s best:</b> ${o.label} · ${dirWords(b.angle)} (${b.angle}°) · ${Math.round(b.power * 100)}% power`;
+  $('answerBar').classList.add('on');
+  G.state = 'aim'; G.sel = o; G.aim = { angle: b.angle, power: b.power }; G.aimShow = { a: b.angle, p: 0 }; G.answerLock = true;
+  setHint('');
+  clearTimeout(G.answerTimer);
+  G.answerTimer = setTimeout(() => {
+    if (G.kind !== 'answer' || G.state !== 'aim') return;
+    G.answerLock = false; G.last = { id: b.id, a: b.angle, p: b.power, kind: 'answer', scene: sc.id };
+    G.sim.nudge(b.id, b.angle, b.power); G.state = 'run'; G.sel = null; G.aim = null; $('live').classList.add('on');
+    while (G.evIdx < G.sim.events.length) handleEvent(G.sim.events[G.evIdx++]);
+  }, 1800);
+}
+function skipAnswer() {
+  clearTimeout(G.answerTimer); G.answerLock = false;
+  if (G.day.scene && answerScene() === G.answerScene) { G.day.answerSeen = true; saveDay(G.day); }
+  $('answerBar').classList.remove('on'); $('live').classList.remove('on');
+  showTitle();
+}
+function showAnswerDone(r) {
+  const sc = G.answerScene;
+  if (G.day.scene && answerScene() === sc) { G.day.answerSeen = true; saveDay(G.day); }
+  $('gLabel').textContent = `#${sc.number} ${sc.name} · the answer`;
+  $('gTotal').textContent = fmt(r.score);
+  $('gPct').innerHTML = `Chain of ${r.chain}. The best we found by testing.`;
+  $('gNote').textContent = `${objInfo(sc, sc.best.id).label}, ${dirWords(sc.best.angle)} (${sc.best.angle}°), ${Math.round(sc.best.power * 100)}% power.`;
+  $('gTitle').textContent = 'Now you know'; $('gTitleLine').textContent = 'It is never the thing you think.';
+  $('gSecrets').innerHTML = r.secrets.map((id) => `<span>${sc.secrets.find((s) => s.id === id).name}</span>`).join('');
+  $('gNext').textContent = G.day.scene ? "On to today's scene" : 'Back'; $('gNext').dataset.act = 'title';
+  $('gHints').style.display = 'none';
+  show('goScreen', true);
+}
+
+/* ---------------- title ---------------- */
+function showTitle() {
+  const d = G.day, sc = d.scene ? SCENES[d.scene] : null;
+  G.state = 'title'; G.kind = null; G.marks = []; G.sel = null; G.aim = null;
+  hideOverlays(); setHint(''); $('live').classList.remove('on'); $('answerBar').classList.remove('on');
+  let html = '';
+  if (!sc) {
+    const past = pastScenes(d.date), last = past[past.length - 1];
+    if (last) { setScene(last); newScene(); }
+    html += `<div class="scene-tag">${weekday(d.date)}</div>
+      <p class="lead">No new scene today. The next one isn't finished, and we'd rather say so than pass off an old one as new.</p>
+      <p class="sub">Every past scene is open for practice, answers included.</p>
+      ${past.map((p) => `<button class="btn plain" data-act="practice-scene" data-scene="${p.id}">Practise #${p.number} ${p.name}</button>`).join('')}`;
+    if (last && last.best && dayIndex(d.date) === SCHEDULE.order.length) html += `<button class="btn teal" data-act="answer" data-scene="${last.id}">Watch #${last.number}'s answer</button>`;
+  } else {
+    setScene(sc); newScene();
+    const best = bestOf(d), ans = answerScene();
+    html += `<div class="scene-tag">#${sc.number} · ${sc.name}</div>
+      <div class="dayline">${weekday(d.date)} · ${sc.difficulty}</div>`;
+    if (ans && !d.answerSeen) html += `<div class="answer-card"><b>Yesterday's answer</b><span>The best nudge we found for #${ans.number} ${ans.name}.</span>
+      <div class="row"><button class="btn teal small" data-act="answer">Watch it</button><button class="btn plain small" data-act="skip-answer">Skip</button></div></div>`;
+    if (!d.scout && !d.goes.length) {
+      html += `<button class="btn pink" data-act="scout">Scouting go</button>
+        <p class="sub">Plays out in full and shows the damage, but never counts. Then you get ${TOTAL} proper goes; the best one counts.</p>
+        <button class="btn plain small" data-act="go">Skip scouting</button>`;
+    } else if (d.goes.length < TOTAL) {
+      html += `<button class="btn pink" data-act="go">Go ${d.goes.length + 1} of ${TOTAL}</button>
+        <p class="sub">${best ? `Best so far ${fmt(best.score)} · ${pctOf(sc, best.score)}% of the best found` : d.scout ? `Scouting go: ${fmt(d.scout.score)}. That one didn't count.` : ''}</p>`;
+    } else {
+      html += `<button class="btn pink" data-act="final">Today's result · ${fmt(best.score)}</button>
+        <button class="btn teal" data-act="practice">Practice, with hints</button>`;
+    }
+    if (d.goes.length < TOTAL) html += `<p class="locked">Practice opens after your ${TOTAL} goes.</p>`;
+    else if (ans && d.answerSeen) html += `<button class="btn plain small" data-act="answer">Watch yesterday's answer again</button>`;
+  }
+  $('titleBody').innerHTML = html;
+  document.body.classList.remove('playing');
+  show('titleScreen', true);
+  $('rotate').classList.toggle('show', cam.portrait);
+  updateHud();
+}
+
+/* ---------------- day change at UK midnight ---------------- */
+function checkDay(force) {
+  const t = todayStr();
+  if (G.day && G.day.date === t) return;
+  if (G.state === 'run' || (G.state === 'aim' && G.kind !== 'practice' && G.sel)) { G.dayChanged = true; return; }
+  if (!force && G.state === 'result') { G.dayChanged = true; return; }
+  G.dayChanged = false;
+  enterDay(true);
+}
+function enterDay(rolled) {
+  G.day = loadDay(todayStr());
+  const settled = settlePending(G.day);
+  showTitle();
+  if (settled) notice(`Your last ${settled.kind === 'scout' ? 'scouting go' : 'go'} finished while you were away: ${fmt(settled.rec.score)}.`);
+  else if (rolled) notice('Midnight in the UK. New day, new scene.');
+}
+let noticeTimer = 0;
+function notice(text) { const n = $('notice'); n.textContent = text; n.classList.add('on'); clearTimeout(noticeTimer); noticeTimer = setTimeout(() => n.classList.remove('on'), 4200); }
+
+/* ---------------- buttons (one delegate for everything) ---------------- */
+function act(name, el) {
+  Sfx.init();
+  switch (name) {
+    case 'scout': startGo('scout'); break;
+    case 'go': startGo('go'); break;
+    case 'final': showFinal(); break;
+    case 'title': showTitle(); break;
+    case 'practice': if (G.day.goes.length >= TOTAL || !G.day.scene) showPractice(G.kind === 'practice' || G.state === 'result' ? practiceScene() : (G.day.scene ? SCENES[G.day.scene] : practiceScene())); break;
+    case 'practice-scene': showPractice(SCENES[el.dataset.scene]); break;
+    case 'practise': if (G.day.goes.length >= TOTAL || !G.day.scene || practiceScene().id !== G.day.scene) startGo('practice'); break;
+    case 'answer': watchAnswer(el && el.dataset.scene ? SCENES[el.dataset.scene] : null); break;
+    case 'skip-answer': G.answerScene = answerScene(); skipAnswer(); break;
+    case 'replay': replay(); break;
+    case 'share': share(); break;
+    case 'hints': showPractice(practiceScene()); break;
+  }
+}
+document.addEventListener('click', (e) => {
+  const h = e.target.closest('[data-hint]');
+  if (h) { const sc = practiceScene(), st = hintState(sc), i = +h.dataset.hint; st.hints[i] = Math.min(3, (st.hints[i] || 0) + 1); st.route = i; st.save ? st.save() : saveDay(st); showPractice(sc); return; }
+  const r = e.target.closest('[data-route]');
+  if (r && !e.target.closest('button')) { const sc = practiceScene(), st = hintState(sc); st.route = +r.dataset.route; st.save ? st.save() : saveDay(st); showPractice(sc); return; }
+  const b = e.target.closest('[data-act]'); if (b) act(b.dataset.act, b);
+});
+
+/* ---------------- help + values ---------------- */
+function valueList() {
+  const rows = []; const seen = new Set();
+  if (SCENE.marquee) rows.push(['The marquee', SCENE.marquee.value]);
+  for (const def of SCENE.objects) { const t = TYPES[def.type]; const label = def.label || t.label; const v = def.value ?? t.value; if (!v || seen.has(label)) continue; seen.add(label); rows.push([t.charge ? `${label} (${t.charge.toLowerCase()})` : label, v]); }
+  rows.sort((a, b) => b[1] - a[1]);
+  $('valueList').innerHTML = rows.map(([l, v]) => `<span>${l}</span><span>${fmt(v)}</span>`).join('');
+  $('helpScene').textContent = `What things cost in #${SCENE.number} ${SCENE.name}`;
 }
 
 /* ---------------- input ---------------- */
@@ -1168,14 +1763,16 @@ function pick(wp, tol) {
 function maxDrag() { return clamp(Math.min(cam.cw, cam.ch) * 0.34, 90, 190); }
 function aimHint() {
   const o = G.sel; if (!o) return;
-  if (!G.aim) { setHint(`<b>${o.label}</b> · drag anywhere to aim<small>further = harder · tap something else to switch</small>`); return; }
+  const info = objInfo(SCENE, o.id), what = `${fmt(info.value)} · ${weightOf(info.mass)}`;
+  const tail = G.kind === 'practice' ? 'Practice' : 'Looking is free. Only letting go uses a go.';
+  if (!G.aim) { setHint(`<b>${o.label}</b> · ${what}<small>drag anywhere to aim · further = harder · ${tail}</small>`); return; }
   if (G.aim.power <= 0) setHint(`<b>${o.label}</b> · let go here to cancel`);
   else setHint(`<b>${o.label}</b> · power ${Math.round(G.aim.power * 100)}% · ${G.aim.angle}°<small>let go to nudge · drag back to cancel</small>`);
 }
 
 cv.addEventListener('pointerdown', (e) => {
   Sfx.init();
-  if (G.state !== 'aim' || (G.drag && G.drag.id !== e.pointerId)) return;
+  if (G.state !== 'aim' || G.kind === 'answer' || (G.drag && G.drag.id !== e.pointerId)) return;
   const wp = toWorld(e.clientX, e.clientY);
   const tol = 22 / cam.s;
   const o = pick(wp, tol);
@@ -1214,6 +1811,7 @@ function endDrag(e) {
 cv.addEventListener('pointerup', endDrag);
 cv.addEventListener('pointercancel', (e) => { if (G.drag && e.pointerId === G.drag.id) { G.drag = null; G.aim = null; aimHint(); } });
 
+
 /* ---------------- buttons ---------------- */
 function muteIcon() {
   $('muteBtn').innerHTML = Sfx.muted
@@ -1225,35 +1823,25 @@ $('muteBtn').onclick = () => { Sfx.init(); Sfx.setMuted(!Sfx.muted); muteIcon();
 $('helpBtn').onclick = () => show('helpScreen', true);
 $('helpClose').onclick = () => show('helpScreen', false);
 $('helpScreen').addEventListener('click', (e) => { if (e.target.id === 'helpScreen') show('helpScreen', false); });
-$('playDaily').onclick = () => { Sfx.init(); G.mode = 'daily'; if (daily().used >= TRIES) { G.mode = 'practice'; } startAim(); };
-$('playPractice').onclick = () => { Sfx.init(); G.mode = 'practice'; startAim(); };
-$('rAgain').onclick = () => { G.mode = G.last ? G.last.mode : G.mode; startAim(); };
-$('rPractice').onclick = () => { G.mode = 'practice'; startAim(); };
-$('rReplay').onclick = () => replay();
-$('rShare').onclick = () => share();
-
-function titleNote() {
-  const d = daily();
-  const btn = $('playDaily');
-  if (d.used >= TRIES) { btn.textContent = `Done for today · best ${fmt(d.best)}`; btn.disabled = true; $('titleNote').textContent = 'Daily tries refresh at midnight. Practice away!'; }
-  else if (d.used > 0) { btn.textContent = `Continue today's scene (${TRIES - d.used} left)`; $('titleNote').textContent = `Best so far: ${fmt(d.best)}`; }
-  else { btn.textContent = `Play today's scene · ${TRIES} tries`; $('titleNote').textContent = ''; }
-}
-(function valueList() {
-  const rows = [['The marquee', SCENE.marquee.value]]; const seen = new Set();
-  for (const def of SCENE.objects) { const t = TYPES[def.type]; const label = def.label || t.label; const v = def.value ?? t.value; if (!v || seen.has(t.label)) continue; seen.add(t.label); rows.push([t.charge ? `${t.label} (${t.charge.toLowerCase()})` : t.label, v]); }
-  rows.sort((a, b) => b[1] - a[1]);
-  $('valueList').innerHTML = rows.map(([l, v]) => `<span>${l}</span><span>${fmt(v)}</span>`).join('');
-})();
+$('answerSkip').onclick = () => skipAnswer();
+$('backBtn').onclick = () => { if (G.state === 'run') return; clearTimeout(G.answerTimer); if (G.kind === 'practice') showPractice(practiceScene()); else showTitle(); };
 
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
-document.addEventListener('visibilitychange', () => { if (document.hidden && Sfx.ctx) Sfx.ctx.suspend(); else if (Sfx.ctx && !Sfx.muted) Sfx.ctx.resume(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && Sfx.ctx) Sfx.ctx.suspend(); else if (Sfx.ctx && !Sfx.muted) Sfx.ctx.resume();
+  if (!document.hidden) checkDay();
+});
+setInterval(() => checkDay(), 15000);
 
-resize(); muteIcon(); newScene(); updateTries(); titleNote(); setHint('');
-show('titleScreen', true);
+resize(); muteIcon();
+enterDay(false);
 requestAnimationFrame(frame);
 
 // test hooks (used by the automated checks; harmless in play)
-window.OneNudge = { SCENES, TYPES, TUNE, Sim, simulateNudge, medalFor, chainMult, styleTitle, game: G, pick, toWorld, toScreen, cam, Store };
+window.OneNudge = {
+  SCENES, SCHEDULE, TYPES, TUNE, Sim, simulateNudge, medalFor, chainMult, styleTitle, game: G, pick, toWorld, toScreen, cam, Store,
+  todayStr, sceneOn, shareText, checkDay, setClockShift(ms) { clockShift = ms; }, objInfo, act,
+  nudge(id, a, p) { if (G.state !== 'aim' || G.kind === 'answer') return false; G.sel = G.sim.byId[id]; G.aim = { angle: a, power: p }; fire(); return true; },
+};
 })();

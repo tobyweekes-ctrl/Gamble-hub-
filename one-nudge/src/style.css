@@ -1,6 +1,6 @@
 :root{
   --ink:#2b1838; --cream:#fff4e0; --pink:#ff5d8f; --pinkD:#d63f72; --yellow:#ffd23f; --teal:#33c3c9;
-  --purple:#7b4fd6; --night:#1d0f33; --gold:#f5b82e; --silver:#c9d3e0; --bronze:#d98a4a;
+  --purple:#7b4fd6; --night:#1b2030; --gold:#f5b82e; --silver:#c9d3e0; --bronze:#d98a4a;
   --font: ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Nunito", "Varela Round", "Trebuchet MS", system-ui, sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -60,7 +60,7 @@ button{font-family:var(--font);cursor:pointer;border:0}
 
 /* ---- overlays ---- */
 .overlay{position:absolute;inset:0;display:flex;padding:16px;
-  background:radial-gradient(ellipse at center, #1d0f3399 0%, #1d0f33dd 75%);opacity:0;pointer-events:none;transition:opacity .25s;overflow:auto}
+  background:#1b2030c4;opacity:0;pointer-events:none;transition:opacity .25s;overflow:auto}
 .overlay.on{opacity:1;pointer-events:auto}
 .card{background:var(--cream);border:4px solid var(--ink);border-radius:26px;box-shadow:0 8px 0 var(--ink);padding:22px 20px 18px;
   width:min(420px,100%);text-align:center;position:relative;transform:translateY(24px) scale(.97);transition:transform .55s cubic-bezier(.16,1,.3,1);margin:auto}
@@ -80,22 +80,23 @@ button{font-family:var(--font);cursor:pointer;border:0}
   text-shadow:0 8px 0 var(--ink);transform:rotate(-4deg);margin:-60px 0 10px;letter-spacing:1px}
 .biglogo .n2{display:block;color:var(--pink);font-size:1.12em;transform:translateX(18px) rotate(2deg)}
 .biglogo{position:relative}
-.biglogo .finger{position:absolute;left:-4px;top:28%;font-size:.5em;-webkit-text-stroke:0;text-shadow:none;animation:poke 1.4s infinite}
-@keyframes poke{0%,60%,100%{transform:translateX(0)}75%{transform:translateX(12px)}}
+.biglogo .hand{position:absolute;left:-18px;top:26%;width:1.25em;animation:poke 1.6s infinite}
+@keyframes poke{0%,55%,100%{transform:translateX(-6px) rotate(-4deg)}70%{transform:translateX(8px) rotate(4deg)}80%{transform:translateX(4px) rotate(4deg)}}
 .scene-tag{display:inline-block;background:var(--ink);color:var(--cream);font-weight:900;border-radius:10px;padding:5px 12px;font-size:14px}
 .how{display:flex;gap:8px;margin:16px 0 4px;text-align:center}
 .how div{flex:1;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 4px;font-weight:800;font-size:13px;line-height:1.2}
-.how b{display:block;font-size:22px;margin-bottom:2px}
+.how svg{display:block;width:46px;height:34px;margin:0 auto 2px}
 .sub{font-weight:800;font-size:13px;opacity:.75;margin-top:10px}
 
 /* result */
 .medal{width:96px;height:96px;margin:-62px auto 6px;position:relative}
 .medal .disc{position:absolute;inset:0;border-radius:50%;border:4px solid var(--ink);box-shadow:inset 0 -8px 0 #0002, 0 5px 0 var(--ink);
   display:grid;place-items:center;font-weight:900;font-size:40px;color:var(--ink)}
-.medal.gold .disc{background:radial-gradient(circle at 35% 30%,#fff3b0,var(--gold) 55%,#c98a12)}
-.medal.silver .disc{background:radial-gradient(circle at 35% 30%,#fff,var(--silver) 55%,#8c99ad)}
-.medal.bronze .disc{background:radial-gradient(circle at 35% 30%,#ffd9b3,var(--bronze) 55%,#9c5524)}
+.medal.gold .disc{background:var(--gold)}
+.medal.silver .disc{background:var(--silver)}
+.medal.bronze .disc{background:var(--bronze)}
 .medal.none .disc{background:#e9dcc9}
+.medal.none{display:none}
 .medal.pop{animation:medalpop .7s .1s cubic-bezier(.16,1,.3,1) both}
 @keyframes medalpop{0%{transform:translateY(-14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .medal-name{font-weight:900;font-size:14px;text-transform:uppercase;letter-spacing:1px;opacity:.7}
@@ -113,10 +114,6 @@ button{font-family:var(--font);cursor:pointer;border:0}
 .trylist div.empty{border-style:dashed;border-color:#2b183866;background:transparent;opacity:.7}
 .trylist div.cur{background:#fff3c4}
 .trylist div.best small::after{content:' ★'}
-.crowd{margin-top:10px;border:3px dashed #2b183866;border-radius:14px;padding:8px 10px;text-align:left;background:#ffffff55}
-.crowd b{display:block;font-size:13px;font-weight:900}
-.crowd em{font-style:normal;font-size:10px;font-weight:900;text-transform:uppercase;letter-spacing:.5px;background:#2b18381a;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
-.crowd span{display:block;font-size:11.5px;font-weight:700;opacity:.65;line-height:1.3;margin-top:2px}
 .stat{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 4px}
 .stat b{display:block;font-size:20px;font-weight:900}
 .stat span{font-size:11px;font-weight:800;opacity:.7}
@@ -136,44 +133,97 @@ button{font-family:var(--font);cursor:pointer;border:0}
 #rotate{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 58px);transform:translateX(-50%);font-weight:800;font-size:12px;color:var(--cream);opacity:.75;pointer-events:none;display:none;white-space:nowrap}
 @media (orientation:portrait) and (max-width:600px){ #rotate.show{display:block} }
 
-#resultScreen{padding-top:64px}
-@media (min-width:700px) and (min-height:521px){
-  #resultScreen .card{width:min(760px,100%)}
-  .rcols{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
-  .rr .secrets{margin-top:0}
-}
+#finalScreen{padding-top:64px}
 @media (max-height:700px) and (orientation:portrait){
   .titlebox{margin-top:6px;padding:4px 10px 5px} .titlebox b{font-size:17px} .titlebox span{font-size:11px}
   .trylist{margin-top:4px} .trylist div{font-size:13px;padding:2px}
-  .crowd{margin-top:8px;padding:6px 9px} .crowd span{font-size:10.5px}
-  .medal-name{font-size:12px}
-  #resultScreen{padding-top:52px}
+    .medal-name{font-size:12px}
+  #finalScreen{padding-top:52px}
   .medal{width:76px;height:76px;margin-top:-50px} .medal .disc{font-size:32px}
   .total{font-size:40px} .stat b{font-size:18px} .stats{gap:6px;margin:6px 0 2px}
   .btn{padding:10px;font-size:16px;margin-top:8px} .card{padding:16px 14px 12px}
   .secrets div{min-height:38px} .biglogo{font-size:56px;margin-top:-40px}
 }
 @media (max-height:520px) and (orientation:landscape){
-  .overlay{padding:10px} #resultScreen{padding-top:10px}
+  .overlay{padding:10px} #finalScreen{padding-top:10px}
   .card{padding:12px 16px 10px}
   .biglogo{font-size:46px;margin:-4px 0 6px} .biglogo .n2{display:inline;margin-left:10px}
-  .biglogo .finger{left:-30px;top:10%}
+  .biglogo .hand{left:-40px;top:8%}
   .how{display:none} .sub{margin-top:6px}
   .btn{padding:9px;font-size:16px;margin-top:8px;box-shadow:0 4px 0 var(--ink)}
   #titleScreen .card{width:min(460px,100%)}
-  #resultScreen .card{width:min(720px,100%)}
-  .rcols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}
   .medal{width:64px;height:64px;margin:0 auto 2px} .medal .disc{font-size:28px}
   .total{font-size:38px} .stat b{font-size:17px} .stats{gap:6px;margin:6px 0 0}
   .secrets{margin-top:0} .secrets div{min-height:36px}
   .titlebox{margin-top:4px;padding:3px 10px 4px} .titlebox b{font-size:16px} .titlebox span{font-size:11px}
-  .crowd{margin-top:6px;padding:5px 9px} .crowd span{font-size:10.5px}
-  .trylist div{font-size:13px;padding:2px}
+    .trylist div{font-size:13px;padding:2px}
 }
 @media (max-height:600px) and (orientation:portrait){
-  #resultScreen{padding-top:44px}
+  #finalScreen{padding-top:44px}
   .medal{width:64px;height:64px;margin-top:-44px} .medal .disc{font-size:28px}
   .total{font-size:34px} .stat b{font-size:16px} .stat{padding:4px} .breakdown{font-size:11px}
-  .titlebox span{display:none} .crowd span{display:none} .secrets div{min-height:32px;font-size:11px}
+  .titlebox span{display:none} .secrets div{min-height:32px;font-size:11px}
   .btn{padding:8px;font-size:15px;margin-top:7px}
+}
+
+/* ---- daily flow ---- */
+#backBtn{display:none}
+body.playing #backBtn{display:grid}
+.btn.small{padding:8px 10px;font-size:14px;box-shadow:0 3px 0 var(--ink);margin-top:8px}
+.dayline{font-weight:800;font-size:13px;opacity:.7;margin-top:6px}
+.lead{font-weight:800;font-size:15px;line-height:1.35;margin:12px 0 4px}
+.locked{font-weight:800;font-size:12px;opacity:.6;margin:10px 0 0}
+.answer-card{margin-top:12px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;text-align:left}
+.answer-card b{display:block;font-size:15px}
+.answer-card span{display:block;font-size:12.5px;font-weight:700;opacity:.75}
+.answer-card .row .btn{margin-top:6px}
+.label{display:inline-block;background:var(--ink);color:var(--cream);font-weight:900;border-radius:10px;padding:4px 12px;font-size:13px}
+.pct{font-weight:800;font-size:14px}
+.pct b{color:var(--pinkD)}
+.truth{margin:10px 0 4px;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:7px 10px;font-weight:800;font-size:14px;line-height:1.3}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.chips:empty{display:none}
+.chips span{background:var(--yellow);border:2.5px solid var(--ink);border-radius:9px;padding:2px 8px;font-weight:900;font-size:12px}
+.go .total{margin-top:6px}
+.final .more{margin-top:12px;padding-top:10px;border-top:3px dashed #2b183840}
+.stats.three{grid-template-columns:1fr 1fr 1fr}
+#finalScreen{padding-top:64px}
+.route{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;margin-top:8px;text-align:left;cursor:pointer}
+.route.sel{background:#fff3c4;box-shadow:0 4px 0 var(--ink)}
+.route .rh b{display:block;font-size:16px}
+.route .rh span{font-size:12px;font-weight:700;opacity:.7}
+.route ol{margin:6px 0 0;padding-left:0;list-style:none}
+.route li{font-weight:800;font-size:13.5px;margin-top:3px}
+.route li small{display:inline-block;min-width:68px;font-size:11px;font-weight:900;text-transform:uppercase;opacity:.55}
+.route .note{margin-top:6px;font-size:12px}
+.route .btn.small{width:auto;display:inline-block;padding:5px 14px;margin-top:6px;font-size:13px}
+.practice .stats{margin-top:10px}
+.practice .stats:has(.stat:only-child){grid-template-columns:1fr}
+#notice{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translate(-50%,-8px);opacity:0;pointer-events:none;
+  background:var(--yellow);border:3px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px;font-weight:800;font-size:13px;
+  transition:opacity .2s, transform .2s;max-width:calc(100% - 24px);text-align:center;z-index:5}
+#notice.on{opacity:1;transform:translate(-50%,0)}
+#answerBar{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 12px);transform:translate(-50%,20px);opacity:0;pointer-events:none;
+  display:flex;align-items:center;gap:10px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);
+  padding:6px 8px 6px 14px;font-weight:800;font-size:14px;max-width:calc(100% - 20px);transition:opacity .2s, transform .2s}
+#answerBar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#answerBar .btn{width:auto;margin:0;flex:none}
+#answerBar b{color:var(--pinkD)}
+#tries i.scout{width:10px;height:10px;border-style:dashed;background:#fff}
+#tries i.scout.used{background:#5d4a6e}
+@media (max-height:520px) and (orientation:landscape){
+  .truth{margin:6px 0 2px;font-size:13px;padding:5px 9px}
+  .final .more{margin-top:8px;padding-top:6px}
+  #finalScreen .card{width:min(460px,100%)}
+  .route{padding:6px 9px;margin-top:6px}
+}
+@media (max-width:420px){
+  .route li small{display:block}
+  .final .secrets div{font-size:11px}
+}
+#titleScreen{padding-top:48px}
+@media (max-height:520px) and (orientation:landscape){ #titleScreen{padding-top:10px} }
+@media (orientation:portrait) and (max-height:700px){
+  .how{margin:10px 0 2px} .how div{font-size:12px;padding:5px 3px} .how svg{width:38px;height:28px}
+  .lead{font-size:14px}
 }

@@ -1,9 +1,9 @@
 // Sweeps every selectable object x angle x power and prints the score landscape.
-// usage: node sweep.js [angleStep=5] [powers=0.1,...,1]
+// usage: node sweep.js [scene=wedding] [angleStep=5] [powers=0.1,...,1]
 const { Sim, SCENES, simulateNudge, medalFor, Matter } = require('./load');
-const sc = SCENES.wedding;
-const angStep = +process.argv[2] || 5;
-const powers = (process.argv[3] || '0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1').split(',').map(Number);
+const sc = SCENES[process.argv[2] || 'wedding'];
+const angStep = +process.argv[3] || 5;
+const powers = (process.argv[4] || '0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9,1').split(',').map(Number);
 
 // stability: nothing moves without a nudge; waking everything doesn't explode
 let s = new Sim(sc); const p0 = s.objs.map((o) => ({ ...o.body.position }));

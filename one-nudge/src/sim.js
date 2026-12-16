@@ -1,11 +1,12 @@
 /* ==========================================================================
-   ONE NUDGE — data + deterministic simulation
+   ONE NUDGE — deterministic simulation + reusable object types
+   Scenes live in scenes.js as plain data built from these types.
    Nothing in this file touches the DOM, time or Math.random, so the same
    nudge always produces the same result on the same device.
    ========================================================================== */
 'use strict';
 
-const { Engine, Bodies, Body, Composite, Constraint, Events, Sleeping, Common } = Matter;
+const { Engine, Bodies, Body, Composite, Constraint, Events, Sleeping, Common, Vertices } = Matter;
 
 const W = 1000;              // world width (scene units)
 const FLOOR_Y = 600;         // top of the floor
@@ -27,122 +28,83 @@ const TUNE = {
   balloonLift: 2.4,    // x gravity
   chainStep: 0.2,      // multiplier gained per chain link
   chainCap: 4,
+  nanSpeed: 4.6,       // a pensioner who has seen free cheese
+  nanRunSteps: 420,
+  noticeRadius: 420,
+  ladderTip: 0.2,      // radians of ladder lean before the stacker loses it
+  ladderLurch: 6,      // ...or this far a shove of its feet
+  panicRadius: 200,    // a bang this close to someone up a ladder
+  fishLaunch: { x: 6.2, y: -8.5 },
+  fishKnock: 0.7,      // how hard the counter needs a knock before the salmon goes
+  toppleAngle: 0.2,
+  shelfGrab: 0.03,     // spin a grabbed shelf gets
+  shelfHang: 0.0018,   // extra lean per step while he hangs on
 };
 
 /* --------------------------------------------------------------------------
-   OBJECT TYPES — physical + scoring properties. Scenes just place these.
-   breakAt / hitAt are "severity" thresholds (relative impact speed weighted
-   by the other body's mass).
+   OBJECT TYPES — physical + scoring properties. Scenes just place these, so
+   any type can be reused in any scene. breakAt / hitAt are "severity"
+   thresholds (relative impact speed weighted by the other body's mass).
    -------------------------------------------------------------------------- */
 const TYPES = {
+  // --- wedding ---
   pole:       { label: 'Tent pole', shape: 'rect', w: 14, density: 0.0012, friction: 0.5, value: 0, kind: 'pole', select: false, z: 0 },
   table:      { label: 'Table', shape: 'table', density: 0.0025, friction: 0.7, value: 150, breakAt: 9, fx: 'smash', z: 1 },
   chair:      { label: 'Gold chair', shape: 'chair', w: 52, h: 96, density: 0.0025, friction: 0.7, value: 45, breakAt: 8, fx: 'smash', nudgeAt: { x: 0, y: -30 }, z: 1 },
   bottle:     { label: 'Vintage fizz', shape: 'rect', w: 18, h: 58, chamfer: 5, density: 0.0012, friction: 0.55, value: 120, breakAt: 9, fx: 'shatter', kind: 'bottle', nudgeAt: { x: 0, y: -20 }, z: 3 },
   candle:     { label: 'Candlestick', shape: 'rect', w: 12, h: 46, density: 0.0015, friction: 0.6, value: 15, breakAt: 7, fx: 'snuff', kind: 'candle', nudgeAt: { x: 0, y: -15 }, z: 3 },
   balloon:    { label: 'Balloon', shape: 'circle', r: 22, density: 0.0002, friction: 0.1, frictionAir: 0.04, restitution: 0.5, value: 3, kind: 'balloon', z: 5 },
-  uncle:      { label: 'Uncle Clive', shape: 'rect', w: 46, h: 66, chamfer: 6, density: 0.0022, friction: 0.8, value: 85, hitAt: 1.6, charge: 'Dry cleaning', kind: 'uncle', z: 4 },
-  dog:        { label: 'Biscuit the dog', shape: 'rect', w: 78, h: 34, chamfer: 14, density: 0.003, friction: 0.3, value: 45, hitAt: 3, charge: 'Dog groomer', kind: 'dog', z: 4 },
-  waiter:     { label: 'Gerald the waiter', shape: 'rect', w: 42, h: 150, chamfer: 16, density: 0.002, friction: 0.5, value: 60, hitAt: 2.4, charge: 'Dry cleaning', kind: 'waiter', z: 4 },
+  uncle:      { label: 'Uncle Clive', shape: 'rect', w: 46, h: 66, chamfer: 6, density: 0.0022, friction: 0.8, value: 85, hitAt: 1.6, charge: 'Dry cleaning', kind: 'uncle', z: 4, character: true },
+  dog:        { label: 'Biscuit the dog', shape: 'rect', w: 78, h: 34, chamfer: 14, density: 0.003, friction: 0.3, value: 45, hitAt: 3, charge: 'Dog groomer', kind: 'dog', z: 4, character: true,
+                runner: { speed: TUNE.dogSpeed, steps: TUNE.dogRunSteps, delay: 10 } },
+  waiter:     { label: 'Gerald the waiter', shape: 'rect', w: 42, h: 150, chamfer: 16, density: 0.002, friction: 0.5, value: 60, hitAt: 2.4, charge: 'Dry cleaning', kind: 'waiter', z: 4, character: true,
+                tripper: { say: 'WHOA-OA!', spin: 0.08, push: 1.5, hop: 1 }, nudgeSay: 'Steady on!' },
   tray:       { label: 'Silver tray', shape: 'rect', w: 60, h: 6, density: 0.002, friction: 0.8, value: 25, breakAt: 10, fx: 'dent', kind: 'tray', z: 3 },
   flute:      { label: 'Champagne flute', shape: 'rect', w: 12, h: 30, chamfer: 3, density: 0.001, friction: 0.6, value: 15, breakAt: 3, fx: 'shatter', nudgeAt: { x: 0, y: -8 }, z: 3 },
   speaker:    { label: 'Speaker', shape: 'rect', w: 64, h: 66, chamfer: 4, density: 0.004, friction: 0.6, value: 600, breakAt: 6, fx: 'smash', kind: 'speaker', nudgeAt: { x: 0, y: -20 }, z: 2 },
   cake:       { label: 'Wedding cake', shape: 'rect', w: 76, h: 92, chamfer: 6, density: 0.0015, friction: 0.8, value: 400, breakAt: 4, fx: 'splat', nudgeAt: { x: 0, y: -25 }, z: 3 },
   coupe:      { label: 'Crystal coupe', shape: 'rect', w: 26, h: 22, chamfer: 3, density: 0.001, friction: 0.5, value: 20, breakAt: 3.2, fx: 'shatter', z: 3 },
-  chandelier: { label: 'Chandelier', shape: 'rect', w: 96, h: 46, chamfer: 10, density: 0.003, friction: 0.4, value: 2500, breakAt: 4, selfFragile: true, fx: 'smash', kind: 'chandelier', z: 6 },
+  chandelier: { label: 'Chandelier', shape: 'rect', w: 96, h: 46, chamfer: 10, density: 0.003, friction: 0.4, value: 2500, breakAt: 4, selfFragile: true, fx: 'smash', kind: 'chandelier', hanging: true, z: 6 },
   plinth:     { label: 'Marble plinth', shape: 'rect', w: 50, h: 84, density: 0.003, friction: 0.7, value: 80, breakAt: 9, fx: 'smash', z: 1 },
   swan:       { label: 'Ice swan', shape: 'rect', w: 58, h: 56, chamfer: 10, density: 0.0015, friction: 0.2, value: 1200, breakAt: 3.5, fx: 'shatter', nudgeAt: { x: 0, y: -10 }, z: 3 },
   gift:       { label: 'Wedding gift', shape: 'rect', density: 0.001, friction: 0.7, value: 75, breakAt: 5, fx: 'crush', z: 2 },
   cork:       { label: 'Cork', shape: 'circle', r: 5, density: 0.003, friction: 0.3, frictionAir: 0.004, restitution: 0.35, value: 0, kind: 'cork', select: false, z: 7 },
+
+  // --- supermarket ---
+  tin:        { label: "Barnaby's Beans", shape: 'rect', w: 24, h: 28, chamfer: 2, density: 0.0016, friction: 0.5, value: 2, breakAt: 2.6, fx: 'dent', kind: 'tin', z: 3 },
+  nan:        { label: 'Nan', shape: 'rect', w: 40, h: 104, chamfer: 12, density: 0.0024, friction: 0.7, value: 45, hitAt: 2.6, charge: 'Shampoo and set', kind: 'nan', z: 4, character: true,
+                runner: { speed: TUNE.nanSpeed, steps: TUNE.nanRunSteps, delay: 0 }, nudgeSay: 'Do you mind?' },
+  shopper:    { label: 'Tartan shopper', shape: 'rect', w: 34, h: 58, chamfer: 8, density: 0.0016, friction: 0.01, frictionAir: 0.006, value: 20, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -12 } },
+  trolley:    { label: 'Trolley', shape: 'rect', w: 86, h: 74, chamfer: 10, density: 0.0011, friction: 0.004, frictionAir: 0.004, value: 60, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -16 } },
+  stand:      { label: 'Free samples stand', shape: 'table', density: 0.0014, friction: 0.7, value: 60, breakAt: 12, fx: 'smash', kind: 'stand', z: 1 },
+  sample:     { label: 'Cheese sample', shape: 'rect', w: 11, h: 11, chamfer: 2, density: 0.0012, friction: 0.6, value: 2, kind: 'sample', z: 4 },
+  wetsign:    { label: 'Wet floor sign', shape: 'rect', w: 34, h: 54, chamfer: 4, density: 0.0012, friction: 0.5, value: 10, breakAt: 9, fx: 'dent', kind: 'wetsign', z: 3, nudgeAt: { x: 0, y: -14 } },
+  ladder:     { label: 'Stepladder', shape: 'ladder', w: 50, h: 170, density: 0.0016, friction: 0.8, value: 40, breakAt: 10, fx: 'dent', kind: 'ladder', z: 2, nudgeAt: { x: 0, y: -60 } },
+  stacker:    { label: 'Dev the shelf stacker', shape: 'rect', w: 36, h: 96, chamfer: 10, density: 0.002, friction: 0.9, value: 30, hitAt: 2, charge: 'Hi-vis laundry', kind: 'stacker', z: 5, character: true,
+                tripper: { say: 'Woah woah WOAH!', spin: 0.07, push: 2.4, hop: 1.5 }, nudgeSay: 'Oi!' },
+  shelf:      { label: 'Shelving unit', shape: 'shelf', w: 110, h: 230, density: 0.0011, friction: 0.8, value: 1500, breakAt: 14, fx: 'smash', kind: 'shelf', z: 1, nudgeAt: { x: 0, y: -90 } },
+  jar:        { label: 'Posh pickle', shape: 'rect', w: 22, h: 30, chamfer: 4, density: 0.0014, friction: 0.6, value: 12, breakAt: 3, fx: 'shatter', kind: 'jar', z: 3 },
+  sign:       { label: 'Hanging sign', shape: 'rect', w: 96, h: 36, chamfer: 4, density: 0.0016, friction: 0.5, value: 150, breakAt: 5, selfFragile: true, fx: 'smash', kind: 'sign', hanging: true, z: 6 },
+  counter:    { label: 'Fish counter', shape: 'rect', w: 104, h: 100, chamfer: 4, density: 0.004, friction: 0.8, value: 700, breakAt: 6, fx: 'smash', kind: 'counter', z: 1 },
+  fish:       { label: 'Whole salmon', shape: 'rect', w: 64, h: 16, chamfer: 7, density: 0.0016, friction: 0.04, value: 18, kind: 'fish', z: 4, nudgeAt: { x: 0, y: -4 } },
+  freezer:    { label: 'Chest freezer', shape: 'rect', w: 96, h: 90, chamfer: 6, density: 0.005, friction: 0.8, value: 900, breakAt: 4, fx: 'dent', kind: 'freezer', z: 1 },
+  guard:      { label: 'Keith from security', shape: 'rect', w: 42, h: 78, chamfer: 12, density: 0.002, friction: 0.9, value: 35, hitAt: 2.2, charge: 'New hat', kind: 'guard', z: 5, character: true,
+                tripper: { say: 'I was on my break!', spin: 0.06, push: 1.6, hop: 2 }, nudgeSay: 'Mm.' },
 };
-
-/* --------------------------------------------------------------------------
-   SCENES — pure data. x = centre, b = bottom edge (or y = centre).
-   -------------------------------------------------------------------------- */
-function coupeTower(x, b, rows, prefix) {
-  const out = []; const cw = 26, ch = 22;
-  for (let r = 0; r < rows; r++) {
-    const n = rows - r;
-    for (let i = 0; i < n; i++) {
-      out.push({ id: `${prefix}${r}_${i}`, type: 'coupe', x: x + (i - (n - 1) / 2) * cw, b: b - r * ch, group: prefix });
-    }
-  }
-  return out;
-}
-
-const SCENES = {
-  wedding: {
-    number: 1,
-    name: 'The Wedding Reception',
-    roof: { eaveY: 205, apexY: 45, apexX: 500 },
-    marquee: { value: 10000, label: 'The marquee' },
-    objects: [
-      { id: 'poleL', type: 'pole', x: 28, b: 600, h: 395 },
-      { id: 'poleC', type: 'pole', x: 500, b: 600, h: 555, releasable: true },
-      { id: 'poleR', type: 'pole', x: 972, b: 600, h: 395 },
-
-      { id: 'drinksTable', type: 'table', x: 110, b: 600, w: 120, h: 72, label: 'Drinks table' },
-      { id: 'candle1', type: 'candle', x: 76, b: 528 },
-      { id: 'bottle', type: 'bottle', x: 140, b: 528 },
-      { id: 'chair', type: 'chair', x: 222, b: 600 },
-      { id: 'uncle', type: 'uncle', x: 228, b: 550 },
-      { id: 'balloon1', type: 'balloon', x: 214, y: 334, color: '#ff5d8f', group: 'balloons' },
-      { id: 'balloon2', type: 'balloon', x: 250, y: 298, color: '#ffd23f', group: 'balloons' },
-      { id: 'balloon3', type: 'balloon', x: 322, y: 352, color: '#33c3c9', group: 'balloons' },
-      { id: 'dog', type: 'dog', x: 300, b: 600 },
-      { id: 'waiter', type: 'waiter', x: 374, b: 600 },
-      { id: 'tray', type: 'tray', x: 320, y: 495 },
-      { id: 'flute1', type: 'flute', x: 300, b: 492, group: 'flutes' },
-      { id: 'flute2', type: 'flute', x: 320, b: 492, group: 'flutes' },
-      { id: 'flute3', type: 'flute', x: 340, b: 492, group: 'flutes' },
-      { id: 'spk1', type: 'speaker', x: 452, b: 600, group: 'speakers' },
-      { id: 'spk2', type: 'speaker', x: 452, b: 534, group: 'speakers' },
-      { id: 'spk3', type: 'speaker', x: 452, b: 468, group: 'speakers' },
-
-      { id: 'cakeTable', type: 'table', x: 590, b: 600, w: 110, h: 72, label: 'Cake table' },
-      { id: 'candle2', type: 'candle', x: 546, b: 528 },
-      { id: 'cake', type: 'cake', x: 600, b: 528 },
-      { id: 'towerTable', type: 'table', x: 750, b: 600, w: 150, h: 72, label: 'Fizz table' },
-      ...coupeTower(750, 528, 4, 'tower'),
-      { id: 'candle3', type: 'candle', x: 815, b: 528 },
-      { id: 'chandelier', type: 'chandelier', x: 750, y: 300 },
-      { id: 'plinth', type: 'plinth', x: 880, b: 600 },
-      { id: 'swan', type: 'swan', x: 880, b: 516 },
-      { id: 'gift1', type: 'gift', x: 938, b: 600, w: 36, h: 30, color: '#7b4fd6', group: 'gifts' },
-      { id: 'gift2', type: 'gift', x: 936, b: 570, w: 28, h: 24, color: '#33c3c9', group: 'gifts' },
-      { id: 'gift3', type: 'gift', x: 940, b: 546, w: 20, h: 18, color: '#ff5d8f', group: 'gifts' },
-    ],
-    links: [
-      { kind: 'string', obj: 'balloon1', to: 'chair', at: { x: 200, y: 506 } },
-      { kind: 'string', obj: 'balloon2', to: 'chair', at: { x: 200, y: 506 } },
-      { kind: 'string', obj: 'balloon3', to: 'chair', at: { x: 200, y: 506 } },
-      { kind: 'rope', obj: 'chandelier', anchorX: 750, objPoint: { x: 0, y: -23 } },
-      { kind: 'hold', obj: 'tray', to: 'waiter', pairs: [[{ x: 349, y: 495 }, { x: 349, y: 495 }], [{ x: 362, y: 470 }, { x: 291, y: 495 }]] },
-    ],
-    secrets: [
-      { id: 'corkBlimey', name: 'Cork Blimey!', desc: 'A flying cork popped a balloon.', bonus: 1500 },
-      { id: 'walkies', name: 'Walkies!', desc: 'A balloon bang sent Biscuit charging into Gerald.', bonus: 2500 },
-      { id: 'houseDown', name: 'Bring the House Down', desc: 'The speaker stack took out the king pole.', bonus: 5000 },
-    ],
-    // Medal thresholds (set from the automated sweep — see README)
-    medals: { bronze: 500, silver: 3000, gold: 40000 },
-  },
-};
-
-function roofY(roof, x) {
-  return x <= roof.apexX
-    ? roof.eaveY - (x / roof.apexX) * (roof.eaveY - roof.apexY)
-    : roof.apexY + ((x - roof.apexX) / (W - roof.apexX)) * (roof.eaveY - roof.apexY);
-}
-
-function chainMult(chain) {
-  return Math.min(TUNE.chainCap, 1 + TUNE.chainStep * Math.max(0, chain - 1));
-}
 
 function rot(p, a) {
   const c = Math.cos(a), s = Math.sin(a);
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
 }
+function roofY(roof, x) {
+  return x <= roof.apexX
+    ? roof.eaveY - (x / roof.apexX) * (roof.eaveY - roof.apexY)
+    : roof.apexY + ((x - roof.apexX) / (W - roof.apexX)) * (roof.eaveY - roof.apexY);
+}
+function chainMult(chain) {
+  return Math.min(TUNE.chainCap, 1 + TUNE.chainStep * Math.max(0, chain - 1));
+}
+const angleOf = (b) => Math.atan2(Math.sin(b.angle), Math.cos(b.angle));
 
 /* --------------------------------------------------------------------------
    SIM
@@ -163,7 +125,7 @@ class Sim {
     this.links = []; this.events = []; this.pendingRemove = [];
     this.stepN = 0; this.started = false; this.done = false; this.quiet = 0;
     this.damage = 0; this.bonus = 0; this.chain = 0; this.found = [];
-    this.collapse = null; this.items = [];
+    this.collapse = null; this.items = []; this.flags = {};
 
     const st = { isStatic: true, friction: 0.9, collisionFilter: { category: CAT.floor, mask: 0xffff } };
     this.floor = Bodies.rectangle(W / 2, FLOOR_Y + 60, W + 600, 120, { ...st, label: 'floor' });
@@ -171,24 +133,39 @@ class Sim {
     const wallR = Bodies.rectangle(W + 60, 0, 120, 1600, { ...st, label: 'wall' });
     Composite.add(this.world, [this.floor, wallL, wallR]);
 
-    // roof (two static slabs whose underside follows the roof line)
-    const r = sc.roof; this.roofBodies = [];
-    const segs = [[{ x: -40, y: roofY(r, 0) + 40 * (r.eaveY - r.apexY) / r.apexX }, { x: r.apexX, y: r.apexY }],
-                  [{ x: r.apexX, y: r.apexY }, { x: W + 40, y: roofY(r, W) + 40 * (r.eaveY - r.apexY) / (W - r.apexX) }]];
-    for (const [p, q] of segs) {
-      const len = Math.hypot(q.x - p.x, q.y - p.y), ang = Math.atan2(q.y - p.y, q.x - p.x);
-      const nx = Math.sin(ang), ny = -Math.cos(ang); // upward normal
-      const b = Bodies.rectangle((p.x + q.x) / 2 + nx * 8, (p.y + q.y) / 2 + ny * 8, len + 20, 16,
-        { isStatic: true, angle: ang, friction: 0.3, label: 'roof', collisionFilter: { category: CAT.roof, mask: 0xffff } });
-      this.roofBodies.push(b);
+    // marquee roof (two static slabs whose underside follows the roof line)
+    this.roofBodies = [];
+    if (sc.roof) {
+      const r = sc.roof;
+      const segs = [[{ x: -40, y: roofY(r, 0) + 40 * (r.eaveY - r.apexY) / r.apexX }, { x: r.apexX, y: r.apexY }],
+                    [{ x: r.apexX, y: r.apexY }, { x: W + 40, y: roofY(r, W) + 40 * (r.eaveY - r.apexY) / (W - r.apexX) }]];
+      for (const [p, q] of segs) {
+        const len = Math.hypot(q.x - p.x, q.y - p.y), ang = Math.atan2(q.y - p.y, q.x - p.x);
+        const nx = Math.sin(ang), ny = -Math.cos(ang); // upward normal
+        const b = Bodies.rectangle((p.x + q.x) / 2 + nx * 8, (p.y + q.y) / 2 + ny * 8, len + 20, 16,
+          { isStatic: true, angle: ang, friction: 0.3, label: 'roof', collisionFilter: { category: CAT.roof, mask: 0xffff } });
+        this.roofBodies.push(b);
+      }
+      Composite.add(this.world, this.roofBodies);
     }
-    Composite.add(this.world, this.roofBodies);
+    // flat ceiling
+    if (sc.ceiling) Composite.add(this.world, Bodies.rectangle(W / 2, sc.ceiling.y - 20, W + 200, 40, { ...st, friction: 0.3, label: 'ceiling' }));
+    // wet floor: a frictionless puddle a hair above the floor, with shallow ramps so nothing snags on it
+    this.wet = null;
+    if (sc.wet) {
+      const { x0, x1 } = sc.wet;
+      const verts = [{ x: x0 - 24, y: FLOOR_Y + 4 }, { x: x0, y: FLOOR_Y - 1.5 }, { x: x1, y: FLOOR_Y - 1.5 }, { x: x1 + 24, y: FLOOR_Y + 4 }, { x: x1 + 24, y: FLOOR_Y + 10 }, { x: x0 - 24, y: FLOOR_Y + 10 }];
+      const body = Body.create({ ...st, friction: 0, frictionStatic: 0, label: 'wet', position: Vertices.centre(verts), vertices: verts });
+      body.friction = 0; body.frictionStatic = 0;   // setStatic() forces friction to 1, so set it after
+      Composite.add(this.world, body);
+      this.wet = { x0, x1, body };
+    }
 
     for (const def of sc.objects) this.addObj(def);
-    for (const l of sc.links) this.addLink(l);
+    for (const l of sc.links || []) this.addLink(l);
 
     // the marquee as a virtual object for chains/damage
-    this.marquee = { id: 'marquee', label: sc.marquee.label, group: 'marquee', depth: 0, value: sc.marquee.value, virtual: true };
+    if (sc.marquee) this.marquee = { id: 'marquee', label: sc.marquee.label, group: 'marquee', depth: 0, value: sc.marquee.value, virtual: true };
 
     // everything starts asleep: nothing can move until it is nudged or hit
     for (const o of this.objs) if (!o.body.isStatic) Sleeping.set(o.body, true);
@@ -218,6 +195,19 @@ class Sim {
       body = Body.create({ ...opts, parts: [
         Bodies.rectangle(x, seatTop + 25, 52, 50),
         Bodies.rectangle(x - 22, seatTop - 23, 8, 46)] });
+    } else if (t.shape === 'ladder') {
+      const top = cy - h / 2;
+      body = Body.create({ ...opts, parts: [
+        Bodies.rectangle(x, top + 4, w - 10, 8),
+        Bodies.rectangle(x - w / 2 + 4, cy + 4, 8, h - 8),
+        Bodies.rectangle(x + w / 2 - 4, cy + 4, 8, h - 8)] });
+    } else if (t.shape === 'shelf') {
+      const top = cy - h / 2, parts = [
+        Bodies.rectangle(x - w / 2 + 5, cy, 10, h),
+        Bodies.rectangle(x + w / 2 - 5, cy, 10, h)];
+      for (const sy of def.shelves || t.shelves || [0, 0.36, 0.7]) parts.push(Bodies.rectangle(x, top + 5 + sy * (h - 10), w - 20, 10));
+      parts.push(Bodies.rectangle(x, cy + h / 2 - 6, w - 20, 12));
+      body = Body.create({ ...opts, parts });
     } else {
       body = Bodies.rectangle(x, cy, w, h, t.chamfer ? { ...opts, chamfer: { radius: t.chamfer } } : opts);
     }
@@ -226,7 +216,7 @@ class Sim {
       group: def.group || def.id, value: def.value ?? t.value, w, h, color: def.color,
       x0: x, y0: cy, off: { x: body.position.x - x, y: body.position.y - cy },
       body, depth: 0, cause: null, broken: false, dead: false, hit: false,
-      select: t.select !== false, z: t.z || 0, def,
+      select: t.select !== false, z: def.z ?? (t.z || 0), def,
     };
     if (o.kind === 'pole') {
       body.collisionFilter = { category: CAT.pole, mask: 0xffff & ~CAT.floor & ~CAT.roof, group: 0 };
@@ -234,12 +224,15 @@ class Sim {
       o.releasable = !!def.releasable;
     }
     if (o.kind === 'dog') { o.state = 'sleep'; o.face = 1; Body.setInertia(body, Infinity); }
-    if (o.kind === 'waiter') { o.inertia0 = body.inertia; Body.setInertia(body, Infinity); body.collisionFilter.group = -1; o.state = 'stand'; }
+    if (o.kind === 'nan') { o.state = 'stand'; o.face = def.face || 1; o.inertia0 = body.inertia; Body.setInertia(body, Infinity); }
+    if (t.tripper) { o.inertia0 = body.inertia; Body.setInertia(body, Infinity); o.state = o.kind === 'guard' ? 'bored' : 'stand'; o.face = def.face || 1; }
+    if (o.kind === 'waiter') body.collisionFilter.group = -1;
     if (o.kind === 'tray') body.collisionFilter.group = -1;
     if (o.kind === 'bottle') { o.corked = true; body.collisionFilter.group = -2; }
     if (o.kind === 'candle') o.lit = true;
     if (o.kind === 'uncle') o.state = 'sleep';
-    if (o.kind === 'chandelier') o.roped = true;
+    if (t.hanging) o.roped = true;
+    if (o.kind === 'counter') o.fishReady = true;
     Composite.add(this.world, body);
     this.objs.push(o); this.byId[o.id] = o; this.map.set(body.id, o);
     return o;
@@ -254,7 +247,7 @@ class Sim {
       const c = Constraint.create({ bodyA: to.body, pointA: pa, bodyB: o.body, pointB: { x: 0, y: 22 }, length: len, stiffness: 0.6, damping: 0.05 });
       this.links.push({ kind: 'string', c, a: to, b: o });
     } else if (l.kind === 'rope') {
-      const ay = roofY(this.scene.roof, l.anchorX);
+      const ay = l.anchorY != null ? l.anchorY : roofY(this.scene.roof, l.anchorX);
       const pb = l.objPoint;
       const len = Math.hypot(o.body.position.x + pb.x - l.anchorX, o.body.position.y + pb.y - ay);
       const c = Constraint.create({ pointA: { x: l.anchorX, y: ay }, bodyB: o.body, pointB: { ...pb }, length: len, stiffness: 0.9, damping: 0.02 });
@@ -299,6 +292,12 @@ class Sim {
     this.emit({ type: 'damage', value, label, x: p.x, y: p.y - (o.h || 0) / 2, id: o.id, ...extra });
   }
 
+  /* Secrets are data: each names the moment it listens for and a test. */
+  moment(on, ctx) {
+    this.flags[on] = true;
+    for (const s of this.scene.secrets) if (s.on === on && !this.found.includes(s.id) && s.test(ctx, this)) this.secret(s.id);
+  }
+
   secret(id) {
     if (this.found.includes(id)) return;
     const s = this.scene.secrets.find((q) => q.id === id);
@@ -307,6 +306,8 @@ class Sim {
   }
 
   score() { return Math.round(this.damage * chainMult(this.chain)) + this.bonus; }
+
+  say(o, text, big) { this.emit({ type: 'say', id: o.id, text, who: o.kind, big }); }
 
   /* ---------------- the nudge ---------------- */
   nudge(id, angleDeg, power) {
@@ -331,7 +332,7 @@ class Sim {
     this.emit({ type: 'nudge', id, x: b.position.x, y: b.position.y, power });
     if (o.kind === 'dog') { o.state = 'grumble'; o.stateStep = 0; this.emit({ type: 'say', id, text: 'Hmph.', who: 'dog' }); }
     if (o.kind === 'uncle') this.wakeUncle(o, 'Eh?');
-    if (o.kind === 'waiter') this.emit({ type: 'say', id, text: 'Steady on!', who: 'waiter' });
+    if (o.t.nudgeSay) this.emit({ type: 'say', id, text: o.t.nudgeSay, who: o.kind });
     return true;
   }
 
@@ -372,13 +373,37 @@ class Sim {
     }
     if (sev > 2.2 && !o.t.breakAt && !o.t.hitAt) this.emit({ type: 'thud', sev, id: o.id, x: o.body.position.x, y: o.body.position.y });
     if (o.kind === 'bottle' && sev >= 3.5) o.knock = true;
-    if (o.kind === 'chandelier' && o.roped && other && (sev >= 1.2 || vrel >= 2.5)) this.cutRope(o, other);
+    if (o.t.hanging && o.roped && other && (sev >= 1.2 || vrel >= 2.5)) this.cutRope(o, other);
+    if (o.kind === 'dog' && other && sev >= 1) o.lastHit = other;
     if (o.kind === 'dog' && other && (o.state === 'sleep' || o.state === 'grumble') && sev >= 3) {
       this.startle(o, other, other.body.position, false);
     }
-    if (o.kind === 'waiter' && o.state === 'stand' && other &&
-        ((other.kind === 'dog' && other.state === 'run') || sev >= o.t.hitAt)) this.trip(o, other, otherBody);
-    if (o.t.hitAt && !o.hit && sev >= o.t.hitAt && !(o.kind === 'dog' && o.state === 'run')) this.hitChar(o, other, sev);
+    // a cheese sample on the floor: Nan has noticed
+    if (o.kind === 'sample' && !other && otherBody && (otherBody.label === 'floor' || otherBody.label === 'wet') && !o.landed) {
+      o.landed = true;
+      for (const n of this.objs) if (n.kind === 'nan' && n.state === 'stand' && Math.abs(n.body.position.x - o.body.position.x) < TUNE.noticeRadius) this.notice(n, o);
+    }
+    if (o.t.tripper && (o.state === 'stand' || o.state === 'bored') && other) {
+      const byRunner = other.t.runner && other.state === 'run';
+      const byFish = o.kind === 'guard' && other.kind === 'fish' && vrel > 1;
+      if (byRunner || byFish || sev >= o.t.hitAt) this.trip(o, other, otherBody);
+      else if (vrel > 0.6 && !o.wobbled) { o.wobbled = true; this.emit({ type: 'wobble', id: o.id }); }
+    }
+    // a falling shelf stacker grabs the shelf on the way down, and it comes with him
+    if (o.kind === 'shelf' && !o.grabbed && other && other.kind === 'stacker' && other.state === 'trip') {
+      o.grabbed = true; o.grabStep = this.stepN;
+      if (o.body.isSleeping) Sleeping.set(o.body, false);
+      const dir = Math.sign(o.body.position.x - other.body.position.x) || 1;
+      o.grabDir = dir; this.tipOver(o, dir, TUNE.shelfGrab);
+      this.involve(o, other);
+      this.emit({ type: 'grab', id: o.id });
+    }
+    if (o.kind === 'counter' && o.fishReady && other && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) this.launchFish(o, other, otherBody);
+    if (o.kind === 'fish' && other && other.kind !== 'counter' && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) {
+      const c = this.objs.find((q) => q.kind === 'counter' && q.fishReady && Math.abs(q.body.position.x - o.body.position.x) < q.w / 2 + 10);
+      if (c) this.launchFish(c, other, otherBody);
+    }
+    if (o.t.hitAt && !o.hit && sev >= o.t.hitAt && !(o.t.runner && o.state === 'run')) this.hitChar(o, other, sev);
     if (o.t.breakAt && !o.broken && sev >= o.t.breakAt) this.breakObj(o, other, sev);
     else if (o.t.breakAt && sev > 1.4) this.emit({ type: 'clink', sev, id: o.id, x: o.body.position.x, y: o.body.position.y });
   }
@@ -399,7 +424,10 @@ class Sim {
   hitChar(o, cause, sev) {
     o.hit = true; o.hitStep = this.stepN;
     if (o.kind === 'uncle') this.wakeUncle(o, 'EH?!');
-    if (o.kind === 'dog' && o.state !== 'run') { o.state = 'dazed'; o.stateStep = this.stepN; }
+    // a sleeping dog that gets squashed doesn't lie there dazed: he bolts
+    if (o.kind === 'dog' && o.state === 'sleep' && o.lastHit) this.startle(o, o.lastHit, o.lastHit.body.position, false);
+    else if (o.kind === 'dog' && o.state !== 'run') { o.state = 'dazed'; o.stateStep = this.stepN; }
+    if (o.kind === 'nan' && o.state === 'stand') this.say(o, 'Oi!');
     this.emit({ type: 'ouch', id: o.id, kind: o.kind, x: o.body.position.x, y: o.body.position.y - o.h / 2 });
     this.addDamage(o, o.value, o.t.charge);
   }
@@ -410,24 +438,28 @@ class Sim {
     this.emit({ type: 'say', id: o.id, text, who: 'uncle' });
   }
 
-  trip(w, cause, causeBody) {
+  /* Anyone standing who gets knocked: inertia comes back and over they go. */
+  trip(w, cause, causeBody, dirOverride) {
     w.state = 'trip'; w.stateStep = this.stepN;
     this.involve(w, cause);
-    const dir = Math.sign(w.body.position.x - causeBody.position.x) || 1;
+    const tr = w.t.tripper;
+    const dir = dirOverride || Math.sign(w.body.position.x - causeBody.position.x) || 1;
+    if (w.body.isSleeping) Sleeping.set(w.body, false);
     Body.setInertia(w.body, w.inertia0);
-    Body.setAngularVelocity(w.body, dir * 0.08);
-    Body.setVelocity(w.body, { x: w.body.velocity.x + dir * 1.5, y: w.body.velocity.y - 1 });
+    Body.setAngularVelocity(w.body, dir * tr.spin);
+    Body.setVelocity(w.body, { x: w.body.velocity.x + dir * tr.push, y: w.body.velocity.y - tr.hop });
+    const held = this.links.filter((l) => l.kind === 'hold' && l.a === w && !l.dead).map((l) => l.b);
     this.removeLinksOf(w, 'hold');
-    const tray = this.byId.tray;
+    const tray = held[0];
     if (tray && !tray.dead) {
       Sleeping.set(tray.body, false);
       Body.setVelocity(tray.body, { x: -dir * 2.2, y: -6.5 });
       Body.setAngularVelocity(tray.body, -dir * 0.12);
       this.involve(tray, w);
     }
-    this.emit({ type: 'say', id: w.id, text: 'WHOA-OA!', who: 'waiter', big: true });
-    this.emit({ type: 'trip', id: w.id });
-    if (cause.kind === 'dog' && cause.state === 'run' && cause.startledByPop) this.secret('walkies');
+    this.emit({ type: 'say', id: w.id, text: tr.say, who: w.kind, big: true });
+    this.emit({ type: 'trip', id: w.id, dir });
+    this.moment('trip', { who: w, cause });
   }
 
   pop(b, cause) {
@@ -438,11 +470,17 @@ class Sim {
     const p = { x: b.body.position.x, y: b.body.position.y };
     this.emit({ type: 'pop', id: b.id, x: p.x, y: p.y, color: b.color });
     this.addDamage(b, b.value, 'Balloon');
-    if (cause && cause.kind === 'cork') this.secret('corkBlimey');
-    const dog = this.byId.dog;
-    if (dog && (dog.state === 'sleep' || dog.state === 'grumble')) {
+    this.moment('pop', { cause, balloon: b });
+    for (const dog of this.objs) {
+      if (dog.kind !== 'dog' || !(dog.state === 'sleep' || dog.state === 'grumble')) continue;
       const d = Math.hypot(dog.body.position.x - p.x, dog.body.position.y - p.y);
       if (d < TUNE.startleRadius) this.startle(dog, b, p, true);
+    }
+    // a bang near someone up a ladder is all it takes
+    for (const st of this.objs) {
+      if (st.kind !== 'stacker' || st.state !== 'stand') continue;
+      const d = Math.hypot(st.body.position.x - p.x, st.body.position.y - p.y);
+      if (d < TUNE.panicRadius) { st.via = b; this.trip(st, b, b.body, st.def.fallDir || Math.sign(st.body.position.x - p.x) || 1); }
     }
   }
 
@@ -457,6 +495,16 @@ class Sim {
     this.emit({ type: 'bark', id: dog.id });
   }
 
+  notice(nan, sample) {
+    nan.state = 'notice'; nan.stateStep = this.stepN; nan.runSteps = 0; nan.blocked = 0;
+    nan.dir = Math.sign(sample.body.position.x - nan.body.position.x) || 1; nan.face = nan.dir;
+    nan.target = sample;
+    this.involve(nan, sample);
+    this.say(nan, 'Ooh! Free!', true);
+    this.emit({ type: 'notice', id: nan.id });
+    this.moment('notice', { who: nan, cause: sample });
+  }
+
   popCork(bottle) {
     if (!bottle.corked) return;
     bottle.corked = false;
@@ -469,6 +517,29 @@ class Sim {
     Body.setAngularVelocity(cork.body, 0.3);
     cork.depth = 0; this.involve(cork, bottle);
     this.emit({ type: 'cork', id: 'cork', x: cork.body.position.x, y: cork.body.position.y });
+  }
+
+  launchFish(counter, cause, causeBody) {
+    counter.fishReady = false;
+    this.involve(counter, cause);
+    const dir = Math.sign(counter.body.position.x - causeBody.position.x) || 1;
+    for (const f of this.objs) {
+      if (f.kind !== 'fish' || f.dead || Math.abs(f.body.position.x - counter.body.position.x) > counter.w) continue;
+      Sleeping.set(f.body, false);
+      Body.setVelocity(f.body, { x: dir * TUNE.fishLaunch.x, y: TUNE.fishLaunch.y });
+      Body.setAngularVelocity(f.body, dir * 0.25);
+      this.involve(f, counter);
+      this.emit({ type: 'fling', id: f.id, x: f.body.position.x, y: f.body.position.y });
+    }
+  }
+
+  /* Rock something tall over its bottom corner (spinning about its middle would
+     just grind it into the floor). */
+  tipOver(o, dir, w) {
+    const b = o.body, px = b.position.x + dir * o.w / 2, py = FLOOR_Y;
+    const rx = b.position.x - px, ry = b.position.y - py;
+    Body.setAngularVelocity(b, dir * w);
+    Body.setVelocity(b, { x: b.velocity.x - dir * w * ry, y: b.velocity.y + dir * w * rx });
   }
 
   cutRope(ch, cause) {
@@ -492,14 +563,15 @@ class Sim {
     Composite.remove(this.world, this.roofBodies);
     this.collapse = { step: this.stepN, dir };
     this.emit({ type: 'timber', x: b.position.x, y: 200, dir });
-    if (cause.group === 'speakers') this.secret('houseDown');
+    this.moment('pole', { cause });
     // the whole marquee comes down
     const mq = this.marquee;
-    if (!mq.depth) { mq.depth = 0; this.involve(mq, pole); }
-    this.addDamage(mq, mq.value, mq.label, { big: true });
-    const ch = this.byId.chandelier;
-    if (ch && ch.roped) this.cutRope(ch, mq);
-    for (const o of this.objs) if (o.kind === 'balloon' && !o.dead) this.pop(o, mq);
+    if (mq) {
+      if (!mq.depth) { mq.depth = 0; this.involve(mq, pole); }
+      this.addDamage(mq, mq.value, mq.label, { big: true });
+      for (const h of this.objs) if (h.t.hanging && h.roped) this.cutRope(h, mq);
+      for (const o of this.objs) if (o.kind === 'balloon' && !o.dead) this.pop(o, mq);
+    }
   }
 
   /* A constraint only joins the world once one of its bodies is awake, and then
@@ -525,30 +597,66 @@ class Sim {
       if (o.dead) continue;
       const b = o.body;
       if (o.kind === 'balloon' && !b.isSleeping) b.force.y -= b.mass * GRAV * TUNE.balloonLift;
-      if (o.kind === 'dog' && o.state === 'run') {
-        o.runSteps++;
-        if (o.runSteps > 10) Body.setVelocity(b, { x: o.dir * TUNE.dogSpeed, y: b.velocity.y });
+      if (o.t.runner) {
+        if (o.state === 'notice' && this.stepN - o.stateStep >= 24) { o.state = 'run'; o.stateStep = this.stepN; if (b.isSleeping) Sleeping.set(b, false); }
+        if (o.state === 'run') {
+          o.runSteps++;
+          if (o.runSteps > o.t.runner.delay) Body.setVelocity(b, { x: o.dir * o.t.runner.speed, y: b.velocity.y });
+        }
+        o.beforeX = b.position.x;
       }
     }
-    const before = this.byId.dog ? this.byId.dog.body.position.x : 0;
 
     Engine.update(this.engine, STEP_MS);
     this.stepN++;
 
-    const dog = this.byId.dog;
-    if (dog && dog.state === 'run') {
-      const moved = Math.abs(dog.body.position.x - before);
-      if (dog.runSteps > 20 && moved < 0.6) dog.blocked++; else dog.blocked = Math.max(0, dog.blocked - 1);
-      if (dog.blocked > 10) { dog.state = 'dazed'; dog.stateStep = this.stepN; this.emit({ type: 'say', id: 'dog', text: 'Bonk.', who: 'dog' }); }
-      else if (dog.runSteps > TUNE.dogRunSteps) { dog.state = 'pant'; dog.stateStep = this.stepN; }
+    for (const r of this.objs) {
+      if (!r.t.runner || r.state !== 'run' || r.dead) continue;
+      const moved = Math.abs(r.body.position.x - r.beforeX);
+      if (r.runSteps > 20 && moved < 0.6) r.blocked++; else r.blocked = Math.max(0, r.blocked - 1);
+      if (r.kind === 'dog') {
+        if (r.blocked > 10) { r.state = 'dazed'; r.stateStep = this.stepN; this.emit({ type: 'say', id: r.id, text: 'Bonk.', who: 'dog' }); }
+        else if (r.runSteps > r.t.runner.steps) { r.state = 'pant'; r.stateStep = this.stepN; }
+      } else {
+        const x = r.body.position.x;
+        const tg = r.target;
+        if (this.wet && x > this.wet.x0 + 6 && x < this.wet.x1 - 6) this.slip(r);
+        else if (tg && !tg.dead && (tg.body.position.x - x) * r.dir < 4) {   // got there: she stops for her cheese
+          r.state = 'got'; r.stateStep = this.stepN; Body.setVelocity(r.body, { x: 0, y: r.body.velocity.y }); this.say(r, 'Mine.');
+        } else if (r.blocked > 10 || r.runSteps > r.t.runner.steps) { r.state = 'huff'; r.stateStep = this.stepN; this.say(r, 'Well!'); }
+      }
     }
-    const bottle = this.byId.bottle;
-    if (bottle && bottle.corked && !bottle.dead && !bottle.body.isSleeping) {
-      const a = Math.atan2(Math.sin(bottle.body.angle), Math.cos(bottle.body.angle));
-      if (Math.abs(a) > TUNE.corkTipAngle || bottle.knock) this.popCork(bottle);
+    for (const bottle of this.objs) {
+      if (bottle.kind !== 'bottle' || !bottle.corked || bottle.dead || bottle.body.isSleeping) continue;
+      if (Math.abs(angleOf(bottle.body)) > TUNE.corkTipAngle || bottle.knock) this.popCork(bottle);
     }
-    const w = this.byId.waiter;
-    if (w && w.state === 'trip' && this.stepN - w.stateStep > 50 && w.body.speed < 0.5) { w.state = 'down'; }
+    for (const w of this.objs) {
+      if (w.t.tripper && w.state === 'trip' && this.stepN - w.stateStep > 50 && w.body.speed < 0.5) { w.state = 'down'; this.emit({ type: 'land', id: w.id }); }
+    }
+    // someone standing on something that starts to lean
+    for (const st of this.objs) {
+      if (st.kind !== 'stacker' || st.state !== 'stand' || !st.def.on) continue;
+      const lad = this.byId[st.def.on];
+      const a = angleOf(lad.body), moved = lad.body.position.x - (lad.x0 + lad.off.x);
+      if (Math.abs(a) > TUNE.ladderTip || Math.abs(moved) > TUNE.ladderLurch) {
+        st.via = lad.cause; this.trip(st, lad, lad.body, st.def.fallDir || (Math.abs(a) > TUNE.ladderTip ? Math.sign(a) : Math.sign(moved)));
+      }
+    }
+    // a grabbed shelf has a shelf stacker hanging off it: once it leans, it keeps going
+    for (const o of this.objs) {
+      if (o.kind !== 'shelf' || !o.grabbed || o.dead) continue;
+      const a = angleOf(o.body) * o.grabDir, age = this.stepN - o.grabStep;
+      if (age < 180 && a > -0.05 && a < 1.3) Body.setAngularVelocity(o.body, o.body.angularVelocity + o.grabDir * TUNE.shelfHang);
+    }
+    for (const o of this.objs) {
+      if (o.kind !== 'shelf' || o.toppled || o.dead) continue;
+      if (Math.abs(angleOf(o.body)) > TUNE.toppleAngle) {
+        o.toppled = true; o.broken = true;
+        this.emit({ type: 'break', fx: 'smash', id: o.id, kind: o.kind, x: o.body.position.x, y: o.body.position.y, sev: 10 });
+        this.addDamage(o, o.value, o.label, { big: true });
+        this.moment('topple', { who: o });
+      }
+    }
 
     for (const o of this.pendingRemove) {
       Composite.remove(this.world, o.body);
@@ -564,13 +672,22 @@ class Sim {
       if (b.isSleeping) continue;
       if (o.kind === 'balloon' ? b.speed > 0.3 : (b.speed > 0.12 || b.angularSpeed > 0.004)) { moving = true; break; }
     }
-    if (dog && dog.state === 'run') moving = true;
+    for (const r of this.objs) if (r.t.runner && (r.state === 'run' || r.state === 'notice')) moving = true;
     if (this.collapse && this.stepN - this.collapse.step < 90) moving = true;
     this.quiet = moving ? 0 : this.quiet + 1;
     if ((this.stepN >= 90 && this.quiet >= 45) || this.stepN >= MAX_STEPS) {
       this.done = true;
       this.emit({ type: 'done' });
     }
+  }
+
+  slip(r) {
+    r.state = 'slip'; r.stateStep = this.stepN; r.slipped = true;
+    Body.setInertia(r.body, r.inertia0);
+    Body.setAngularVelocity(r.body, -r.dir * 0.05);
+    this.say(r, 'Whoops!', true);
+    this.emit({ type: 'slip', id: r.id });
+    this.moment('slip', { who: r });
   }
 
   summary() {
@@ -581,8 +698,19 @@ class Sim {
       score: this.score(), damage: this.damage, chain: this.chain, mult: chainMult(this.chain), bonus: this.bonus,
       secrets: this.found.slice(), steps: this.stepN, hash: h.toString(16),
       broken: this.objs.filter((o) => o.broken || o.hit).map((o) => o.id).concat(this.collapse ? ['marquee'] : []),
+      note: noteFor(this),
     };
   }
+}
+
+/* The one true line about where the chain stopped: the scene's first matching note. */
+function noteFor(sim) {
+  for (const n of sim.scene.notes || []) {
+    let hit = false;
+    try { hit = n.when(sim); } catch (e) { hit = false; }
+    if (hit) return typeof n.text === 'function' ? n.text(sim) : n.text;
+  }
+  return 'Everything settled down again.';
 }
 
 function medalFor(scene, score) {
@@ -590,7 +718,7 @@ function medalFor(scene, score) {
   return score >= m.gold ? 'gold' : score >= m.silver ? 'silver' : score >= m.bronze ? 'bronze' : null;
 }
 
-/* Run a whole nudge headless — used by tests and by the share/replay logic */
+/* Run a whole nudge headless — used by tests, replays and resuming a go */
 function simulateNudge(scene, id, angleDeg, power) {
   const s = new Sim(scene);
   s.nudge(id, angleDeg, power);
