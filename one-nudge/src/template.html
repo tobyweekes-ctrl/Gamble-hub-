@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d0f33">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>One Nudge</title>
+<style>
+/*CSS*/
+</style>
+</head>
+<body>
+<div id="app">
+  <canvas id="c" aria-label="Wedding reception scene"></canvas>
+
+  <header id="hud">
+    <div class="logo-sm">One <span>Nudge</span></div>
+    <div class="pill" id="modePill">#1</div>
+    <div id="tries" aria-label="Tries left"></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="helpBtn" aria-label="How to play">?</button>
+    <button class="iconbtn" id="muteBtn" aria-label="Mute"></button>
+  </header>
+
+  <div id="rotate">Tip: turn your phone sideways for a bigger view</div>
+
+  <div id="live">
+    <div id="liveScore">£0</div>
+    <div id="liveChain"></div>
+    <div id="timebar"><b></b></div>
+  </div>
+
+  <div id="hint"></div>
+  <div id="toast"><div class="t1">SECRET CHAIN!</div><div class="t2"></div><div class="t3"></div></div>
+
+  <!-- title -->
+  <div class="overlay" id="titleScreen">
+    <div class="card">
+      <div class="biglogo"><span class="finger">👉</span>ONE<span class="n2">NUDGE</span></div>
+      <div class="scene-tag">#1 · The Wedding Reception</div>
+      <div class="how">
+        <div><b>👆</b>Pick one thing</div>
+        <div><b>↗️</b>Drag to aim</div>
+        <div><b>💥</b>Watch it all go</div>
+      </div>
+      <div class="sub">One nudge. Most damage wins. Small and clever beats big and obvious.</div>
+      <button class="btn pink" id="playDaily">Play today's scene</button>
+      <button class="btn teal" id="playPractice">Practice (unlimited)</button>
+      <div class="note" id="titleNote"></div>
+    </div>
+  </div>
+
+  <!-- result -->
+  <div class="overlay" id="resultScreen">
+    <div class="card"><div class="rcols"><div class="rl">
+      <div class="medal none" id="rMedal"><div class="disc" id="rMedalDisc">–</div></div>
+      <div class="medal-name" id="rMedalName"></div>
+      <div class="total" id="rTotal">£0</div>
+      <div class="stats">
+        <div class="stat"><b id="rChain">0</b><span>longest chain</span></div>
+        <div class="stat"><b id="rTries">0</b><span id="rTriesLbl">tries left</span></div>
+        <div class="stat"><b id="rDamage">£0</b><span>raw damage</span></div>
+        <div class="stat"><b id="rBest">£0</b><span id="rBestLbl">best today</span></div>
+      </div>
+      </div><div class="rr">
+      <div class="secrets" id="rSecrets"></div>
+      <div class="note" id="rNote"></div>
+      <div class="row">
+        <button class="btn plain" id="rReplay">↺ Replay</button>
+        <button class="btn teal" id="rShare">Share</button>
+      </div>
+      <button class="btn pink" id="rAgain">Nudge again</button>
+      <button class="btn plain" id="rPractice">Practice mode</button>
+    </div></div></div>
+  </div>
+
+  <!-- help -->
+  <div class="overlay" id="helpScreen">
+    <div class="card help">
+      <button class="iconbtn close" id="helpClose" aria-label="Close">✕</button>
+      <h2>How to play</h2>
+      <ul>
+        <li><b>Tap</b> any object to pick it.</li>
+        <li><b>Drag</b> to aim. The further you drag, the harder the nudge. Drag back to the start to cancel.</li>
+        <li><b>Let go</b> and watch. No more touching — you get one nudge.</li>
+        <li>Heavy things barely budge. Light things fly.</li>
+        <li>Longer chain reactions multiply your damage.</li>
+        <li>There are <b>3 secret chain reactions</b> worth big bonuses.</li>
+        <li>Daily mode: 5 tries, best one counts. Practice: unlimited.</li>
+      </ul>
+      <div class="vals" id="valueList"></div>
+      <p class="note">Every nudge plays out the same way every time on this device.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/*MATTER*/
+</script>
+<script>
+/*SIM*/
+</script>
+<script>
+/*GAME*/
+</script>
+</body>
+</html>
