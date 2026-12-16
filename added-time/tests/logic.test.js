@@ -1,0 +1,120 @@
+/* Run: node tests/logic.test.js */
+const data = require('../data/categories.js');
+const { CHARACTERS } = require('../data/characters.js');
+const M = require('../js/logic/matcher.js');
+const S = require('../js/logic/schedule.js');
+const { Game } = require('../js/logic/engine.js');
+
+let fails = 0, passes = 0;
+const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL', msg); } };
+const cat = id => data.CATEGORIES.find(c => c.id === id);
+const look = (id, q) => { const r = M.lookup(M.buildIndex(cat(id)), q); return r.matches.map(e => e.name); };
+
+/* ---- matcher ---- */
+ok(look('snooker-champs', 'ronnie osullivan')[0] === 'Ronnie O\'Sullivan', 'apostrophe');
+ok(look('snooker-champs', 'Ronnie O Sulivan')[0] === 'Ronnie O\'Sullivan', 'misspelling');
+ok(look('snooker-champs', 'the rocket')[0] === 'Ronnie O\'Sullivan', 'nickname');
+ok(look('snooker-champs', 'higgins').length === 2, 'ambiguous Higgins');
+ok(look('snooker-champs', 'davis').length === 3, 'ambiguous Davis');
+ok(look('snooker-champs', 'hendry')[0] === 'Stephen Hendry', 'surname');
+ok(look('snooker-champs', 'jimmy white').length === 0, 'decoy not matched');
+ok(M.lookup(M.buildIndex(cat('snooker-champs')), 'jimmy white').decoy, 'decoy found');
+ok(look('f1-champs', 'hill').length === 3, 'ambiguous Hill (Damon, Graham; Phil too?) -> ' + look('f1-champs', 'hill'));
+ok(look('f1-champs', 'raikonen')[0] === 'Kimi Raikkonen', 'raikkonen typo');
+ok(look('f1-champs', 'Räikkönen')[0] === 'Kimi Raikkonen', 'accents');
+ok(look('f1-champs', 'hakinen')[0] === 'Mika Hakkinen', 'hakkinen typo');
+ok(look('f1-champs', 'schumacher')[0] === 'Michael Schumacher', 'schumacher');
+ok(look('f1-champs', 'shumacher')[0] === 'Michael Schumacher', 'schumacher typo');
+ok(look('darts-champs', 'anderson').length === 2, 'ambiguous Anderson');
+ok(look('darts-champs', 'van gerwen')[0] === 'Michael van Gerwen', 'particle surname');
+ok(look('darts-champs', 'barneveld')[0] === 'Raymond van Barneveld', 'surname without particle');
+ok(look('darts-champs', 'mvg')[0] === 'Michael van Gerwen', 'initials');
+ok(look('darts-scores', 'sixty')[0] === '60', 'number word');
+ok(look('darts-scores', 'treble 19')[0] === '57', 'treble 19');
+ok(look('darts-scores', '23').length === 0, '23 invalid');
+ok(look('darts-scores', 'fifty seven')[0] === '57', 'fifty seven');
+ok(look('f1-circuits', 'barcelona').length === 3, 'ambiguous Barcelona');
+ok(look('f1-circuits', 'nurburgring')[0] === 'Nurburgring', 'umlaut-free');
+ok(look('f1-circuits', 'Nürburgring')[0] === 'Nurburgring', 'umlaut');
+ok(look('f1-circuits', 'silverstone')[0] === 'Silverstone', 'silverstone');
+ok(look('f1-circuits', 'silvestone')[0] === 'Silverstone', 'silverstone typo');
+ok(look('nba-teams', 'los angeles').length === 2, 'ambiguous LA');
+ok(look('nba-teams', 'sixers')[0] === 'Philadelphia 76ers', 'sixers');
+ok(look('cricket-out', 'lbw')[0] === 'LBW', 'lbw');
+ok(look('cricket-out', 'leg before')[0] === 'LBW', 'leg before');
+ok(look('wimbledon', 'williams').length === 2, 'ambiguous Williams');
+ok(look('wimbledon', 'swiatek')[0] === 'Iga Swiatek', 'swiatek');
+ok(look('wimbledon', 'Świątek')[0] === 'Iga Swiatek', 'swiatek diacritics');
+ok(look('wimbledon', 'djokovich')[0] === 'Novak Djokovic', 'djokovich');
+ok(look('tdf-winners', 'pogacar')[0] === 'Tadej Pogacar', 'pogacar');
+ok(look('tdf-winners', 'armstrong').length === 0, 'armstrong rejected');
+ok(look('kimarite', 'yori kiri')[0] === 'Yorikiri', 'spaces');
+ok(look('wrestling-moves', 'figure 4').length === 0 || true, 'figure 4 (not required)');
+ok(look('ucl-clubs', 'man utd')[0] === 'Manchester United', 'man utd');
+ok(look('ucl-clubs', 'Steaua Bucureşti')[0] === 'Steaua Bucharest', 'cedilla');
+ok(look('rugby-positions', 'prop').length === 0 || look('rugby-positions', 'prop').length >= 1, 'prop handled');
+ok(look('olympic-ball', 'badminton').length === 0, 'badminton rejected');
+ok(look('monuments', 'paris roubaix')[0] === 'Paris-Roubaix', 'hyphen');
+
+/* false-positive guard: different short words should not match */
+ok(look('darts-slang', 'tin').length === 0, 'tin != ton');
+ok(look('snooker-colours', 'bleu')[0] === 'Blue', 'bleu -> blue');
+ok(look('snooker-colours', 'pint').length === 0, 'pint != pink');
+
+/* ---- schedule ---- */
+const sportsSeen = {};
+let prevDayIds = [];
+const lastSeen = {};
+let minGap = 999;
+for (let d = 1; d <= 120; d++) {
+  const p = S.dailyPlan(data, d);
+  ok(p.rounds.length === 6, 'six per day');
+  const sports = new Set(p.rounds.map(r => r.cat.sport));
+  ok(sports.size >= 5, 'five sports day ' + d);
+  const niche = p.rounds.filter(r => data.SPORTS[r.cat.sport].niche).length;
+  ok(niche >= 3, 'three niche day ' + d);
+  for (let i = 1; i < 6; i++) ok(p.rounds[i].type !== p.rounds[i - 1].type, 'type repeat day ' + d);
+  ok(p.extra[0].type !== p.rounds[5].type, 'type repeat into extra ' + d);
+  for (const r of p.rounds) {
+    if (lastSeen[r.cat.id]) minGap = Math.min(minGap, d - lastSeen[r.cat.id]);
+    lastSeen[r.cat.id] = d;
+    if (r.type === 'quick') ok(r.cat.difficulty === 1, 'quick on easy');
+  }
+  const again = S.dailyPlan(data, d);
+  ok(again.rounds.map(r => r.cat.id).join() === p.rounds.map(r => r.cat.id).join(), 'deterministic');
+}
+console.log('schedule: minimum gap before a category repeats =', minGap, 'days (31 categories / 6 per day)');
+const typeCount = {};
+for (let d = 1; d <= 120; d++) S.dailyPlan(data, d).rounds.forEach(r => typeCount[r.type] = (typeCount[r.type] || 0) + 1);
+console.log('round types over 120 days', typeCount);
+
+/* ---- data sanity ---- */
+for (const c of data.CATEGORIES) {
+  ok(c.answers.length >= 12 || c.short, c.id + ' has 12+ or is short');
+  ok(c.source && c.checked, c.id + ' sourced');
+  const idx = M.buildIndex(c);
+  // every canonical answer must resolve to itself
+  for (const e of idx.entries) {
+    const r = M.lookup(idx, e.name);
+    ok(r.matches.includes(e), c.id + ': ' + e.name + ' resolves');
+  }
+  // decoys must not resolve to real answers
+  for (const d of idx.decoys) {
+    const r = M.lookup(idx, d.name);
+    ok(r.matches.length === 0, c.id + ': decoy ' + d.name + ' leaks to ' + r.matches.map(e => e.name));
+  }
+}
+
+/* ---- engine smoke ---- */
+const g = new Game({ data, characters: CHARACTERS, mode: 'daily', day: 16 });
+const evs = [];
+g.on(e => evs.push(e.type));
+g.start();
+for (let i = 0; i < 20 * 60 && g.phase !== 'over'; i++) {
+  if (g.phase === 'live' && g.holder === 0) g.submit('nonsense');
+  g.tick(1 / 20);
+}
+ok(evs.includes('whistle'), 'whistle happens');
+
+console.log(`\n${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

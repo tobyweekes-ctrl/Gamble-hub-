@@ -1,0 +1,290 @@
+/* Painted wooden figures on weighted bases. Spring physics for weight, lag and settle.
+   Local space: origin = centre of the base on the table surface; up is negative y. */
+(function (root) {
+  const { rnd, ell, INK } = root.AT.themes;
+  const TAU = Math.PI * 2;
+  const WOOD = '#b8915f', WOOD_DK = '#9c7448';
+
+  class Spring {
+    constructor(k, c, x) { this.k = k; this.c = c; this.x = x || 0; this.v = 0; this.t = x || 0; }
+    step(dt) { const a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * dt; this.x += this.v * dt; }
+    kick(v) { this.v += v; }
+  }
+
+  let REDUCED = false;
+  function setReduced(r) { REDUCED = r; }
+
+  class Figure {
+    constructor(spec) {
+      this.spec = spec;           // {id, name, look, paint, human, ref}
+      const r = rnd(hash(spec.id));
+      this.r = r;
+      this.lean = new Spring(90, 9);       // radians
+      this.squash = new Spring(260, 13);   // + squashed, - stretched
+      this.hop = new Spring(140, 10);      // px up
+      this.head = new Spring(70, 6);       // head lag (radians)
+      this.armL = new Spring(110, 9, 0.35);
+      this.armR = new Spring(110, 9, -0.35);
+      this.phase = r() * 10;
+      this.keyAngle = r() * TAU;
+      this.blink = 0; this.nextBlink = 1 + r() * 3;
+      this.mood = 'idle';                  // idle, think, panic, sad, happy, hold
+      this.moodT = 0;
+      this.timeline = [];
+      this.time = 0;
+      this.sweat = [];
+      this.placard = null;
+      this.cards = 0;
+      this.out = false;
+      this.exit = null;   // {kind, t}
+      this.hidden = false;
+      this.holding = false;
+      this.look = 0;      // -1..1 glance direction
+      this.nextHopIn = 1.5 + r() * 2;
+      // wonk: fixed asymmetries painted in at the factory
+      this.wonk = { eyeDy: (r() - 0.5) * 1.6, headTilt: (r() - 0.5) * 0.12, mouthTilt: (r() - 0.5) * 0.3, noseDx: (r() - 0.5) * 1.6, misreg: (r() - 0.5) * 1.4 };
+      this.chips = [];
+      const nChips = spec.ref ? 1 : 3;
+      for (let i = 0; i < nChips; i++) { const edge = r() < 0.5 ? -1 : 1; this.chips.push({ x: edge * (7 + r() * 4), y: -4 - r() * 30, s: 1.2 + r() * 1.6, a: r() * TAU }); }
+      this.baseChips = [];
+      for (let i = 0; i < 4; i++) this.baseChips.push({ a: 0.3 + r() * (Math.PI - 0.6), s: 1 + r() * 1.6 });
+    }
+
+    after(delay, fn) { this.timeline.push({ at: this.time + delay, fn }); }
+
+    say(text, kind, life) {
+      this.placard = { text, kind: kind || 'ok', life: life || 2.4, age: 0, pop: new Spring(320, 14, 0) };
+      this.placard.pop.t = 1;
+    }
+
+    /* ---- actions ---- */
+    anticipate(dir) { const m = REDUCED ? 0.3 : 1; this.squash.t = 0.16 * m; this.lean.t = -dir * 0.16 * m; (dir > 0 ? this.armR : this.armL).t = dir > 0 ? -2.4 : 2.4; }
+    release(dir) {
+      const m = REDUCED ? 0.3 : 1;
+      this.squash.t = 0; this.squash.kick(-6 * m); this.lean.t = 0; this.lean.kick(dir * 5 * m); this.hop.kick(40 * m);
+      (dir > 0 ? this.armR : this.armL).t = dir > 0 ? 1.1 : -1.1;
+      this.after(0.35, () => { this.armR.t = -0.35; this.armL.t = 0.35; });
+    }
+    receive(dir) {
+      const m = REDUCED ? 0.3 : 1;
+      this.squash.kick(7 * m); this.lean.kick(-dir * 4 * m); this.head.kick(-dir * 5 * m);
+      this.armL.t = -0.9; this.armR.t = 0.9;
+      this.after(0.4, () => { this.armL.t = 0.5; this.armR.t = -0.5; });
+    }
+    wrong() { const m = REDUCED ? 0.3 : 1; this.head.kick(7 * m); this.after(0.12, () => this.head.kick(-12 * m)); this.after(0.26, () => this.head.kick(8 * m)); this.squash.kick(3 * m); this.setMood('sad', 1.2); }
+    cheer() { const m = REDUCED ? 0.3 : 1; this.hop.kick(90 * m); this.squash.kick(-5 * m); this.armL.t = 2.6; this.armR.t = -2.6; this.after(0.7, () => { this.armL.t = 0.35; this.armR.t = -0.35; }); this.setMood('happy', 1.5); }
+    jolt() { const m = REDUCED ? 0.3 : 1; this.hop.kick(70 * m); this.squash.kick(-6 * m); this.head.kick(9 * m); this.setMood('sad', 2.5); }
+    nudge(strength) { if (REDUCED) return; this.hop.kick(strength * (20 + this.r() * 25)); this.lean.kick((this.r() - 0.5) * strength * 3); this.head.kick((this.r() - 0.5) * strength * 3); }
+    think(on) { if (on) { this.armR.t = -2.2; this.setMood('think', 99); } else { if (this.armR.t < -1.5) this.armR.t = -0.35; if (this.mood === 'think') this.setMood('idle', 0); } }
+    setMood(m, dur) { this.mood = m; this.moodT = dur; }
+
+    update(dt, tension) {
+      this.time += dt;
+      for (let i = this.timeline.length - 1; i >= 0; i--) if (this.timeline[i].at <= this.time) { const f = this.timeline[i].fn; this.timeline.splice(i, 1); f(); }
+      const n = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / n;
+      for (let i = 0; i < n; i++) { this.lean.step(h); this.squash.step(h); this.hop.step(h); this.head.step(h); this.armL.step(h); this.armR.step(h); }
+      if (this.hop.x < 0) { this.hop.x = 0; if (this.hop.v < -30) { this.squash.kick(-this.hop.v * 0.02); } this.hop.v = Math.abs(this.hop.v) * 0.25; }
+      // clockwork idle: little stepping hops and a turning key
+      this.keyAngle += dt * (this.holding ? 6 + tension * 10 : 1.6);
+      this.nextHopIn -= dt;
+      if (this.nextHopIn <= 0 && !this.out && !REDUCED) {
+        this.nextHopIn = (this.holding ? 0.5 : 1.6) + this.r() * 2.4;
+        this.hop.kick(14 + this.r() * 10 + tension * 25); this.lean.kick((this.r() - 0.5) * 1.2);
+      }
+      if (this.moodT > 0) { this.moodT -= dt; if (this.moodT <= 0 && this.mood !== 'think') this.mood = 'idle'; }
+      this.blink -= dt; if (this.blink < -0.12) { this.nextBlink -= dt; if (this.nextBlink < 0) { this.blink = 0.12; this.nextBlink = 1.5 + this.r() * 3.5; } }
+      // sweat
+      if (this.holding && tension > 0.35 && !REDUCED && this.r() < dt * (2 + tension * 10)) {
+        const s = this.r() < 0.5 ? -1 : 1;
+        this.sweat.push({ x: s * 9, y: -60, vx: s * (25 + this.r() * 30), vy: -50 - this.r() * 40, life: 0.8 });
+      }
+      for (const d of this.sweat) { d.vy += 300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
+      this.sweat = this.sweat.filter(d => d.life > 0);
+      if (this.placard) { this.placard.age += dt; const p = this.placard.pop; for (let i = 0; i < n; i++) p.step(h); if (this.placard.age > this.placard.life) this.placard = null; }
+    }
+
+    /* ---- drawing ---- */
+    draw(c, x, y, s, tension, light) {
+      if (this.hidden) return;
+      const sp = this.spec, P = sp.paint;
+      const hop = this.hop.x, sq = this.squash.x;
+      const wob = REDUCED ? 0 : Math.sin(this.time * 2.1 + this.phase) * 0.025 + (this.holding ? Math.sin(this.time * 31) * tension * 0.05 : 0);
+      c.save(); c.translate(x, y); c.scale(s, s);
+
+      // shadow on the table: offset away from the lamp, shrinks and softens with height
+      const sh = Math.max(0.35, 1 - hop / 90);
+      c.fillStyle = `rgba(20,12,6,${0.32 * sh})`;
+      ell(c, 5 + hop * 0.12, 2.5, 19 * sh, 6.5 * sh); c.fill();
+
+
+      // weighted base
+      c.save(); c.translate(0, -0.5);
+      c.fillStyle = shade(P.base, -0.35); ell(c, 0, 0, 17, 6.5); c.fill();
+      c.fillRect(-17, -5, 34, 5);
+      c.fillStyle = P.base; ell(c, 0, -5, 17, 6.5); c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.2; ell(c, 0, -5, 17, 6.5); c.stroke();
+      c.beginPath(); c.moveTo(-17, -5); c.lineTo(-17, 0); c.ellipse(0, 0, 17, 6.5, 0, Math.PI, 0, true); c.lineTo(17, -5); c.stroke();
+      c.fillStyle = WOOD; for (const ch of this.baseChips) { const bx = Math.cos(ch.a) * 16.5, by = Math.sin(ch.a) * 6 - 2; c.beginPath(); c.moveTo(bx - ch.s, by); c.lineTo(bx, by - ch.s); c.lineTo(bx + ch.s * 0.8, by + 0.6); c.lineTo(bx, by + ch.s * 0.7); c.fill(); }
+      // cards stuck to the front of the base
+      for (let i = 0; i < this.cards; i++) { c.fillStyle = i ? '#c8352a' : '#e8c23a'; c.save(); c.translate(-9 + i * 6, -2); c.rotate(-0.15 + i * 0.3); c.fillRect(-2.5, -3.5, 5, 7); c.strokeStyle = INK; c.lineWidth = 0.8; c.strokeRect(-2.5, -3.5, 5, 7); c.restore(); }
+      c.restore();
+
+      // body pivot on top of the base
+      c.translate(0, -5 - hop);
+      c.rotate(this.lean.x + wob + (this.extraRot || 0));
+      c.scale(1 + sq * 0.55, 1 - sq);
+
+      const wide = sp.look === 'kev' ? 3 : sp.look === 'ref' ? 1 : 0;
+      // wind-up key behind the body
+      if (!sp.ref) this.drawKey(c, sp.human);
+      // arms behind for the far side? keep simple: left arm behind body
+      this.drawArm(c, -10 - wide, -33, this.armL.x, P, -1);
+      this.drawTorso(c, P, wide, sp);
+      this.drawArm(c, 10 + wide, -33, this.armR.x, P, 1);
+      // head with its own lagging spring
+      c.save(); c.translate(0, -40); c.rotate(this.head.x * 0.06 + this.wonk.headTilt + this.look * 0.08);
+      this.drawHead(c, P, sp, tension);
+      c.restore();
+
+      c.restore();
+
+      // sweat drops (unscaled space math)
+      for (const d of this.sweat) { c.fillStyle = '#e9f1ee'; c.strokeStyle = INK; c.lineWidth = 0.8; c.beginPath(); c.ellipse(x + d.x * s, y + (d.y - hop) * s, 1.6 * s, 2.3 * s, 0, 0, TAU); c.fill(); c.stroke(); }
+    }
+
+    drawKey(c, big) {
+      const k = big ? 1.4 : 1;
+      c.save(); c.translate(big ? 0 : 9, -24);
+      c.fillStyle = '#b08d3c'; c.strokeStyle = INK; c.lineWidth = 1;
+      if (big) {
+        // seen from behind: the key faces us, wings spin edge-on
+        const w = Math.cos(this.keyAngle);
+        c.fillRect(-1.5, -2, 3, 4);
+        c.beginPath(); c.ellipse(-6 * w * k, 0, Math.abs(5 * w) * k + 0.5, 4 * k, 0, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(6 * w * k, 0, Math.abs(5 * w) * k + 0.5, 4 * k, 0, 0, TAU); c.fill(); c.stroke();
+      } else {
+        c.fillRect(0, -1, 8, 2); c.strokeRect(0, -1, 8, 2);
+        const w = Math.cos(this.keyAngle);
+        c.beginPath(); c.ellipse(10, -4 * w, 2.5, Math.abs(4 * w) + 0.4, 0, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(10, 4 * w, 2.5, Math.abs(4 * w) + 0.4, 0, 0, TAU); c.fill(); c.stroke();
+      }
+      c.restore();
+    }
+
+    drawArm(c, sx, sy, ang, P, side) {
+      c.save(); c.translate(sx, sy); c.rotate(ang);
+      c.fillStyle = P.body; c.strokeStyle = INK; c.lineWidth = 1.2;
+      roundRect(c, -3, -1, 6, 17, 3); c.fill(); c.stroke();
+      c.fillStyle = shade(P.body, -0.25); c.fillRect(side > 0 ? 0.5 : -3, 2, 2.5, 12);
+      c.fillStyle = P.skin; c.beginPath(); c.arc(0, 18, 3.6, 0, TAU); c.fill(); c.stroke();
+      // brass joint pin
+      c.fillStyle = '#b08d3c'; c.beginPath(); c.arc(0, 1.5, 1.6, 0, TAU); c.fill(); c.lineWidth = 0.7; c.stroke();
+      if (this.spec.ref && this.cardInHand && side < 0) { c.save(); c.translate(0, 24); c.rotate(0.15); c.fillStyle = this.cardInHand; c.fillRect(-4.5, -1, 9, 12); c.lineWidth = 1; c.strokeRect(-4.5, -1, 9, 12); c.restore(); }
+      c.restore();
+    }
+
+    drawTorso(c, P, wide, sp) {
+      c.save();
+      const path = () => { c.beginPath(); c.moveTo(-11 - wide * 0.4, 0); c.lineTo(-10 - wide, -30); c.quadraticCurveTo(-10 - wide, -37, -4, -37); c.lineTo(4, -37); c.quadraticCurveTo(10 + wide, -37, 10 + wide, -30); c.lineTo(11 + wide * 0.4, 0); c.closePath(); };
+      path(); c.fillStyle = P.body; c.fill();
+      c.save(); path(); c.clip();
+      // painted details by character
+      const m = this.wonk.misreg;
+      if (sp.human) { c.fillStyle = P.trim; c.fillRect(-14, -24 + m, 28, 4); c.fillRect(-14, -14 + m, 28, 4); }
+      else if (sp.look === 'grandad') { c.fillStyle = P.trim; c.fillRect(-1 + m, -36, 2, 36); c.fillStyle = P.accent; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(2.5 + m, -28 + i * 8, 1.2, 0, TAU); c.fill(); }
+        c.fillStyle = '#e8e4d8'; c.beginPath(); c.moveTo(-5, -37); c.lineTo(0, -30); c.lineTo(5, -37); c.fill(); }
+      else if (sp.look === 'prof') { c.fillStyle = P.trim; c.beginPath(); c.moveTo(-7, -37); c.lineTo(0, -26 + m); c.lineTo(7, -37); c.fill(); c.fillStyle = '#2a2118'; c.fillRect(-12, -9, 24, 2); }
+      else if (sp.look === 'kev') { c.fillStyle = P.skin; c.beginPath(); c.moveTo(-6, -37); c.quadraticCurveTo(0, -28, 6, -37); c.fill(); c.fillRect(-14, -37, 5, 12); c.fillRect(9, -37, 5, 12);
+        c.fillStyle = P.trim; c.font = '700 9px Alfa Slab One, serif'; c.textAlign = 'center'; c.fillText('7', m, -14); }
+      else if (sp.look === 'nadia') { c.fillStyle = P.trim; c.fillRect(-6, -14 + m, 12, 6); c.fillStyle = shade(P.body, -0.2); c.fillRect(-7, -37, 2, 10); c.fillRect(5, -37, 2, 10); }
+      else if (sp.look === 'thelma') { c.fillStyle = P.trim; c.fillRect(-14, -12, 28, 12); c.fillStyle = '#f1ead8'; for (let i = -3; i <= 3; i++) { c.beginPath(); c.arc(i * 2.2, -34 + Math.abs(i) * -0.4 + 2, 1.3, 0, TAU); c.fill(); } }
+      else if (sp.ref) { c.fillStyle = '#efe3c6'; c.beginPath(); c.moveTo(-6, -37); c.lineTo(0, -32); c.lineTo(6, -37); c.fill(); c.fillStyle = '#e8c23a'; c.fillRect(6 + m, -30, 3, 4); }
+      // paint shading: darker right flank, a highlight stroke on the left
+      c.fillStyle = 'rgba(20,10,0,.2)'; c.fillRect(4 + wide, -40, 12, 40);
+      c.fillStyle = 'rgba(255,245,220,.16)'; c.fillRect(-9 - wide, -33, 2.5, 28);
+      // chipped paint: bare wood showing through
+      c.fillStyle = WOOD;
+      for (const ch of this.chips) { c.save(); c.translate(ch.x, ch.y); c.rotate(ch.a); c.beginPath(); c.moveTo(-ch.s, 0); c.lineTo(-ch.s * 0.2, -ch.s * 0.8); c.lineTo(ch.s, -ch.s * 0.2); c.lineTo(ch.s * 0.3, ch.s * 0.7); c.closePath(); c.fill(); c.restore(); }
+      c.restore();
+      path(); c.strokeStyle = INK; c.lineWidth = 1.4; c.stroke();
+      // neck peg
+      c.fillStyle = WOOD_DK; c.fillRect(-3, -40, 6, 4); c.strokeRect(-3, -40, 6, 4);
+      c.restore();
+    }
+
+    drawHead(c, P, sp, tension) {
+      const R = sp.ref ? 10 : 11;
+      const cy = -R + 1;
+      // back-of-head hair for the player figure
+      if (sp.human) {
+        c.fillStyle = P.skin; c.beginPath(); c.arc(0, cy, R, 0, TAU); c.fill();
+        c.fillStyle = P.hair; c.beginPath(); c.arc(0, cy - 1, R, Math.PI * 0.95, Math.PI * 2.05); c.lineTo(R, cy + 3); c.quadraticCurveTo(0, cy + 6, -R, cy + 3); c.fill();
+        c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(0, cy, R, 0, TAU); c.stroke();
+        // ears
+        c.fillStyle = P.skin; for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * R, cy + 1, 2, 3.2, 0, 0, TAU); c.fill(); c.stroke(); }
+        return;
+      }
+      // hair behind
+      c.fillStyle = P.hair;
+      if (sp.look === 'thelma') { c.beginPath(); c.ellipse(0, cy - 9, 10, 13, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke(); }
+      if (sp.look === 'nadia') { c.beginPath(); c.ellipse(-R + 1, cy + 4, 4, 9, 0.5, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
+      // face
+      c.fillStyle = P.skin; c.beginPath(); c.ellipse(0, cy, R, R * 1.02, 0, 0, TAU); c.fill();
+      c.fillStyle = 'rgba(20,10,0,.14)'; c.beginPath(); c.ellipse(R * 0.45, cy + 1, R * 0.55, R * 0.95, 0, -Math.PI / 2, Math.PI / 2); c.fill();
+      c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.ellipse(0, cy, R, R * 1.02, 0, 0, TAU); c.stroke();
+      // hair / hats on top
+      c.fillStyle = P.hair; c.strokeStyle = INK; c.lineWidth = 1.2;
+      if (sp.look === 'grandad') { c.fillStyle = '#7d6a4a'; c.beginPath(); c.moveTo(-R - 1, cy - 3); c.quadraticCurveTo(-2, cy - R - 7, R, cy - 5); c.lineTo(R + 5, cy - 2); c.quadraticCurveTo(2, cy - 4, -R - 1, cy - 3); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(0,0,0,.18)'; for (let i = -6; i < 8; i += 3) c.fillRect(i, cy - 9, 1, 4); }
+      else if (sp.look === 'prof') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI, 0); c.lineTo(R, cy - 1); c.quadraticCurveTo(0, cy - 6, -R, cy - 1); c.fill(); c.stroke(); c.beginPath(); c.arc(3, cy - R - 3, 4.5, 0, TAU); c.fill(); c.stroke(); }
+      else if (sp.look === 'kev') { c.beginPath(); c.arc(0, cy - 3, R - 1, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.fillStyle = P.accent; c.fillRect(-R, cy - 6, R * 2, 3); c.strokeRect(-R, cy - 6, R * 2, 3); }
+      else if (sp.look === 'nadia') { c.beginPath(); c.arc(0, cy - 1, R, Math.PI, 0); c.quadraticCurveTo(2, cy - 4, -R, cy); c.fill(); c.stroke();
+        c.strokeStyle = '#2a2118'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, cy, R + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.fillStyle = '#2a2118'; c.fillRect(-R - 3, cy - 2, 4, 7); c.fillRect(R - 1, cy - 2, 4, 7); }
+      else if (sp.look === 'thelma') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI * 0.95, Math.PI * 2.05); c.quadraticCurveTo(0, cy - 4, -R, cy); c.fill(); c.stroke(); }
+      else if (sp.ref) { c.fillStyle = '#3a2c20'; c.fillRect(-R, cy - 2, 3, 6); c.fillRect(R - 3, cy - 2, 3, 6); }
+
+      // face features with the factory wonk
+      const w = this.wonk, panic = tension > 0.55 && this.holding;
+      const ey = cy + 1;
+      const eyeR = panic ? 2.2 : 1.5;
+      if (this.blink > 0) { c.strokeStyle = INK; c.lineWidth = 1.2; lineXY(c, -6, ey, -2, ey); lineXY(c, 2, ey + w.eyeDy, 6, ey + w.eyeDy); }
+      else {
+        if (panic || this.mood === 'think') { c.fillStyle = '#f6f0e0'; c.beginPath(); c.arc(-4, ey, eyeR + 1, 0, TAU); c.arc(4, ey + w.eyeDy, eyeR + 1, 0, TAU); c.fill(); }
+        c.fillStyle = INK; const look = this.mood === 'think' ? -1 : this.look * 1.2;
+        c.beginPath(); c.arc(-4 + look, ey - (this.mood === 'think' ? 1 : 0), panic ? 1.2 : eyeR, 0, TAU); c.arc(4 + look, ey + w.eyeDy - (this.mood === 'think' ? 1 : 0), panic ? 1.2 : eyeR, 0, TAU); c.fill();
+      }
+      if (sp.look === 'prof') { c.strokeStyle = INK; c.lineWidth = 1.1; c.beginPath(); c.arc(-4, ey, 3.4, 0, TAU); c.moveTo(7.4, ey + w.eyeDy); c.arc(4, ey + w.eyeDy, 3.4, 0, TAU); c.stroke(); lineXY(c, -0.6, ey, 0.6, ey); }
+      // brows
+      c.strokeStyle = sp.look === 'grandad' ? '#efe9db' : INK; c.lineWidth = sp.look === 'grandad' ? 2.2 : 1.1;
+      const bro = this.mood === 'sad' ? 1 : this.mood === 'happy' ? -1 : panic ? -1.5 : 0;
+      lineXY(c, -6.5, ey - 4 - bro * 0.5, -2, ey - 4.5 + bro); lineXY(c, 2, ey - 4.5 + bro + w.eyeDy, 6.5, ey - 4 - bro * 0.5 + w.eyeDy);
+      // nose
+      c.fillStyle = shade(P.skin, -0.18); c.beginPath(); c.ellipse(w.noseDx, ey + 3.5, sp.look === 'prof' ? 1.4 : 1.9, sp.look === 'prof' ? 2.6 : 1.8, sp.look === 'prof' ? 0.3 : 0, 0, TAU); c.fill();
+      // mouth
+      c.save(); c.translate(w.noseDx * 0.5, ey + 7); c.rotate(w.mouthTilt);
+      c.strokeStyle = sp.look === 'thelma' ? '#a8342b' : INK; c.lineWidth = sp.look === 'thelma' ? 1.8 : 1.2; c.fillStyle = '#5a2620';
+      if (panic || this.mood === 'shout') { c.beginPath(); c.ellipse(0, 0.5, 1.8, 2.4, 0, 0, TAU); c.fill(); c.stroke(); }
+      else if (this.mood === 'happy') { c.beginPath(); c.arc(0, -1.5, 3.5, 0.2, Math.PI - 0.2); c.stroke(); }
+      else if (this.mood === 'sad') { c.beginPath(); c.arc(0, 2.5, 3, Math.PI + 0.4, -0.4); c.stroke(); }
+      else if (this.mood === 'think') { lineXY(c, -2, 0.5, 2.5, -0.5); }
+      else { lineXY(c, -2.6, 0, 2.6, 0); }
+      c.restore();
+      if (sp.look === 'grandad') { c.fillStyle = '#efe9db'; c.beginPath(); c.moveTo(-5, ey + 5.5); c.quadraticCurveTo(0, ey + 3.5, 5, ey + 5.5); c.quadraticCurveTo(0, ey + 8, -5, ey + 5.5); c.fill(); }
+      if (sp.ref) { c.fillStyle = '#3a2c20'; c.beginPath(); c.moveTo(-4.5, ey + 5.5); c.quadraticCurveTo(0, ey + 4, 4.5, ey + 5.5); c.lineTo(0, ey + 6.5); c.fill(); }
+      if (sp.look === 'kev') { c.fillStyle = 'rgba(40,25,15,.35)'; for (let i = 0; i < 8; i++) c.fillRect(-5 + i * 1.4, ey + 8 + (i % 2), 0.8, 0.8); }
+      if (sp.look === 'thelma') { c.fillStyle = 'rgba(200,80,70,.35)'; c.beginPath(); c.arc(-6, ey + 4, 2, 0, TAU); c.arc(6, ey + 4 + w.eyeDy, 2, 0, TAU); c.fill(); }
+    }
+  }
+
+  function lineXY(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+  function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function shade(hex, amt) {
+    const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+    const f = amt < 0 ? 0 : 255, p = Math.abs(amt);
+    r = Math.round((f - r) * p + r); g = Math.round((f - g) * p + g); b = Math.round((f - b) * p + b);
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  root.AT.figures = { Figure, Spring, shade, roundRect, setReduced, lineXY };
+})(window);
