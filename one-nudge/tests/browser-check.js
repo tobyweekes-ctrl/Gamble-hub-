@@ -16,7 +16,7 @@ const url = 'file://' + path.join(__dirname, '../index.html') + '?fresh';
     await touch('touchStart', s0.x, s0.y); await touch('touchEnd'); await p.waitForTimeout(400);
     await touch('touchStart', 200, 300); for (let i = 1; i <= 8; i++) await touch('touchMove', 200 + i * 9, 300 + i * 9); await touch('touchEnd');
     await p.waitForFunction(() => OneNudge.game.state === 'result', null, { timeout: 40000 });
-    const r = await p.evaluate(() => OneNudge.game.lastResult);
+    await p.waitForTimeout(600); const r = await p.evaluate(() => OneNudge.game.lastResult);
     const fit = await p.evaluate(() => { const c = document.querySelector('#resultScreen .card').getBoundingClientRect(); return c.top >= 0 && c.bottom <= innerHeight; });
     console.log(dev, land ? 'landscape' : 'portrait', '| score', r.score, '| card fits', fit, '| errors', errs.length);
     await ctx.close();
