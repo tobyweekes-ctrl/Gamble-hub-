@@ -49,7 +49,7 @@ A server could run the same engine and broadcast the events.
 
 `#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,
 starting with an approachable one. Categories are chosen least-recently-used, with a 30-day cooldown that only applies once
-there are enough categories to honour it. With 29 categories and 6 a day, a category comes back after 3–6 days.
+there are enough categories to honour it. With 28 categories and 6 a day, a category comes back after 3–6 days.
 The 30-day rule starts working at about 190 categories. If a game outlasts the 6, it carries on with the rest of the pool
 in a fixed order, so everyone still gets the same sequence.
 
@@ -66,7 +66,6 @@ category's `source` field). Corrections that checking made to my first drafts:
 - Wimbledon: added Martina Hingis (1997) and Linda Nosková (2026).
 - Darts: Chris Landman removed (2023 WDF runner-up, not champion); added Shane McGuirk, Jimmy van Schie, Franko Giuliani.
 - Davis Cup: added Argentina (2016).
-- League of Legends: added Bilibili Gaming (2026); Samsung White/Galaxy and Gen.G treated as one organisation.
 - World's Strongest Man: list rewritten to the event names on the page (e.g. "Vehicle pull", "Loading medley");
   tyre flip, axle press, Dinnie stones and others removed because the page doesn't list them.
 - Pro wrestling: 619, Tombstone piledriver and "flying crossbody" removed (not found as move names); "Crossbody" kept.

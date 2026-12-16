@@ -28,7 +28,6 @@
     winter:    { name: 'Winter sports', niche: true  },
     sumo:      { name: 'Sumo',          niche: true  },
     wrestling: { name: 'Wrestling',     niche: true  },
-    esports:   { name: 'Esports',       niche: true  },
     strongman: { name: 'Strongman',     niche: true  },
     oddball:   { name: 'Odd British',   niche: true  }
   };
@@ -365,16 +364,6 @@
       'Frog splash', 'Elbow drop', 'Leg drop', 'Hurricanrana|Huracanrana', 'Cutter', 'Neckbreaker', 'Backbreaker', 'Bulldog', 'Crossface', 'Camel clutch',
       'Irish whip', 'Superkick', 'Enzuigiri|Enzuigeri|!rare', 'Senton', 'Stunner', 'Samoan drop|!rare', 'Atomic drop|!rare', 'Crossbody|Diving crossbody'],
     decoys: ['Rear-naked choke|That\'s MMA.', 'Haymaker', 'Uppercut']
-  },
-
-  /* ---------------- ESPORTS ---------------- */
-  {
-    id: 'lol-worlds', sport: 'esports', kind: 'teams', difficulty: 3, short: true,
-    title: 'League of Legends world champion teams', hint: 'Sudden death: only ten',
-    source: 'Wikipedia: League of Legends World Championship (through 2026)', checked: CHECKED,
-    answers: ['T1|SK Telecom T1|SKT|!big', 'Gen.G|Samsung Galaxy|Samsung White|Samsung|Gen G', 'Fnatic', 'Invictus Gaming|IG', 'FunPlus Phoenix|FPX',
-      'Damwon Gaming|DWG|DWG KIA|Dplus KIA|Damwon', 'Edward Gaming|EDG', 'DRX|Kiwoom DRX', 'Bilibili Gaming|BLG|Bilibili', 'Taipei Assassins|TPA|!rare'],
-    decoys: ['G2 Esports|Runner-up 2019.', 'Royal Never Give Up', 'KT Rolster|Runner-up 2025.', 'Cloud9', 'Team Liquid']
   },
 
   /* ---------------- ODD BRITISH ---------------- */
