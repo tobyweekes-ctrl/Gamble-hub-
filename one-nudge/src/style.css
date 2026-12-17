@@ -264,3 +264,19 @@ body.playing #backBtn{display:grid}
 /* hints wrap on small screens instead of being cut off */
 #hint{white-space:normal;width:max-content;text-overflow:clip}
 #hint small{line-height:1.25;margin-top:2px}
+
+/* all scenes menu */
+.scenes-link{display:inline-flex;align-items:center;gap:7px;margin:8px auto 0;padding:6px 12px 6px 8px;background:#fff;border:3px solid var(--ink);border-radius:999px;box-shadow:0 3px 0 var(--ink);font:inherit;font-weight:900;font-size:15px;color:var(--ink);cursor:pointer}
+.scenes-link:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+.scenes-link .gi{width:20px;height:20px;flex:none}
+.scenes-link b{background:var(--ink);color:var(--cream);border-radius:999px;padding:1px 8px;font-size:13px}
+.card.scenes{max-height:calc(100% - 24px);overflow-y:auto}
+.scene-row{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;margin-top:8px;text-align:left}
+.scene-row.today{background:#fff3c4;box-shadow:0 4px 0 var(--ink)}
+.sr-top{display:flex;align-items:center;gap:10px}
+.sr-num{background:var(--ink);color:var(--cream);font-weight:900;border-radius:9px;padding:4px 8px;font-size:15px;flex:none}
+.sr-name b{display:block;font-size:16px;line-height:1.15}
+.sr-name span{display:block;font-size:12.5px;font-weight:700;opacity:.7}
+.sr-stat{font-size:13px;font-weight:800;margin-top:4px}
+.scene-row .row{flex-wrap:wrap}
+.scene-row .row .btn{margin-top:6px}

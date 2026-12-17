@@ -81,6 +81,9 @@ When the list runs out, the game says plainly that there's no new scene today. I
 
 ### Current scenes
 
+Every scene so far is one tap away: the **All scenes** button under the scene name on the title screen (also "Other scenes" in practice). It lists each scene with your score from its day, your weak-point count, and buttons to practise it or watch its answer. Today's scene only offers "Play today's", so nothing gives today away.
+
+
 | # | Scene | Best found | Best nudge (shown the next day) | Routes |
 |---|---|---|---|---|
 | 1 | The Wedding Reception | £63,032 | Vintage fizz, 45°, 80% | The fizz · Uncle Clive · The drinks table |

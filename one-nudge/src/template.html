@@ -113,8 +113,20 @@
       <div class="note" id="pAnswer"></div>
       <div class="row">
         <button class="btn plain" data-act="title">Back</button>
+        <button class="btn plain" data-act="scenes">Other scenes</button>
         <button class="btn pink" data-act="practise">Practise</button>
       </div>
+    </div>
+  </div>
+
+  <!-- every scene so far -->
+  <div class="overlay" id="scenesScreen">
+    <div class="card scenes">
+      <button class="iconbtn close" data-act="title" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1838" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="scene-tag">All scenes</div>
+      <p class="sub">Every scene so far. Past ones are open for practice, with hints and the answer. Nothing here touches today's score.</p>
+      <div id="sceneList"></div>
+      <div class="row"><button class="btn plain" data-act="title">Back</button></div>
     </div>
   </div>
 

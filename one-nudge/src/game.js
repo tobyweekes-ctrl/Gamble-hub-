@@ -1910,7 +1910,7 @@ function setScene(sc) {
   valueList();
 }
 function hideOverlays() {
-  document.body.classList.add('playing'); for (const id of ['titleScreen', 'goScreen', 'finalScreen', 'practiceScreen', 'helpScreen', 'bookScreen']) show(id, false); }
+  document.body.classList.add('playing'); for (const id of ['titleScreen', 'goScreen', 'finalScreen', 'practiceScreen', 'helpScreen', 'bookScreen', 'scenesScreen']) show(id, false); }
 
 function startGo(kind) {
   const d = G.day;
@@ -2095,6 +2095,31 @@ function showPractice(sc) {
   hideOverlays(); show('practiceScreen', true); G.state = 'title';
 }
 
+/* ---------------- all scenes ---------------- */
+const GRID_ICON = '<svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><g fill="#fff4e0" stroke="#2b1838" stroke-width="2.6" stroke-linejoin="round"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></g></svg>';
+function scenesLink(d, withToday) {
+  const n = pastScenes(d.date).length; if (!n) return '';
+  return `<button class="scenes-link" data-act="scenes">${GRID_ICON}<span>All scenes</span><b>${n + (withToday ? 1 : 0)}</b></button>`;
+}
+function showScenes() {
+  const d = G.day, n = Math.min(dayIndex(d.date) + 1, SCHEDULE.order.length);
+  const rows = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const sc = SCENES[SCHEDULE.order[i]], date = addDays(SCHEDULE.start, i), today = date === d.date;
+    const rec = today ? d : loadDay(date), best = bestOf(rec), medal = best ? medalFor(sc, best.score) : null;
+    const played = best ? `${medal ? { gold: '🥇 ', silver: '🥈 ', bronze: '🥉 ' }[medal] : ''}You scored ${fmt(best.score)}` : today ? (rec.goes.length || rec.scout ? 'In progress' : 'Not played yet') : 'Not played on the day';
+    const weak = sc.weak ? ` · ${weakFound(sc).length}/${sc.weak.length} weak points` : '';
+    const btns = today
+      ? `<button class="btn pink small" data-act="title">Play today's</button>${d.goes.length >= TOTAL ? '<button class="btn teal small" data-act="practice-scene" data-scene="' + sc.id + '">Practise</button>' : ''}`
+      : `<button class="btn teal small" data-act="practice-scene" data-scene="${sc.id}">Practise</button>${sc.best ? `<button class="btn plain small" data-act="answer" data-scene="${sc.id}">Watch answer</button>` : ''}`;
+    rows.push(`<div class="scene-row${today ? ' today' : ''}"><div class="sr-top"><span class="sr-num">#${sc.number}</span><div class="sr-name"><b>${sc.name}</b><span>${today ? 'Today' : weekday(date)} · ${sc.difficulty}</span></div></div>
+      <div class="sr-stat">${played}${weak}</div><div class="row">${btns}</div></div>`);
+  }
+  $('sceneList').innerHTML = rows.join('');
+  hideOverlays(); document.body.classList.remove('playing'); show('scenesScreen', true); G.state = 'title';
+  updateHud();
+}
+
 /* ---------------- yesterday's answer ---------------- */
 function answerScene() {
   const d = G.day, i = dayIndex(d.date);
@@ -2125,7 +2150,7 @@ function skipAnswer() {
   clearTimeout(G.answerTimer); G.answerLock = false;
   if (G.day.scene && answerScene() === G.answerScene) { G.day.answerSeen = true; saveDay(G.day); }
   $('answerBar').classList.remove('on'); $('live').classList.remove('on');
-  showTitle();
+  if (G.answerFromMenu) showScenes(); else showTitle();
 }
 function showAnswerDone(r) {
   const sc = G.answerScene;
@@ -2136,7 +2161,8 @@ function showAnswerDone(r) {
   $('gNote').textContent = `${objInfo(sc, sc.best.id).label}, ${dirWords(sc.best.angle)} (${sc.best.angle}°), ${Math.round(sc.best.power * 100)}% power.`;
   $('gTitle').textContent = 'Now you know'; $('gTitleLine').textContent = 'It is never the thing you think.';
   $('gSecrets').innerHTML = r.secrets.map((id) => `<span>${sc.secrets.find((s) => s.id === id).name}</span>`).join('');
-  $('gNext').textContent = G.day.scene ? "On to today's scene" : 'Back'; $('gNext').dataset.act = 'title';
+  const menu = G.answerFromMenu;
+  $('gNext').textContent = menu ? 'Back to all scenes' : G.day.scene ? "On to today's scene" : 'Back'; $('gNext').dataset.act = menu ? 'scenes' : 'title';
   $('gHints').style.display = 'none';
   show('goScreen', true);
 }
@@ -2151,7 +2177,7 @@ function showTitle() {
   if (!sc) {
     const past = pastScenes(d.date), last = past[past.length - 1];
     if (last) { setScene(last); newScene(); }
-    html += `<div class="scene-tag">${weekday(d.date)}</div>
+    html += `<div class="scene-tag">${weekday(d.date)}</div>${scenesLink(d, false)}
       <p class="lead">No new scene today. The next one isn't finished, and we'd rather say so than pass off an old one as new.</p>
       <p class="sub">Every past scene is open for practice, answers included.</p>
       ${past.map((p) => `<button class="btn plain" data-act="practice-scene" data-scene="${p.id}">Practise #${p.number} ${p.name}</button>`).join('')}`;
@@ -2160,7 +2186,7 @@ function showTitle() {
     setScene(sc); newScene();
     const best = bestOf(d), ans = answerScene();
     html += `<div class="scene-tag">#${sc.number} · ${sc.name}</div>
-      <div class="dayline">${weekday(d.date)} · ${sc.difficulty}</div>`;
+      <div class="dayline">${weekday(d.date)} · ${sc.difficulty}</div>${scenesLink(d, true)}`;
     if (ans && !d.answerSeen) html += `<div class="answer-card"><b>Yesterday's answer</b><span>The best nudge we found for #${ans.number} ${ans.name}.</span>
       <div class="row"><button class="btn teal small" data-act="answer">Watch it</button><button class="btn plain small" data-act="skip-answer">Skip</button></div></div>`;
     if (!d.scout && !d.goes.length) {
@@ -2214,11 +2240,12 @@ function act(name, el) {
     case 'practice': if (G.day.goes.length >= TOTAL || !G.day.scene) showPractice(G.kind === 'practice' || G.state === 'result' ? practiceScene() : (G.day.scene ? SCENES[G.day.scene] : practiceScene())); break;
     case 'practice-scene': showPractice(SCENES[el.dataset.scene]); break;
     case 'practise': if (G.day.goes.length >= TOTAL || !G.day.scene || practiceScene().id !== G.day.scene) startGo('practice'); break;
-    case 'answer': watchAnswer(el && el.dataset.scene ? SCENES[el.dataset.scene] : null); break;
-    case 'skip-answer': G.answerScene = answerScene(); skipAnswer(); break;
+    case 'answer': G.answerFromMenu = !!(el && el.closest('#scenesScreen')); watchAnswer(el && el.dataset.scene ? SCENES[el.dataset.scene] : null); break;
+    case 'skip-answer': G.answerFromMenu = false; G.answerScene = answerScene(); skipAnswer(); break;
     case 'replay': replay(); break;
     case 'share': share(); break;
     case 'hints': showPractice(practiceScene()); break;
+    case 'scenes': showScenes(); break;
   }
 }
 document.addEventListener('click', (e) => {
@@ -2471,7 +2498,7 @@ $('bookClose').onclick = () => show('bookScreen', false);
 $('bookScreen').addEventListener('click', (e) => { if (e.target.id === 'bookScreen') show('bookScreen', false); });
 $('helpScreen').addEventListener('click', (e) => { if (e.target.id === 'helpScreen') show('helpScreen', false); });
 $('answerSkip').onclick = () => skipAnswer();
-$('backBtn').onclick = () => { if (G.state === 'run') return; clearTimeout(G.answerTimer); if (G.kind === 'practice') showPractice(practiceScene()); else showTitle(); };
+$('backBtn').onclick = () => { if (G.state === 'run') return; clearTimeout(G.answerTimer); if (G.kind === 'practice') showPractice(practiceScene()); else if (G.kind === 'answer' && G.answerFromMenu) { $('answerBar').classList.remove('on'); showScenes(); } else showTitle(); };
 
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 150));
