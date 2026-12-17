@@ -209,8 +209,8 @@
         return this.reject(seat, text, 'wrong', res.decoy && res.decoy.reason, true);
       }
       const free = res.matches.filter(e => !rd.used.has(e.idx) && !rd.banned.has(e.idx));
-      if (free.length === 1) return this.accept(seat, free[0], text);
-      if (free.length > 1) {
+      if (free.length === 1 && !res.confirm) return this.accept(seat, free[0], text);
+      if (free.length > 1 || (free.length === 1 && res.confirm)) {   // several fit, or a loose guess: ask
         this.phase = 'ambiguous';
         this.pending = { kind: 'ambiguous', seat, options: free, text };
         this.emit('ambiguous', { seat, text, options: free.map(e => e.name) });

@@ -56,6 +56,11 @@ ok(look('rugby-positions', 'prop').length === 0 || look('rugby-positions', 'prop
 ok(look('olympic-ball', 'badminton').length === 0, 'badminton rejected');
 ok(look('kimarite', 'oshi-dashi').length === 1, 'hyphen');
 
+ok(look('nba-no1', 'flag')[0] === 'Cooper Flagg', 'flag -> Flagg');
+ok(M.lookup(M.buildIndex(cat('nba-no1')), 'richasare').confirm, 'a loose guess is checked with the player');
+ok(!M.lookup(M.buildIndex(cat('nba-no1')), 'wembanyama').confirm, 'an exact answer is not');
+ok(look('nba-no1', 'richasare')[0] === 'Zaccharie Risacher', 'spelt by ear: richasare');
+ok(look('nba-no1', 'wembanyamma')[0] === 'Victor Wembanyama', 'wembanyamma');
 /* false-positive guard: different short words should not match */
 ok(look('darts-slang', 'tin').length === 0, 'tin != ton');
 ok(look('snooker-colours', 'bleu')[0] === 'Blue', 'bleu -> blue');

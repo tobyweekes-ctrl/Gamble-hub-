@@ -266,8 +266,8 @@
   }
 
   function showAmbiguous(text, options) {
-    choices.innerHTML = '<p>Which ' + esc(text.trim() || 'one') + '?</p>';
-    options.forEach((name, k) => choices.appendChild(mkBtn(name, () => { clearChoices(); act('chooseAmbiguous', k); })));
+    choices.innerHTML = options.length === 1 ? '<p>Did you mean&hellip;</p>' : '<p>Which ' + esc(text.trim() || 'one') + '?</p>';
+    options.forEach((name, k) => choices.appendChild(mkBtn(options.length === 1 ? name + '? Yes' : name, () => { clearChoices(); act('chooseAmbiguous', k); })));
     choices.appendChild(mkBtn('Neither', () => { clearChoices(); act('chooseAmbiguous', null); }));
     choices.hidden = false;
   }

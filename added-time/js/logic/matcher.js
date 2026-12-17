@@ -58,8 +58,17 @@
   }
 
   function allowance(len, weak) {
-    if (weak) return len <= 5 ? 0 : len <= 8 ? 1 : 2;
+    if (weak) return len <= 4 ? 0 : len <= 8 ? 1 : 2;
     return len <= 2 ? 0 : len <= 5 ? 1 : len <= 10 ? 2 : 3;
+  }
+
+  /* How many letters differ between two words, ignoring order. */
+  function letterGap(a, b) {
+    const n = {};
+    for (const ch of a) n[ch] = (n[ch] || 0) + 1;
+    for (const ch of b) n[ch] = (n[ch] || 0) - 1;
+    let d = 0; for (const k in n) d += Math.abs(n[k]);
+    return d;
   }
 
   function parseEntry(str, idx) {
@@ -116,7 +125,7 @@
     const exactDecoy = index.decoys.find(d => d.k === q);
     if (exactDecoy) return { matches: [], decoy: exactDecoy };
 
-    let best = 99, found = new Set();
+    let best = 99, found = new Set(), shortWeak = false;
     for (const x of index.keys) {
       const cap = allowance(x.k.length, x.weak);
       if (cap === 0) continue;
@@ -124,10 +133,21 @@
       // four letters or fewer: only a swapped pair counts ("bleu" -> "blue", not "pint" -> "pink")
       if (d <= cap && x.k.length <= 4 && [...q].sort().join() !== [...x.k].sort().join()) continue;
       if (d <= cap) {
-        if (d < best) { best = d; found = new Set([x.e]); } else if (d === best) found.add(x.e);
+        if (d < best) { best = d; found = new Set([x.e]); shortWeak = x.weak && x.k.length <= 5; } else if (d === best) { found.add(x.e); if (x.weak && x.k.length <= 5) shortWeak = true; }
       }
     }
-    if (found.size) return { matches: [...found], fuzzy: best };
+    // a typo in a short surname is a guess worth checking with the player ("Jerez" isn't Perez)
+    if (found.size) return { matches: [...found], fuzzy: best, confirm: shortWeak };
+    // Spelt by ear: the right letters in a muddled order ("richasare" for Risacher). Long words only, same first
+    // letter, and the letters must match bar one (two for long names). Only taken if it points at one answer.
+    if (q.length >= 6) {
+      const ear = new Set();
+      for (const x of index.keys) {
+        if (x.k.length < 6 || x.k[0] !== q[0] || Math.abs(x.k.length - q.length) > 2) continue;
+        if (letterGap(q, x.k) <= (x.k.length >= 9 ? 2 : 1)) ear.add(x.e);
+      }
+      if (ear.size === 1) return { matches: [...ear], fuzzy: 3, confirm: true };
+    }
     const fuzzyDecoy = index.decoys.find(d => d.k.length > 5 && dist(q, d.k, 1) <= 1);
     if (fuzzyDecoy) return { matches: [], decoy: fuzzyDecoy };
     return { matches: [] };
