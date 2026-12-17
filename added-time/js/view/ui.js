@@ -152,7 +152,7 @@
       case 'land': break;
       case 'empty': log('That\u2019s the lot. Nothing left.', 'sys'); break;
       case 'whistle': {
-        clearChoices(); scene.highlight = null;
+        clearChoices(); scene.highlight = null; varBtn.hidden = true;
         const i = e.player, red = e.red;
         audio.whistle(); setTimeout(() => (red ? audio.groan() : audio.cheer()), 250);
         scene.whistle(i, red ? 'red' : 'yellow', e.exit, () => {});

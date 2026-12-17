@@ -73,11 +73,6 @@
       for (let i = 0; i < 40; i++) { const a0 = i / 40 * TAU, a1 = (i + 1) / 40 * TAU; c.strokeStyle = i % 2 ? '#e8dcc0' : '#a8342b'; c.lineWidth = 3;
         c.beginPath(); c.ellipse(0, 0, rx * 0.62, ry * 0.55, 0, a0, a1); c.stroke(); }
       c.fillStyle = '#e8dcc0'; for (let i = 0; i < 6; i++) c.fillRect(rx * 0.64 + (i % 2) * 4, -2 + Math.floor(i / 2) * 3 - 3, 4, 3); },
-    cycling(c, rx, ry) { c.fillStyle = '#3e5b3a'; c.fillRect(-rx, -ry, rx * 2, ry * 2);
-      ell(c, 0, 0, rx * 0.95, ry * 0.92); c.fillStyle = '#b5844f'; c.fill();
-      c.strokeStyle = 'rgba(90,50,20,.35)'; c.lineWidth = 1; for (let i = 0; i < 9; i++) { ell(c, 0, 0, rx * (0.95 - i * 0.03), ry * (0.92 - i * 0.03)); c.stroke(); }
-      ell(c, 0, 0, rx * 0.66, ry * 0.6); c.fillStyle = '#3e5b3a'; c.fill();
-      c.lineWidth = 2; c.strokeStyle = '#a8342b'; ell(c, 0, 0, rx * 0.72, ry * 0.66); c.stroke(); c.strokeStyle = '#2f4a3c'; ell(c, 0, 0, rx * 0.8, ry * 0.74); c.stroke(); },
     athletics(c, rx, ry) { c.fillStyle = '#4f7a37'; c.fillRect(-rx, -ry, rx * 2, ry * 2); ell(c, 0, 0, rx * 0.96, ry * 0.93); c.fillStyle = '#a8452f'; c.fill();
       chalk(c, 1); for (let i = 0; i < 6; i++) { ell(c, 0, 0, rx * (0.96 - i * 0.055), ry * (0.93 - i * 0.055)); c.stroke(); }
       ell(c, 0, 0, rx * 0.63, ry * 0.6); c.fillStyle = '#4f7a37'; c.fill(); },
@@ -90,9 +85,6 @@
       c.lineWidth = 6; c.strokeStyle = '#b39b5a'; ell(c, 0, 0, rx * 0.72, ry * 0.7); c.stroke(); c.lineWidth = 1; c.strokeStyle = 'rgba(60,40,10,.5)';
       for (let i = 0; i < 60; i++) { const a = i / 60 * TAU; lineXY(c, Math.cos(a) * rx * 0.69, Math.sin(a) * ry * 0.67, Math.cos(a) * rx * 0.75, Math.sin(a) * ry * 0.73); }
       c.fillStyle = '#efe7d3'; c.fillRect(-rx * 0.09, -ry * 0.07, 2.5, ry * 0.14); c.fillRect(rx * 0.09 - 2.5, -ry * 0.07, 2.5, ry * 0.14); },
-    esports(c, rx, ry) { c.fillStyle = '#1f2826'; c.fillRect(-rx, -ry, rx * 2, ry * 2); c.strokeStyle = 'rgba(214,169,58,.25)'; c.lineWidth = 1;
-      for (let i = -12; i <= 12; i++) lineXY(c, rx * i / 12, -ry, rx * i / 12, ry); for (let i = -6; i <= 6; i++) lineXY(c, -rx, ry * i / 6, rx, ry * i / 6);
-      c.fillStyle = 'rgba(214,169,58,.5)'; const pix = [[0, 0], [1, 0], [2, 1], [-1, 1], [0, 2], [1, 2]]; pix.forEach(([x, y]) => c.fillRect(rx * x / 12 - 2, ry * (y - 1) / 6, rx / 12, ry / 6)); },
     strongman(c, rx, ry) { c.fillStyle = '#3b3a35'; c.fillRect(-rx, -ry, rx * 2, ry * 2); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = 1;
       for (let i = -8; i <= 8; i++) lineXY(c, rx * i / 8, -ry, rx * i / 8, ry); for (let i = -4; i <= 4; i++) lineXY(c, -rx, ry * i / 4, rx, ry * i / 4);
       const r = rnd(8); for (let i = 0; i < 14; i++) { ell(c, r() * rx * 1.6 - rx * .8, r() * ry * 1.6 - ry * .8, 6 + r() * 10, 3 + r() * 4); c.fillStyle = 'rgba(240,235,220,.10)'; c.fill(); } },
@@ -129,12 +121,9 @@
     ufc: [[-0.86, 0, c => post(c, 18, '#2a2118')], [0.86, 0, c => post(c, 18, '#2a2118')], [0, -0.86, c => post(c, 18, '#2a2118')]],
     nba: [[-0.93, 0, hoop], [0.93, 0, c => { c.scale(-1, 1); hoop(c); }]],
     f1: [[0.78, -0.08, c => { post(c, 16, '#5a3b22'); c.fillStyle = INK; c.fillRect(-10, -22, 20, 7); for (let i = 0; i < 5; i++) { c.fillStyle = '#a8342b'; c.beginPath(); c.arc(-7.5 + i * 3.8, -18.5, 1.3, 0, TAU); c.fill(); } }]],
-    cycling: [[0.82, 0, c => { post(c, 22, '#efe3c6'); c.fillStyle = '#efe3c6'; c.fillRect(-1.5, -24, 30, 3); post(c, 1, '#efe3c6'); }]],
     athletics: [[-0.3, 0.7, hurdle], [0.3, 0.72, hurdle]],
     winter: [[0, -0.5, c => { c.fillStyle = '#d6a93a'; c.fillRect(-10, -6, 20, 6); c.strokeStyle = INK; c.strokeRect(-10, -6, 20, 6); }]],
     sumo: [[0, -0.95, c => { post(c, 34, '#a8342b'); c.fillStyle = '#efe3c6'; c.fillRect(-9, -40, 18, 7); c.fillStyle = INK; c.font = '700 6px sans-serif'; }]],
-    esports: [[0, -0.9, c => { c.fillStyle = '#c7b38a'; c.fillRect(-16, -26, 32, 24); c.strokeStyle = INK; c.lineWidth = 1.5; c.strokeRect(-16, -26, 32, 24); c.fillStyle = '#2b3a33'; c.fillRect(-12, -23, 24, 16);
-      c.fillStyle = '#d6a93a'; c.fillRect(-9, -19, 4, 4); c.fillRect(-3, -19, 4, 4); c.fillRect(3, -15, 4, 4); c.fillStyle = '#7a6a4c'; c.fillRect(-4, -2, 8, 3); }]],
     strongman: [[-0.82, -0.2, stone(9)], [0.82, -0.1, stone(7)], [0.7, 0.5, stone(5)]],
     oddball: [[-0.78, -0.55, c => { c.fillStyle = '#c9a13b'; ell(c, 0, -6, 8, 6); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); c.fillStyle = '#e2c168'; ell(c, 0, -8, 8, 3); c.fill(); c.stroke(); }],
       [0.82, 0.3, c => { c.fillStyle = '#c9a76a'; c.fillRect(-9, -9, 18, 9); c.strokeStyle = INK; c.strokeRect(-9, -9, 18, 9); c.strokeStyle = 'rgba(80,50,20,.6)'; for (let i = -7; i < 9; i += 3) lineXY(c, i, -9, i, 0); }]]
@@ -170,13 +159,9 @@
     f1: { motion: 'drive', size: 6, sound: 'wind', draw(c, r, rot, vx, vy) { c.rotate(Math.atan2(vy, vx)); c.fillStyle = '#a8342b'; c.beginPath(); c.moveTo(r * 1.6, 0); c.lineTo(-r * 1.2, -r * .45); c.lineTo(-r * 1.2, r * .45); c.closePath(); c.fill(); outline(c);
       c.fillStyle = INK; c.fillRect(-r * 1.4, -r * .9, r * .5, r * 1.8); c.fillRect(r * 1.2, -r * .7, r * .3, r * 1.4); c.fillRect(-r * .8, -r * .75, r * .6, r * .3); c.fillRect(-r * .8, r * .45, r * .6, r * .3); c.fillRect(r * .5, -r * .7, r * .5, r * .3); c.fillRect(r * .5, r * .4, r * .5, r * .3);
       c.fillStyle = '#d6a93a'; c.beginPath(); c.arc(-r * .1, 0, r * .22, 0, TAU); c.fill(); } },
-    cycling: { motion: 'arc', h: 22, size: 5, sound: 'knock', spin: 6, draw(c, r, rot) { c.rotate(rot); c.fillStyle = '#efe3c6'; c.fillRect(-r * .55, -r * 1.2, r * 1.1, r * 2.2); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(-r * .55, -r * 1.2, r * 1.1, r * 2.2); c.fillStyle = '#2f4a3c'; c.fillRect(-r * .55, -r * .2, r * 1.1, r * .6); c.fillStyle = INK; c.fillRect(-r * .25, -r * 1.55, r * .5, r * .35); } },
     athletics: { motion: 'arc', h: 12, size: 5, sound: 'clack', spin: 4, draw(c, r, rot) { c.rotate(rot); c.fillStyle = '#d6a93a'; c.fillRect(-r * 1.6, -r * .3, r * 3.2, r * .6); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(-r * 1.6, -r * .3, r * 3.2, r * .6); } },
     winter: { motion: 'slide', size: 6, sound: 'roll', draw(c, r) { c.fillStyle = '#6f6d66'; ell(c, 0, 0, r * 1.1, r * .7); c.fill(); outline(c); c.fillStyle = '#a8342b'; c.fillRect(-r * .7, -r * 1.05, r * 1.4, r * .45); c.fillRect(r * .3, -r * 1.25, r * .3, r * .5); } },
     sumo: { motion: 'salt', h: 30, size: 3, sound: 'clack', draw(c, r) { c.fillStyle = '#f5f1e6'; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(Math.cos(i * 2.4) * r * (i % 3), Math.sin(i * 2.4) * r * (i % 3) * .6, 1.2, 0, TAU); c.fill(); } } },
-    esports: { motion: 'slide', size: 6, sound: 'clack', draw(c, r, rot, vx) { c.fillStyle = '#c7b38a'; c.beginPath(); c.moveTo(-r * 1.4, -r * .4); c.lineTo(r * 1.4, -r * .4); c.lineTo(r * 1.1, r * .7); c.lineTo(r * .4, r * .4); c.lineTo(-r * .4, r * .4); c.lineTo(-r * 1.1, r * .7); c.closePath(); c.fill(); outline(c);
-      c.fillStyle = '#a8342b'; c.beginPath(); c.arc(r * .7, -r * .05, r * .2, 0, TAU); c.fill(); c.fillStyle = INK; c.fillRect(-r * .95, -r * .2, r * .5, r * .15); c.fillRect(-r * .78, -r * .38, r * .15, r * .5);
-      c.strokeStyle = INK; c.lineWidth = 0.8; c.beginPath(); c.moveTo(0, -r * .4); c.quadraticCurveTo(-vx * .2, -r * 2, -vx * .5, -r * 1.2); c.stroke(); } },
     strongman: { motion: 'roll', size: 7, sound: 'thud', heavy: true, draw(c, r, rot) { c.rotate(rot); c.fillStyle = '#8c8a80'; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); outline(c); c.fillStyle = 'rgba(0,0,0,.15)'; c.beginPath(); c.arc(r * .2, r * .3, r * .4, 0, TAU); c.fill(); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(-r * .5, -r * .6, r * .4, r * .2); } },
     oddball: { motion: 'roll', size: 7, sound: 'roll', wheel: true, draw(c, r, rot) { c.fillStyle = '#d6a93a'; ell(c, 0, 0, r * .55, r); c.fill(); outline(c); c.fillStyle = '#e8c56a'; ell(c, -r * .2, 0, r * .4, r * .85); c.fill(); c.save(); c.rotate(rot); c.fillStyle = '#a8342b'; c.fillRect(-1, -r * .5, 2, r); c.restore(); } }
   };
@@ -193,7 +178,6 @@
     boxing: [{ motion: 'arc', h: 16 }, { motion: 'slide' }],
     ufc: [{ motion: 'arc', h: 16 }, { motion: 'slide' }],
     wrestling: [{ motion: 'arc', h: 26 }, { motion: 'arc', h: 44 }],
-    cycling: [{ motion: 'arc', h: 22 }, { motion: 'arc', h: 10 }],
     athletics: [{ motion: 'arc', h: 12 }, { motion: 'arc', h: 30 }],
     darts: [{ motion: 'dart', h: 10 }, { motion: 'dart', h: 24 }],
     sumo: [{ motion: 'salt', h: 30 }, { motion: 'salt', h: 46 }],
@@ -202,8 +186,8 @@
 
   const ACCENT = {
     football: '#4e7a38', f1: '#a8342b', darts: '#7a2e2a', snooker: '#2f6b3c', cricket: '#62883f', tennis: '#b8613a', boxing: '#a8342b', ufc: '#2a2118',
-    nba: '#c58d52', nfl: '#4b7535', rugby: '#557c3b', golf: '#4d7a35', cycling: '#b5844f', athletics: '#a8452f', winter: '#8fa3a0', sumo: '#c9a46a',
-    wrestling: '#2f4a3c', esports: '#1f2826', strongman: '#3b3a35', oddball: '#6d8f43'
+    nba: '#c58d52', nfl: '#4b7535', rugby: '#557c3b', golf: '#4d7a35', athletics: '#a8452f', winter: '#8fa3a0', sumo: '#c9a46a',
+    wrestling: '#2f4a3c', strongman: '#3b3a35', oddball: '#6d8f43'
   };
 
   root.AT = root.AT || {};
