@@ -91,13 +91,15 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #answer.shake { animation: shake .3s; }
 #answer.waiting { background: var(--card2); }
 @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
-#goBtn, #varBtn {
+#goBtn, #varBtn, #dmyBtn {
   height: 48px; padding: 0 16px; border: 2px solid var(--ink); font: 400 17px var(--display);
   background: var(--red); color: var(--card); box-shadow: 0 3px 0 var(--ink); transform: translateY(-1px);
 }
-#goBtn:active, #varBtn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+#goBtn:active, #varBtn:active, #dmyBtn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
 #goBtn.idle { background: #6f5a46; color: #d8c8a5; }
 #varBtn { background: var(--mustard); color: var(--ink); padding: 0 10px; }
+#dmyBtn { background: var(--green); color: var(--card); padding: 0 10px; font-size: 15px; }
+#dmyBtn.idle { background: #6f5a46; color: #d8c8a5; }
 #choices { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; align-items: center; }
 #choices p { margin: 0; width: 100%; color: var(--card); font-weight: 700; text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
 #choices button { border: 2px solid var(--ink); background: var(--card); padding: 7px 12px; font-weight: 700; font-size: 16px; box-shadow: 0 3px 0 var(--ink); }

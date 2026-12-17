@@ -3,7 +3,7 @@
   const AT = root.AT, DATA = root.AT_DATA, CH = root.AT_CHARACTERS;
   const store = AT.store, audio = AT.audio, S = AT.schedule;
   const $ = id => document.getElementById(id);
-  const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), choices = $('choices'), logEl = $('log');
+  const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), dmyBtn = $('dmyBtn'), choices = $('choices'), logEl = $('log');
 
   const today = new Date();
   const DAY = Math.max(1, S.dayNumber(today));
@@ -59,6 +59,8 @@
   function setInputState() {
     const mine = game && game.phase === 'live' && game.holder === 0;
     goBtn.classList.toggle('idle', !mine);
+    dmyBtn.hidden = !game || !game.dummies || game.phase === 'over';
+    dmyBtn.classList.toggle('idle', !mine);
     input.classList.toggle('waiting', !mine);
     input.placeholder = mine ? 'Your ball. Name one.' : game && game.holder >= 0 && game.phase === 'live' ? possessive(game.holder) + ' ball...' : 'Type ahead if you like';
   }
@@ -125,12 +127,17 @@
         const who = e.player;
         scene.think(who, false);
         scene.say(who, e.name, e.rare ? 'rare' : e.viaVar ? 'var' : 'ok', 1.9);
-        if (who === 0) { input.value = ''; varBtn.hidden = true; $('score').textContent = e.score; audio[e.rare ? 'rare' : 'good'](); }
+        if (who === 0) {
+          input.value = ''; varBtn.hidden = true; $('score').textContent = e.score; audio[e.rare ? 'rare' : 'good']();
+          if (e.rare && e.streak > 1) { log('Deep cut \u00d7' + e.streak + ': +' + e.bonus, 'rare'); setTimeout(() => scene.say('ref', 'Deep cut \u00d7' + e.streak, 'line', 1.2), 300); }
+        }
         else audio.knock(0.9 + Math.random() * 0.3);
         log(nameOf(who) + ': ' + e.name + (e.rare ? '  (rare)' : '') + (e.viaVar ? '  (VAR)' : ''), e.rare ? 'rare' : '');
         if (who !== 0 && Math.random() < 0.3) { const l = line(game.players[who].id, 'pass'); if (l) setTimeout(() => scene.say(who, l, 'line', 1.2), 1300); }
         break;
       }
+      case 'dummyEarned': log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); break;
+      case 'dummy': scene.say(0, 'Dummy!', 'rare', 1.2); scene.react(0, 'cheer'); log('You: dummy. It runs on to ' + nameOf(e.to) + '.', 'sys'); break;
       case 'var': log('VAR: overturned. Added to the check list.', 'sys'); saveVar(e.record); break;
       case 'switch': scene.setDir(e.dir); audio.ratchet(); log('Switch! Play goes the other way.', 'sys'); break;
       case 'nutmeg': {
@@ -145,7 +152,7 @@
       case 'pass': {
         clearChoices(); scene.highlight = null;
         const lead = scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
-        setHolderLine((e.nutmeg ? 'Nutmeg! ' : '') + '\u2192 ' + (e.to === 0 ? 'You' : nameOf(e.to)), e.to === 0);
+        setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + (e.to === 0 ? 'You' : nameOf(e.to)), e.to === 0);
         setInputState();
         break;
       }
@@ -189,7 +196,7 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 
   /* ---------------- input ---------------- */
-  [goBtn, varBtn].forEach(b => b.addEventListener('pointerdown', ev => ev.preventDefault()));
+  [goBtn, varBtn, dmyBtn].forEach(b => b.addEventListener('pointerdown', ev => ev.preventDefault()));
   $('form').addEventListener('submit', ev => {
     ev.preventDefault();
     if (!game) return;
@@ -200,6 +207,7 @@
     if (r.why === 'notyours') { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); }
     else if (!r.ok && r.why !== 'ambiguous') input.select();
   });
+  dmyBtn.addEventListener('click', () => { if (game && game.useDummy()) { input.value = ''; setInputState(); } });
   varBtn.addEventListener('click', () => { if (game && game.useVar()) { varBtn.hidden = true; input.value = ''; } });
   $('cv').addEventListener('click', ev => {
     if (!game || game.phase !== 'nutmeg') return;
@@ -258,7 +266,7 @@
     if (m === 'daily') { const done = store.get('daily-' + DAY, null); if (done) { showEnd(done, true); return; } }
     show(null);
     lid = null;
-    logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true;
+    logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true;
     game = new AT.engine.Game({ data: DATA, characters: CH.CHARACTERS, mode: m, day: DAY });
     scene.setPlayers(game.players);
     scene.reset();
@@ -288,7 +296,7 @@
     } else if (!revisit) { const pb = store.get('practiceBest', 0); if (r.score > pb) store.set('practiceBest', r.score); }
     $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : 'Practice';
     $('endTitle').textContent = r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : 'Sent off';
-    $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
+    $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);
     $('varBlock').hidden = !cl.length; $('varCount').textContent = cl.length;

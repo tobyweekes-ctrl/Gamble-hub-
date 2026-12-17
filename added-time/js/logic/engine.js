@@ -49,6 +49,8 @@
       this.pending = null;   // {kind:'ambiguous'|'nutmeg', ...}
       this.lastRejected = null;
       this.exitsUsed = [];
+      // Deep cuts: rare answers in a row score more. Every two rare answers earn a Dummy (hold one at a time).
+      this.rareStreak = 0; this.bestStreak = 0; this.rareCharge = 0; this.dummies = 0; this.dummiesUsed = 0;
     }
 
     on(fn) { this.listeners.push(fn); }
@@ -215,14 +217,21 @@
       const rd = this.round, p = this.players[i];
       if (entry) rd.used.add(entry.idx);
       const rare = !!(entry && entry.rare);
+      let bonus = 0, earned = false;
       if (p.human) {
         this.passes++;
-        this.score += 1 + (rare ? 2 : 0);
+        if (rare) {
+          this.rareStreak++; this.bestStreak = Math.max(this.bestStreak, this.rareStreak);
+          bonus = Math.min(5, 1 + this.rareStreak);          // +2, +3, +4, then +5
+          if (this.dummies < 1 && ++this.rareCharge >= 2) { this.dummies = 1; this.rareCharge = 0; earned = true; }
+        } else if (entry) this.rareStreak = 0;
+        this.score += 1 + bonus;
         if (rare) this.rareCount++;
         this.bySport[rd.cat.sport] = (this.bySport[rd.cat.sport] || 0) + 1;
       }
       this.periodPasses++;
-      this.emit('accept', { player: i, name: entry ? entry.name : said, said, rare, viaVar: !!viaVar, score: this.score });
+      this.emit('accept', { player: i, name: entry ? entry.name : said, said, rare, viaVar: !!viaVar, score: this.score, bonus, streak: p.human ? this.rareStreak : 0 });
+      if (earned) this.emit('dummyEarned', { dummies: this.dummies });
       if (rd.type === 'switch' && this.r() < 0.3) { this.dir *= -1; this.emit('switch', { dir: this.dir }); }
       if (p.human && rare && this.active().length > 2) {
         this.phase = 'nutmeg';
@@ -240,15 +249,26 @@
       this.passTo(j, true);
     }
 
-    passTo(j, nutmeg) {
+    /* Dummy: step over the ball and let it run on to the next player. No points, and the clock is NOT
+       topped up, so whoever gets it inherits whatever time is left. */
+    useDummy() {
+      if (this.dummies < 1 || this.phase !== 'live' || !this.players[this.holder].human) return false;
+      this.dummies--; this.dummiesUsed++;
+      const j = this.nextFrom(0, this.dir);
+      this.emit('dummy', { from: 0, to: j, dummies: this.dummies });
+      this.passTo(j, false, true);
+      return true;
+    }
+
+    passTo(j, nutmeg, dummy) {
       // The reset floor shrinks as a period goes on (one second every 3 passes), so a long run of quick
       // passes can't hold the whistle off for ever.
       const cfg = TIMER[this.round.type];
       const floor = Math.max(cfg.minFloor, cfg.floor - this.periodPasses / 3);
-      if (this.timeLeft < floor) this.timeLeft = floor;
+      if (!dummy && this.timeLeft < floor) this.timeLeft = floor;
       const from = this.holder;
       this.phase = 'flight'; this.wait = T.flight; this.nextHolder = j;
-      this.emit('pass', { from, to: j, nutmeg: !!nutmeg, sport: this.round.cat.sport, duration: T.flight });
+      this.emit('pass', { from, to: j, nutmeg: !!nutmeg, dummy: !!dummy, sport: this.round.cat.sport, duration: T.flight });
     }
 
     land() {
@@ -262,6 +282,7 @@
       const i = this.holder, p = this.players[i];
       this.phase = 'whistle'; this.plan = []; this.pending = null;
       p.cards++;
+      if (p.human) this.rareStreak = 0;
       const red = p.cards >= 2;
       if (p.human) this.playerCards.push(red ? 'red' : 'yellow');
       let exit = null;
@@ -308,7 +329,8 @@
       for (const k in this.bySport) if (this.bySport[k] > bestN) { best = k; bestN = this.bySport[k]; }
       this.result = {
         mode: this.mode, day: this.day, passes: this.passes, score: this.score, rare: this.rareCount, stage: this.stage,
-        tablesWon: this.stage - 1, cards: this.playerCards.slice(), bestSport: best ? this.data.SPORTS[best].name : null, varLog: this.varLog
+        tablesWon: this.stage - 1, cards: this.playerCards.slice(), bestSport: best ? this.data.SPORTS[best].name : null, varLog: this.varLog,
+        bestStreak: this.bestStreak, dummiesUsed: this.dummiesUsed
       };
       this.emit('over', { result: this.result });
     }
