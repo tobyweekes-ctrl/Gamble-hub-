@@ -156,8 +156,8 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
 {
   const MG = require('../js/logic/minigames.js');
   const SR = S.rng(4242);
-  const run = shootWell => {
-    const room = makeTable('HHB', 31).start();
+  const run = (shootWell, seed) => {
+    const room = makeTable('HHB', seed).start();
     const G = room.game, evs = [];
     G.on(e => evs.push(e));
     while (G.phase !== 'live') room.tickOnce();
@@ -172,6 +172,8 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     // a good one: try swipes until one goes in; a bad one: straight down the screen
     let pts = [[500, 900, 0], [500, 1200, 150]];
     if (shootWell) for (let k = 0; k < 400; k++) { const p = MG.botSwipe(G.chanceGame.par, SR, 1); if (MG.simulate(G.chanceGame.par, p).hit) { pts = p; break; } }
+    // some layouts are hard enough that the bot can't find a way in: deal another table
+    if (shootWell && pts.length === 2 && pts[0][1] === 900) return null;
     ok(room.act(i === 0 ? 1 : 0, 'chanceSwipe', [pts]).ok === false, 'only the person sent off can shoot');
     room.act(i, 'chanceSwipe', [pts]);
     const res = evs.find(e => e.type === 'chanceResult');
@@ -179,7 +181,9 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     if (res) ok(MG.simulate(res.par, res.swipe).hit === res.hit, 'the shot replays the same from the event');
     return { res, seat: G.seats[i], room };
   };
-  const good = run(true), bad = run(false);
+  let good = null;
+  for (let seed = 31; !good && seed < 60; seed++) good = run(true, seed);
+  const bad = run(false, 31);
   if (good) {
     ok(good.res && good.res.hit && !good.seat.out && good.seat.cards === 1, 'a good shot keeps you in on a yellow');
     ok(bad.res && !bad.res.hit && bad.seat.out, 'a bad shot and you are off');
@@ -270,6 +274,16 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     const first = b.G.pending.options[0].id;
     for (let k = 0; k < 30 * 9; k++) b.room.tickOnce();
     ok(b.G.queue.some((q, k) => k > b.G.qi - 1 && q.cat.id === first), 'too slow: the first option');
+  }
+  // the choices are topics this phone hasn't had: with all but five played before, all three are from those five
+  {
+    const all = require('../data/categories.js').CATEGORIES.map(c => c.id);
+    const fresh = all.slice(-5), order = all.slice(0, -5);
+    const { room, G, h } = setup('HHB', 46, { memory: { order } });
+    G.seats[h].power = 1; room.act(h, 'usePower', ['pick']);
+    const offered = G.pending ? G.pending.options.map(c => c.id) : [];
+    const freshLeft = fresh.filter(id => !G.queue.slice(0, G.qi + 1).some(q => q.cat.id === id));
+    ok(offered.length === 3 && offered.every(id => freshLeft.includes(id) || freshLeft.length < 3), 'pick offers topics not played on this phone: ' + offered.join(', '));
   }
   // not in the daily (it stays the same for everyone); the hint still works there
   {

@@ -8,7 +8,7 @@ added-time/
   index.html            page shell
   css/style.css         toy-box print styling
   fonts/                Alfa Slab One + Archivo Narrow (OFL), self-hosted
-  data/categories*.js   ALL category data (7 files): answers, aliases, flags, decoys, sources
+  data/categories*.js   ALL category data (10 files): answers, aliases, flags, decoys, sources
   data/characters.js    ten computer players, the Sub, and their lines
   js/logic/             SERVER SIDE: rules, timer, answer lists, answer checking. No DOM, runs in Node
     matcher.js          forgiving answer matching
@@ -164,7 +164,8 @@ Each phone remembers the order it played topics in (`played` in local storage, l
 takes topics it has never seen first, in a random order, then the ones seen longest ago. A topic only comes back once
 every other topic of the chosen sports has been used. The opening topic is never the same topic or the same sport as the
 last game's opener, and is never a hard list. The memory goes into the game's config, so a replay still rebuilds the game
-exactly.
+exactly. The pick-the-next-category power-up still offers any sport, but only topics this phone hasn't had (the oldest
+ones once fewer than three are left).
 
 Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
 direction flips), Quick Feet (only on easy lists). Never the same type twice in a row, including into the overflow.
@@ -285,6 +286,32 @@ Decoy notes in this batch were kept only when the same page confirms them; the r
 Left out: the Golden Ball and Golden Glove (fewer than 12 winners), old NFL team names and NFL player nicknames (no page
 found).
 
+### Added 17 December 2026, fourth batch (36 categories, now 211)
+
+Football, NBA and NFL from 18 categories each to 30. Same rules as the third batch: every list read in full from the
+named Wikipedia page on 17 December 2026, nothing from memory, aliases only for common short names and spellings.
+Decoy notes are kept only where the same page shows them (runners-up, a rank just outside a top 25, a nominee).
+
+Football (`data/categories8.js`): managers who've won the European Cup or Champions League, Africa Cup of Nations
+winners, the Premier League Hall of Fame, the 12 founder members of the Football League, the 42 SPFL clubs for 2026-27,
+England's Euro 2022 squad, the 48 teams at the 2026 World Cup, UEFA Cup and Europa League winners, the 50 most expensive
+transfers, countries that have hosted Euros games, England's top ten for caps or goals, World Cup hat-trick scorers.
+
+NBA (`data/categories9.js`): Defensive Players of the Year, Sixth Men of the Year, Most Improved Players, Coaches of the
+Year, top 25 career assists, top 25 career rebounders, mascots, teams that folded, the 75th Anniversary Team, the 72-10
+Bulls, basketball terms H to Z (selection of the glossary), the 15 WNBA teams.
+
+NFL (`data/categories10.js`): Defensive Players of the Year, Offensive Rookies of the Year, Defensive Rookies of the Year,
+Coaches of the Year, Walter Payton Men of the Year, Comeback Players of the Year (since 1998), top 25 career receivers,
+top 25 for touchdown passes, top 25 for sacks, Hall of Fame quarterbacks, teams that folded, Madden cover stars.
+
+Choices made: the 2025 Africa Cup of Nations was awarded to Morocco on appeal and Senegal are appealing (the page says
+so); both were already winners, so the list is the same either way. Two defunct BAA teams listed only by city, and the
+1921 New York Giants and 1950 Baltimore Colts in the defunct NFL list, are left out because their names belong to other
+teams. Madden covers leave out players only shown in the background. The London games idea was dropped (every franchise
+has played there, so it's the same answers as current NFL teams), as were teams Brady beat in Super Bowls (7) and the
+Euros winners (10), both under 12.
+
 ## Testing done
 
 - Power-ups: room tests cover earning (once a round), the hint going only to its user and fitting a real answer,
@@ -299,7 +326,7 @@ found).
   a bad shot (off), only the sent-off seat can shoot, junk swipes refused, and replay giving the same result. In a phone-
   size browser: touch swipes on all three games played without the page scrolling; doing nothing burns the fuse out.
 
-- `node tests/logic.test.js`: 14,000+ checks: every answer in all 175 categories resolves to itself, no decoy leaks into a
+- `node tests/logic.test.js`: 15,000+ checks: every answer in all 211 categories resolves to itself, no decoy leaks into a
   real answer, typo and accent cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
 - `node tests/room.test.js`: seat limits, actions from the wrong seat refused, no secret keys in any message at any seat,
   private options only to their seat, replay rebuilding a game exactly (same hidden clock), a daily restored mid-game,

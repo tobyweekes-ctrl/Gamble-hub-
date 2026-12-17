@@ -91,6 +91,7 @@
       this.queue = this.mode === 'daily'
         ? (() => { const p = S.dailyPlan(this.data, this.day); return p.rounds.concat(p.extra); })()
         : S.gameQueue(this.data, this.sports, this.r, opts.memory);
+      this.seenBefore = (opts.memory && Array.isArray(opts.memory.order)) ? opts.memory.order.slice() : [];   // this phone's earlier games, oldest first
       this.qi = -1;
       this.round = null;
       this.holder = 0; this.dir = 1; this.starter = null;
@@ -364,7 +365,11 @@
       if (kind === 'pick') {
         if (this.mode === 'daily') return false;
         const played = new Set(this.queue.slice(0, this.qi + 1).map(q => q.cat.id));
-        const pool = this.data.CATEGORIES.filter(c => !played.has(c.id));
+        // offer topics this phone hasn't had yet; once there aren't enough, the ones it had longest ago
+        const age = new Map(this.seenBefore.map((id, k) => [id, k]));
+        const left = this.data.CATEGORIES.filter(c => !played.has(c.id));
+        let pool = left.filter(c => !age.has(c.id));
+        if (pool.length < 3) pool = pool.concat(left.filter(c => age.has(c.id)).sort((x, y) => age.get(x.id) - age.get(y.id)).slice(0, 3 - pool.length));
         const opts = [], sports = new Set();
         while (pool.length && opts.length < 3) {
           const c = pool.splice(Math.floor(this.r() * pool.length), 1)[0];

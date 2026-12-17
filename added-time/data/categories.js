@@ -555,7 +555,7 @@
 
   const api = { SPORTS, CATEGORIES, CHECKED };
   if (typeof module !== 'undefined' && module.exports) {
-    for (const f of ['./categories2.js', './categories3.js', './categories4.js', './categories5.js', './categories6.js', './categories7.js']) CATEGORIES.push(...require(f));
+    for (const f of ['./categories2.js', './categories3.js', './categories4.js', './categories5.js', './categories6.js', './categories7.js', './categories8.js', './categories9.js', './categories10.js']) CATEGORIES.push(...require(f));
     module.exports = api;
   }
   else root.AT_DATA = api;
