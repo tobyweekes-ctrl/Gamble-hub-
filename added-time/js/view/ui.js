@@ -90,6 +90,7 @@
   const possessive = i => i === me && !party ? 'Your' : st.seats[i].name + '\u2019s';
   const yourBall = i => party ? st.seats[i].name + '\u2019s ball' : 'Your ball';
 
+  function legTally(legs) { return st.seats.map((x, j) => (j === me && !party ? 'You' : x.name) + ' ' + legs[j]).join(', '); }
   function setHolderLine(text, you) { const el = $('holderLine'); el.textContent = text; el.classList.toggle('you', !!you); }
   function renderCards() {
     const sx = st.seats[actor()], c = sx.cards;
@@ -152,13 +153,15 @@
     for (let k = 0; k < n; k++) { if (!st.seats[j].out) list.push(j); j = ((j + dir) % n + n) % n; }
     const next = list.length > 1 ? list[1] : -1;
     if (scene) scene.nextSeat = next;
-    const key = list.join(',') + '/' + party + '/' + me;
+    const legs = st.bestOf3 ? st.seats.map(x => x.legs || 0) : null;
+    const key = list.join(',') + '/' + party + '/' + me + '/' + (legs ? legs.join('') : '');
     if (el.dataset.key === key) return;
     el.dataset.key = key;
     el.innerHTML = list.map((s, k) => {
       const nm = esc(s === me && !party ? 'You' : st.seats[s].name);
       const cls = k === 0 ? 'has' : k === 1 ? 'next' : '';
-      return '<li class="' + cls + '">' + (k === 0 ? '<i class="ballDot" aria-hidden="true"></i>' : '') + (k === 1 ? '<small>next</small>' : '') + nm + '</li>';
+      const pips = legs ? '<span class="legPips" aria-label="' + legs[s] + ' of 2 legs">' + '<i class="won"></i>'.repeat(Math.min(2, legs[s])) + '<i></i>'.repeat(Math.max(0, 2 - legs[s])) + '</span>' : '';
+      return '<li class="' + cls + '">' + (k === 0 ? '<i class="ballDot" aria-hidden="true"></i>' : '') + (k === 1 ? '<small>next</small>' : '') + nm + pips + '</li>';
     }).join('');
     el.setAttribute('aria-label', 'Order of play: ' + list.map(s => s === me && !party ? 'you' : st.seats[s].name).join(', then '));
   }
@@ -298,6 +301,22 @@
         setHolderLine('Last one standing', true);
         log('Table cleared. Winding them up tighter...', 'sys');
         scene.figs[me].cheer();
+        break;
+      }
+      case 'legwon': {
+        audio.cheer();
+        const w = e.seat, who = w === me && !party ? 'You take' : nameOf(w) + ' takes';
+        setHolderLine(who + ' leg ' + e.leg, isLocal(w));
+        log(who + ' leg ' + e.leg + '. ' + legTally(e.legs) + '.', 'rare');
+        scene.react && scene.react(w, 'celebrate');
+        scene.say('ref', 'Leg ' + e.leg + ' to ' + (w === me && !party ? 'you' : nameOf(w)) + '.', 'line', 1.8);
+        break;
+      }
+      case 'leg': {
+        scene.reset();
+        const decider = e.legs.filter(x => x > 0).length >= 2 && Math.max.apply(null, e.legs) === 1;
+        log((decider ? 'Leg ' + e.leg + '. The decider.' : 'Leg ' + e.leg + '.') + ' Everyone back on, cards wiped. ' + nameOf(e.seat) + ' kicks off.', 'sys');
+        if (decider) scene.crowdReact && scene.crowdReact('close', e.seat);
         break;
       }
       case 'stage': scene.reset(); log('Table ' + e.stage + '. They\u2019re quicker now.', 'sys'); break;
@@ -611,8 +630,8 @@
   // a red card saved by the second chance shows as a target
   function cardsLine(r) { return r.cards.map(c => c === 'red' ? '\uD83D\uDFE5' : c === 'saved' ? '\uD83C\uDFAF' : '\uD83D\uDFE8').join(''); }
   function partyShare(r) {
-    const lines = r.standings.map(x => x.place + '. ' + x.name + (x.kind === 'bot' ? ' (computer)' : '') + ': ' + x.score + ' pts');
-    return 'Added Time party \u00b7 ' + r.seats + ' players\n' + lines.join('\n') + '\nBeat that.';
+    const lines = r.standings.map(x => x.place + '. ' + x.name + (x.kind === 'bot' ? ' (computer)' : '') + ': ' + (r.bestOf3 ? x.legs + (x.legs === 1 ? ' leg, ' : ' legs, ') : '') + x.score + ' pts');
+    return 'Added Time party \u00b7 ' + r.seats + ' players' + (r.bestOf3 ? ', best of three' : '') + '\n' + lines.join('\n') + '\nBeat that.';
   }
   function shareText(r) {
     if (r.mode === 'party') return partyShare(r);
@@ -637,8 +656,9 @@
     } else if (!revisit) { const pb = store.get('practiceBest', 0); if (r.score > pb) store.set('practiceBest', r.score); }
     $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : (r.mode === 'party' ? 'Party' : 'Practice') + ' \u00b7 ' + r.seats + ' players';
     const champ = r.standings && r.standings[0];
-    $('endTitle').textContent = r.mode === 'party' ? (champ ? champ.name + (champ.kind === 'bot' ? ' wins it' : ' wins') : 'Full time') : r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
-    if (r.mode === 'party') $('endLine').textContent = 'Last one standing wins. Everyone\u2019s points are below.';
+    const legScore = r.bestOf3 && r.standings.length > 1 ? ' ' + r.standings[0].legs + '\u2013' + r.standings[1].legs : '';
+    $('endTitle').textContent = r.mode === 'party' ? (champ ? champ.name + (champ.kind === 'bot' ? ' wins it' : ' wins') + legScore : 'Full time') : r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.bestOf3 ? (r.place === 1 ? 'You win' : ordinal(r.place) + ' of ' + r.seats) + legScore : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
+    if (r.mode === 'party') $('endLine').textContent = r.bestOf3 ? 'Best of three legs, ' + r.legWinners.length + ' played. Everyone\u2019s points are below.' : 'Last one standing wins. Everyone\u2019s points are below.';
     else $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);

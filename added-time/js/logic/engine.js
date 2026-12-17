@@ -18,6 +18,7 @@
     exit: 1.3,       // extra time for a red-card exit
     between: 0.3,
     stageWon: 2.6,
+    legWon: 3.2,
     nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
     chance: 4.5,     // the second-chance mini-game: one tap within this long
     chanceShow: 1.2, // a beat to see whether it went in
@@ -46,7 +47,9 @@
     const o = {}; for (const k of ['hair', 'hat', 'kit', 'col', 'skin']) o[k] = Math.max(0, Math.min(20, l[k] | 0));
     return o;
   }
-  function categoriesNeeded(n) { return 2 * (n - 1) + 1 + 2; }
+  /* Two or three at the table play best of three legs, so they need about two legs' worth. */
+  function categoriesNeeded(n) { const leg = 2 * (n - 1) + 1; return n <= LEG_SEATS ? 2 * leg + 2 : leg + 2; }
+  const LEG_SEATS = 3, LEGS_TO_WIN = 2;
 
   class Game {
     constructor(opts) {
@@ -63,7 +66,7 @@
         i, kind: s.kind === 'bot' ? 'bot' : 'human', name: String(s.name || (s.ch && s.ch.name) || 'Player ' + (i + 1)).trim().slice(0, 14) || 'Player ' + (i + 1),
         custom: s.kind === 'bot' ? null : cleanLook(s.custom),
         ch: s.kind === 'bot' ? s.ch : null, status: 'here',
-        cards: 0, out: false, score: 0, passes: 0, rare: 0, rareStreak: 0, bestStreak: 0, rareCharge: 0,
+        cards: 0, out: false, score: 0, legs: 0, passes: 0, rare: 0, rareStreak: 0, bestStreak: 0, rareCharge: 0,
         dummies: 0, dummiesUsed: 0, power: 0, powersUsed: 0, hint: null, picked: [], chance: false, chanceUsed: false, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
       }));
       // a house rule for practice and party (and for trying things out): every person starts with both
@@ -81,6 +84,9 @@
       this.solo = humans === 1 && this.mode !== 'party';
       this.listeners = [];
       this.stage = 1;
+      // two or three at the table: best of three legs, each one last one standing
+      this.bestOf3 = !this.solo && this.seats.length <= LEG_SEATS;
+      this.leg = 1; this.legWinners = [];
       this.phase = 'idle'; this.wait = 0;
       this.sports = opts.sports && opts.sports.length ? opts.sports.slice() : null;
       this.queue = this.mode === 'daily'
@@ -206,6 +212,7 @@
         case 'whistle': this.afterWhistle(); break;
         case 'between': this.startPeriod(); break;
         case 'stagewon': this.nextStage(); break;
+        case 'legwon': this.nextLeg(); break;
         case 'nutmeg': this.chooseNutmeg(this.pending.seat, null); break;   // too slow: it picks itself
         case 'chance': this.resolveChance(false); break;                    // didn't tap in time
         case 'pick': this.choosePick(this.pending.seat, null); break;       // too slow: the first option
@@ -492,7 +499,18 @@
           this.emit('stagewon', { seat: me.i, stage: this.stage, score: me.score });
           return;
         }
-      } else if (left.length <= 1 || !this.humansIn().length) { this.finish(); return; }
+      } else if (left.length <= 1 || !this.humansIn().length) {
+        if (this.bestOf3) {
+          const w = left.slice().sort((a, b) => this.seats[b].score - this.seats[a].score)[0];
+          this.seats[w].legs++; this.legWinners.push(w);
+          if (this.seats[w].legs < LEGS_TO_WIN) {
+            this.phase = 'legwon'; this.wait = T.legWon;
+            this.emit('legwon', { seat: w, leg: this.leg, legs: this.seats.map(s => s.legs) });
+            return;
+          }
+        }
+        this.finish(); return;
+      }
       this.starter = this.seats[i].out ? this.nextFrom(i, 1) : i;
       if (this.round.whistles >= this.round.maxWhistles || this.available() < 3) { this.nextRound(); return; }
       this.holder = this.starter;
@@ -509,6 +527,17 @@
       this.nextRound();
     }
 
+    /* Everyone back on, cards wiped; whoever went off first in the last leg starts. */
+    nextLeg() {
+      const first = this.outOrder.length ? this.outOrder[0] : this.legWinners[this.legWinners.length - 1];
+      this.leg++;
+      for (const s of this.seats) { s.out = false; s.cards = 0; }
+      this.exitsUsed = []; this.outOrder = [];
+      this.starter = first;
+      this.emit('leg', { leg: this.leg, seat: first, legs: this.seats.map(s => s.legs) });
+      this.nextRound();
+    }
+
     bestSport(s) {
       let best = null, bestN = 0;
       for (const k in s.bySport) if (s.bySport[k] > bestN) { best = k; bestN = s.bySport[k]; }
@@ -519,14 +548,17 @@
       this.phase = 'over';
       // Places: anyone still in first (by score), then the last to be sent off, and so on.
       const still = this.active().sort((a, b) => this.seats[b].score - this.seats[a].score);
-      const order = still.concat(this.outOrder.slice().reverse());
+      let order = still.concat(this.outOrder.slice().reverse());
+      // best of three: legs won first, then how the last leg went
+      if (this.bestOf3) { const pos = i => order.indexOf(i); order = order.slice().sort((a, b) => (this.seats[b].legs - this.seats[a].legs) || (pos(a) - pos(b))); }
       const standings = order.map((i, k) => {
         const s = this.seats[i];
-        return { seat: i, place: k + 1, name: s.name, kind: s.kind, score: s.score, passes: s.passes, rare: s.rare, cards: s.cardsLog.slice(), out: s.out };
+        return { seat: i, place: k + 1, name: s.name, kind: s.kind, score: s.score, legs: s.legs, passes: s.passes, rare: s.rare, cards: s.cardsLog.slice(), out: s.out };
       });
       this.result = {
         mode: this.mode, day: this.day, stage: this.stage, tablesWon: this.solo ? this.stage - 1 : 0, rounds: this.round ? this.round.n : 0,
-        winner: !this.solo && still.length === 1 ? still[0] : null, standings
+        winner: this.bestOf3 ? order[0] : !this.solo && still.length === 1 ? still[0] : null, standings,
+        bestOf3: this.bestOf3, legWinners: this.legWinners.slice()
       };
       this.emit('over', { result: this.result });
     }
@@ -539,7 +571,7 @@
       return {
         mode: R.mode, day: R.day, seat: i, seats: this.seats.length, solo: this.solo, place: st ? st.place : null, winner: R.winner,
         passes: s.passes, score: s.score, rare: s.rare, stage: R.stage, tablesWon: R.tablesWon, cards: s.cardsLog.slice(),
-        bestSport: this.bestSport(s), varLog: s.varLog.slice(), bestStreak: s.bestStreak, dummiesUsed: s.dummiesUsed, powersUsed: s.powersUsed, out: s.out,
+        bestSport: this.bestSport(s), varLog: s.varLog.slice(), bestStreak: s.bestStreak, legs: s.legs, bestOf3: R.bestOf3, legWinners: R.legWinners, dummiesUsed: s.dummiesUsed, powersUsed: s.powersUsed, out: s.out,
         standings: R.standings
       };
     }

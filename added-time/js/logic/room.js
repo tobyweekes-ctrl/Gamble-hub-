@@ -17,7 +17,7 @@
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
-    'score', 'bonus', 'streak', 'dir', 'stage', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
+    'score', 'bonus', 'streak', 'dir', 'stage', 'leg', 'legs', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
     'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at', 'pickedBy', 'close'];
 
   /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
@@ -127,14 +127,14 @@
       const g = this.game, rd = g.round, s = g.seats[me];
       const pend = g.pending && g.pending.seat === me ? g.pending : null;
       return {
-        me, mode: g.mode, day: g.day, solo: g.solo, stage: g.stage, phase: g.phase, holder: g.holder, dir: g.dir,
+        me, mode: g.mode, day: g.day, solo: g.solo, stage: g.stage, bestOf3: g.bestOf3, leg: g.leg, phase: g.phase, holder: g.holder, dir: g.dir,
         tension: Math.round(g.tension() * 10) / 10,
         round: rd ? {
           n: rd.n, rtype: rd.type, typeName: E.TYPE_NAMES[rd.type], cat: catView(rd.cat), whistles: rd.whistles,
           bannedNames: [...rd.banned].map(i => rd.index.entries[i].name),
           said: [...rd.used].map(i => rd.index.entries[i].name)          // answers already given aloud
         } : null,
-        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', custom: x.custom, status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance, power: x.power })),
+        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', custom: x.custom, status: x.status, cards: x.cards, out: x.out, score: x.score, legs: x.legs, passes: x.passes, chance: x.chance, power: x.power })),
         chanceGame: g.chanceGame ? (({ seat, kind, period, phase0, centre, width, limit, t }) => ({ seat, kind, period, phase0, centre, width, limit, t }))(g.chanceGame) : null,
         mine: s ? {
           dummies: s.dummies, varUsed: s.varUsed, power: s.power, canPick: g.mode !== 'daily',

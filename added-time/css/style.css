@@ -263,3 +263,9 @@ body.trying #chanceBox { position: fixed; top: 44%; z-index: 61; }
 #order li.next { background: var(--card); color: var(--ink); border-color: var(--red); font-size: 15px; }
 #order li.next small { font: 700 11px var(--body); color: var(--red); }
 #order .ballDot { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff8e6, #d8c8a5 60%, #8a7458); border: 1.5px solid var(--ink); }
+
+/* best of three: legs won beside each name in the running order */
+#order .legPips { display: inline-flex; gap: 2px; margin-left: 5px; }
+#order .legPips i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .55; }
+#order .legPips i.won { background: var(--red); border-color: var(--ink); opacity: 1; }
+#order li.has .legPips i.won { background: var(--ink); }

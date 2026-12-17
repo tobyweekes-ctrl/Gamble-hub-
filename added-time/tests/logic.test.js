@@ -70,25 +70,28 @@ ok(look('snooker-colours', 'pint').length === 0, 'pint != pink');
 const sportsSeen = {};
 let prevDayIds = [];
 const lastSeen = {};
-let minGap = 999;
-for (let d = 1; d <= 120; d++) {
+let minGap = 999, nicheTotal = 0, thinDays = 0;
+for (let d = 1; d <= 400; d++) {
   const p = S.dailyPlan(data, d);
   ok(p.rounds.length === 6, 'six per day');
   const sports = new Set(p.rounds.map(r => r.cat.sport));
   ok(sports.size >= 5, 'five sports day ' + d);
   const niche = p.rounds.filter(r => data.SPORTS[r.cat.sport].niche).length;
-  ok(niche >= 3, 'three niche day ' + d);
+  if (d <= S.LEGACY_DAYS) ok(niche >= 3, 'niche sports day ' + d); else if (niche < 2) thinDays++;
+  nicheTotal += niche;
   for (let i = 1; i < 6; i++) ok(p.rounds[i].type !== p.rounds[i - 1].type, 'type repeat day ' + d);
   ok(p.extra[0].type !== p.rounds[5].type, 'type repeat into extra ' + d);
   for (const r of p.rounds) {
-    if (lastSeen[r.cat.id]) minGap = Math.min(minGap, d - lastSeen[r.cat.id]);
+    if (lastSeen[r.cat.id]) { minGap = Math.min(minGap, d - lastSeen[r.cat.id]); if (d > S.LEGACY_DAYS) ok(d - lastSeen[r.cat.id] >= S.GAP, 'daily gap ' + r.cat.id + ' day ' + d); }
     lastSeen[r.cat.id] = d;
     if (r.type === 'quick') ok(r.cat.difficulty === 1, 'quick on easy');
   }
   const again = S.dailyPlan(data, d);
   ok(again.rounds.map(r => r.cat.id).join() === p.rounds.map(r => r.cat.id).join(), 'deterministic');
 }
-console.log('schedule: minimum gap before a category repeats =', minGap, 'days (' + data.CATEGORIES.length + ' categories / 6 per day)');
+ok(nicheTotal / 400 >= 2.6, 'niche average ' + nicheTotal / 400);
+ok(thinDays <= 6, 'days with under two niche sports: ' + thinDays);
+console.log('schedule: niche sports per day', (nicheTotal / 400).toFixed(2), '; smallest gap from day', S.LEGACY_DAYS + 1, 'on = ', minGap, 'days (' + data.CATEGORIES.length + ' categories / 6 per day)');
 const typeCount = {};
 for (let d = 1; d <= 120; d++) S.dailyPlan(data, d).rounds.forEach(r => typeCount[r.type] = (typeCount[r.type] || 0) + 1);
 console.log('round types over 120 days', typeCount);

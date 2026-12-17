@@ -11,7 +11,31 @@ const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL', ms
 /* ---- seat limits ---- */
 let threw = false; try { makeTable('H', 1); } catch (e) { threw = true; } ok(threw, 'one seat refused');
 threw = false; try { makeTable('HHHHHHHHHHH', 1); } catch (e) { threw = true; } ok(threw, 'eleven seats refused');
-ok(categoriesNeeded(2) === 5 && categoriesNeeded(10) === 21, 'categories needed');
+ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4) === 9 && categoriesNeeded(10) === 21, 'categories needed');
+
+/* ---- two or three at the table: best of three legs ---- */
+{
+  const legsSeen = {};
+  for (const [kinds, seeds] of [['HH', [1, 2, 3, 4, 5, 6]], ['HHH', [7, 8, 9, 10]], ['HHB', [11, 12]]]) {
+    for (const seed of seeds) {
+      const g = playTable(kinds, seed);
+      const R = g.result, G = g.room.game;
+      ok(R && R.bestOf3, 'best of three at ' + kinds.length);
+      const top = R.standings[0];
+      ok(top.legs === 2 && R.winner === top.seat, 'winner took two legs (' + kinds + ' seed ' + seed + '): ' + R.standings.map(x => x.name + ' ' + x.legs).join(', '));
+      ok(R.legWinners.length >= 2 && R.legWinners.length <= (kinds.length === 2 ? 3 : 4), 'legs played ' + R.legWinners.length);
+      ok(R.standings.every((x, k) => k === 0 || x.legs <= R.standings[k - 1].legs), 'standings by legs');
+      ok(g.leaks.length === 0, 'no leaks in best of three');
+      legsSeen[R.legWinners.length] = (legsSeen[R.legWinners.length] || 0) + 1;
+      // the same actions give the same match
+      const again = Room.restore(g.room.save(), ENV);
+      ok(JSON.stringify(again.game.result.legWinners) === JSON.stringify(R.legWinners), 'best of three replays the same');
+    }
+  }
+  console.log('best of three: legs played', legsSeen);
+  const four = playTable('HHBB', 21);
+  ok(!four.result.bestOf3 && four.result.legWinners.length === 0, 'four seats: one leg');
+}
 
 /* ---- no two seats share a name, and a look is only five small numbers ---- */
 {

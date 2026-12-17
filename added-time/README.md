@@ -124,15 +124,24 @@ same categories for everyone.
   referee for a red card.
 - Tension now grows with how long the current period has run, not with the time left, so nothing on screen (rattle,
   sweat, the lights going down around the holder, the heartbeat, the throbbing name plate) can give the clock away.
+- Best of three: a table of 2 or 3 (not solo against the computer) plays legs. Each leg is last one standing; everyone
+  comes back on with cards wiped, and whoever went off first kicks off the next. First to 2 legs wins (with 3 players and
+  three different leg winners, a fourth leg decides it). Legs show as pips in the running order. With scripted players,
+  2 people average 4 minutes and 3 people about 8.
 
 ## Daily schedule
 
-`#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,
-starting with an approachable one. Categories are chosen least-recently-used, with a 30-day cooldown that only applies once
-there are enough categories to honour it. With 145 categories and 6 a day, a category comes back after 17 days at
-the least. The full 30-day rule needs about 180 categories, and about 90 niche ones (there are 56), because three
-niche sports a day takes priority over the cooldown. If a game outlasts the 6, it carries on with the rest of the pool
-in a fixed order, so everyone still gets the same sequence.
+`#1` is 1 December 2026. Each day: 6 categories from 6 different sports, at most one sudden-death list, starting with an
+approachable one. Days 1 to 17 (up to 17 December 2026) keep the picks they were played with, so a saved run still matches.
+
+From day 18, the six headline rounds never repeat a category within 21 days (checked over 400 days in the tests; the
+smallest gap is exactly 21). That costs a little niche coverage: the niche sports have about 8 lists each, and a 21-day gap
+only leaves room for 8 niche lists every 3 days, so a day now has 2 or 3 niche sports (2.65 on average) rather than always 3,
+and over 400 days 5 days drop below 2, mostly just after the switch.
+
+A bigger table can outlast the six. Rounds 7 to 10 are picked to sit as far as possible from any recent or coming use; with
+145 categories they come back after 10 to 13 days, not 21 (a strict 21 days for 10 rounds a day needs about 210 categories).
+Beyond round 10 the rest of the pool follows in a fixed order, the same for everyone.
 
 Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
 direction flips), Quick Feet (only on easy lists). Never the same type twice in a row, including into the overflow.
@@ -189,17 +198,32 @@ Every sport now has at least 8 categories (UFC has 9). The thinnest went first: 
 (`data/categories2.js`), then everything else (`categories3.js`, `categories4.js`). Lists were read from Wikipedia on
 17 December 2026. Each category's `source` line says where any part came from a page summary or from memory.
 
-**Not verified against a page (from memory, kept because I'm confident, but treat as unchecked):**
-- **Snooker nicknames** (the nicknames page doesn't exist), **F1 nicknames**, **golf nicknames**: all from memory.
-- **Snowboarding tricks**: the trick list page doesn't exist and the main page names few tricks; most are from memory.
-- **British Olympic athletics champions**, 1968 on (the page read stopped part-way through 1920).
-- **US Open women's champions** 2019 on (Andreescu, Osaka, Raducanu, Swiatek, Gauff, Sabalenka); Rybakina 2026 is from the page.
-- **500 Test wickets**: McGrath, Lyon, Ashwin and Walsh. **Ozeki since 2000**: most names. **Sumo countries**: USA, Russia, Ukraine.
-- **PGA champions** 2000 to 2023 and **Open champions** for 1981, 1984 to 1989, 1991, 1994 to 1998 and 2001.
-- **WWE Champions**, **WrestleMania cities**, **tag teams**, **stables** and **halftime headliners**: written from memory
-  and checked only against the parts of each page that were read.
-- **GB Winter Olympic curling team-mates** (2002 and 2022).
-- Decoy reasons ("Lost the 1997 final" and so on) are mine throughout.
+**Lists that were written from memory have now been checked (polish round, 17 December 2026).** Each answer was checked
+against a Wikipedia page (a winners table, a glossary, or the person's own article), and anything that couldn't be confirmed
+was taken out:
+- **Snooker terms**: dropped Cannon, Plant, Kiss, Double, Screw, Stun, Side, Miss, Respotted black, Re-rack and Deciding
+  frame (either not labelled as snooker or in the part of the glossary the reader couldn't reach). Added glossary terms
+  labelled snooker: colour ball, black ball, black spot, half-butt, in-hand, forced shot, flat-back pack, cocked-hat
+  double, in-or-over shot.
+- **Snooker nicknames**: all confirmed from each player's infobox except Ken Doherty, now "The Darlin' of Dublin" or
+  "Crafty Ken". Added "Romford Slim" for Steve Davis.
+- **F1 nicknames**: dropped Schumacher, Verstappen, Alonso, Sainz, Montoya and Moss (not found in the article text read),
+  and Russell, Lauda, Webber, Vettel and Maldonado (found only in a summary). Mansell keeps "Il Leone" only. 12 drivers left.
+- **Golf nicknames**: all confirmed except Palmer's "Arnie". Added The Great White Shark, Mr Fitness, The Slammer, The
+  Bison and Txema.
+- **Snowboarding**: dropped Ollie, Nollie, Grab, Method, Mute, Melon, Stalefish, Nose grab, Japan, McTwist, Double cork,
+  Butter, Boardslide and Haakon flip. Added Tindy, back and front flip, snowboard cross, freeride, freestyle, terrain park,
+  splitboard and Snurfer. 27 left.
+- **Sumo countries**: Samoa moved from decoy to answer (Nankairyu reached maegashira 2); Canada is the new decoy.
+  **Ozeki since 2000**: all confirmed; Kotomitsuki added (he was missing).
+- **WrestleMania cities**: all confirmed from the events table or each early edition's own page; Inglewood added.
+  Riyadh's decoy note now says "Not until 2027".
+- **Stables**: all confirmed from each stable's own article. Demolition dropped as a decoy (a third member joined).
+- Confirmed in full, no change: 500 Test wickets, US Open women's champions, PGA and Open champions (every year), WWE
+  Champions, British Olympic athletics champions (each athlete's own article), British Winter Olympic champions including
+  both curling line-ups.
+- Every sport still has at least 8 categories; none was removed whole.
+- Decoy reasons ("Lost the 1997 final" and so on) are still mine.
 
 **Read only from a summary of the page, not its text:** later UFC champions (after Cormier at heavyweight; lightweight and
 welterweight lists), NBA MVPs and Slam Dunk winners after 2013, first draft picks from 1990, later Britain's and Europe's

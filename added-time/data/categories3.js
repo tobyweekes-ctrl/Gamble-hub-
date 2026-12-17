@@ -85,23 +85,24 @@
   {
     id: 'snooker-terms', sport: 'snooker', kind: 'terms', difficulty: 1,
     title: "Snooker terms", hint: "Words heard at the Crucible",
-    source: "Wikipedia: Glossary of cue sports terms (A to I read in full); later entries from memory", checked: C,
-    answers: ["Century|century break|!big", "Maximum|147|!big", "Foul|!big", "Snooker", "Break", "Baulk", "Baulk line", "Free ball", "Frame ball", "Fluke", "In-off",
-      "Cannon", "Clearance", "Cushion", "Cue ball", "Plant", "Kiss", "Double", "Rest", "Spider", "Swan", "Extension", "Safety", "Containing safety", "Screw",
-      "Stun", "Side", "Kick", "Miss", "Respotted black", "Re-rack", "Concession", "Dead frame", "Deciding frame|decider", "Half-century", "Hook rest",
-      "Escape", "Touching ball", "Crucible curse|!rare", "Hold the spot|!rare", "Dump shot|!rare", "Snookers required"],
+    source: "Wikipedia: Glossary of cue sports terms (each term checked in a snooker entry, Dec 2026)", checked: C,
+    answers: ["Century|century break|!big", "Maximum|maximum break|147|!big", "Foul|!big", "Snooker", "Break", "Baulk", "Baulk line", "Free ball", "Frame ball", "Fluke", "In-off",
+      "Clearance", "Cushion|baulk cushion", "Cue ball", "Rest", "Spider", "Swan", "Extension", "Safety", "Containing safety", "Kick", "Concession", "Dead frame",
+      "Half-century", "Hook rest", "Half-butt", "Escape", "Touching ball", "Colour ball|colour|color ball", "Black ball", "Black spot", "In-hand|ball in hand",
+      "Forced shot", "Flat-back pack|!rare", "Cocked-hat double|!rare", "In-or-over shot|in-or-over|!rare", "Crucible curse|!rare", "Hold the spot|!rare",
+      "Dump shot|!rare", "Snookers required"],
     decoys: ["Bullseye|Wrong sport.", "Ace|Wrong sport.", "Checkout|Darts.", "Birdie|Golf."]
   },
   {
     id: 'snooker-nicknames', sport: 'snooker', kind: 'nicknames', difficulty: 2, people: true,
     title: "Snooker players by nickname", hint: "Name the player or the nickname",
-    source: "From memory: the nicknames page was not available (unverified, see README)", checked: C,
+    source: "Wikipedia: each player's own article (infobox nicknames), checked Dec 2026", checked: C,
     answers: ["Ronnie O'Sullivan|The Rocket|Rocket|!big", "Jimmy White|The Whirlwind|Whirlwind|!big", "Alex Higgins|The Hurricane|Hurricane|!big",
-      "Mark Selby|The Jester from Leicester|Jester", "Shaun Murphy|The Magician|Magician", "Neil Robertson|The Thunder from Down Under|Thunder from Down Under",
+      "Mark Selby|The Jester from Leicester|Jester", "Shaun Murphy|The Magician|Magician", "Neil Robertson|The Thunder from Down Under|Thunder from Down Under|Thunder from Down-Under",
       "Judd Trump|The Ace in the Pack|Ace in the Pack", "John Higgins|The Wizard of Wishaw|Wizard of Wishaw", "Mark Williams|The Welsh Potting Machine",
-      "Steve Davis|The Nugget|Nugget|Interesting", "Ray Reardon|Dracula", "Cliff Thorburn|The Grinder|Grinder", "Mark Allen|The Pistol|Pistol",
+      "Steve Davis|The Nugget|Nugget|Interesting|Romford Slim", "Ray Reardon|Dracula", "Cliff Thorburn|The Grinder|Grinder", "Mark Allen|The Pistol|Pistol",
       "Kyren Wilson|The Warrior|Warrior", "Barry Hawkins|The Hawk|Hawk", "Ali Carter|The Captain|Captain", "Stuart Bingham|Ball-Run|Ballrun",
-      "Joe Perry|The Gentleman|Gentleman", "Jack Lisowski|Jackpot", "Ken Doherty|Darlin' Dub|Darling Dub", "Willie Thorne|Mr Maximum|!rare",
+      "Joe Perry|The Gentleman|Gentleman", "Jack Lisowski|Jackpot|Jack-pot", "Ken Doherty|The Darlin' of Dublin|Darlin of Dublin|Darling of Dublin|Crafty Ken", "Willie Thorne|Mr Maximum|Mr. Maximum|!rare",
       "Tony Drago|The Tornado|Tornado|!rare"],
     decoys: ["The Power|That's Phil Taylor, darts.", "Snakebite|Peter Wright, darts.", "The Nuke|Luke Littler, darts.", "The Iceman|Gerwyn Price, darts."]
   },
@@ -187,13 +188,11 @@
   {
     id: 'f1-nicknames', sport: 'f1', kind: 'nicknames', difficulty: 2, people: true,
     title: "F1 drivers by nickname", hint: "Name the driver or the nickname",
-    source: "From memory (common press nicknames; unverified, see README)", checked: C,
-    answers: ["Alain Prost|The Professor|!big", "Kimi Raikkonen|Kimi Räikkönen|Iceman|!big", "Michael Schumacher|Schumi|!big", "Nigel Mansell|Il Leone|Red Five",
-      "Max Verstappen|Mad Max|Super Max", "Fernando Alonso|El Nano", "Mika Hakkinen|Mika Häkkinen|Flying Finn", "Daniel Ricciardo|Honey Badger",
-      "Carlos Sainz|Smooth Operator", "Nico Hulkenberg|Nico Hülkenberg|The Hulk", "Sergio Perez|Sergio Pérez|Checo", "George Russell|Mr Saturday",
-      "Niki Lauda|The Rat", "Mark Webber|Aussie Grit", "James Hunt|Hunt the Shunt", "Jack Brabham|Black Jack", "Juan Manuel Fangio|The Maestro|El Chueco",
-      "Rubens Barrichello|Rubinho", "Kevin Magnussen|K-Mag", "Sebastian Vettel|Baby Schumi", "Juan Pablo Montoya|JPM", "Pastor Maldonado|Crashtor|!rare",
-      "Stirling Moss|Mr Motor Racing|!rare"],
+    source: "Wikipedia: each driver's own article (nickname in the lead or body), checked Dec 2026; unconfirmed ones removed", checked: C,
+    answers: ["Alain Prost|The Professor|!big", "Kimi Raikkonen|Kimi Räikkönen|Iceman|The Iceman|!big", "Nigel Mansell|Il Leone",
+      "Mika Hakkinen|Mika Häkkinen|Flying Finn|The Flying Finn", "Daniel Ricciardo|Honey Badger|The Honey Badger|!big",
+      "Nico Hulkenberg|Nico Hülkenberg|The Hulk", "Sergio Perez|Sergio Pérez|Checo", "James Hunt|The Shunt|Hunt the Shunt", "Jack Brabham|Black Jack",
+      "Juan Manuel Fangio|El Maestro|The Maestro|El Chueco", "Rubens Barrichello|Rubinho", "Kevin Magnussen|K-Mag|!rare"],
     decoys: ["The Rocket|Ronnie O'Sullivan, snooker.", "The Power|Phil Taylor, darts.", "Iron Mike|Mike Tyson, boxing."]
   },
   /* ---------------- Cricket ---------------- */
@@ -227,7 +226,7 @@
   {
     id: 'wickets-500', sport: 'cricket', kind: 'people', difficulty: 3, short: true, people: true,
     title: "Bowlers with 500 Test wickets", hint: "Sudden death: only nine",
-    source: "Wikipedia: List of Test cricket records (first five from page text; McGrath, Lyon, Ashwin and Walsh from memory)", checked: C,
+    source: "Wikipedia: List of Test cricket records (all nine checked against the page, Dec 2026)", checked: C,
     answers: ["Muttiah Muralitharan|Murali|!big", "Shane Warne|Warney|!big", "James Anderson|Jimmy Anderson|!big", "Stuart Broad", "Anil Kumble", "Glenn McGrath",
       "Nathan Lyon", "Ravichandran Ashwin|Ashwin", "Courtney Walsh|!rare"],
     decoys: ["Kapil Dev|Finished on 434.", "Richard Hadlee|431.", "Curtly Ambrose|405.", "Dale Steyn|439.", "Wasim Akram|414."]
@@ -276,7 +275,7 @@
   {
     id: 'us-open-women', sport: 'tennis', kind: 'winners', difficulty: 2, people: true,
     title: "US Open women's champions", hint: "Open era, since 1968",
-    source: "Wikipedia: List of US Open women's singles champions (to 2018 from the page; 2019 on from memory and the infobox)", checked: C,
+    source: "Wikipedia: List of US Open women's singles champions (all checked against the page, Dec 2026)", checked: C,
     answers: ["Serena Williams|!big", "Chris Evert|!big", "Steffi Graf|!big", "Emma Raducanu|!big", "Martina Navratilova", "Venus Williams", "Monica Seles",
       "Coco Gauff", "Aryna Sabalenka", "Iga Swiatek|Iga Świątek", "Naomi Osaka", "Kim Clijsters", "Justine Henin", "Maria Sharapova", "Billie Jean King",
       "Margaret Court", "Virginia Wade", "Tracy Austin", "Hana Mandlikova|Hana Mandlíková", "Gabriela Sabatini", "Arantxa Sanchez Vicario|Arantxa Sánchez Vicario",
@@ -336,7 +335,7 @@
   {
     id: 'gb-athletics-golds', sport: 'athletics', kind: 'people', difficulty: 2, people: true,
     title: "British Olympic athletics champions", hint: "Since 1960",
-    source: "Wikipedia: Great Britain at the Olympics (to 1964 from the page summary); 1968 on from memory (unverified, see README)", checked: C,
+    source: "Wikipedia: Great Britain at the Olympics, and each athlete's own article (checked Dec 2026)", checked: C,
     answers: ["Mo Farah|!big", "Jessica Ennis-Hill|Jessica Ennis|Jess Ennis|!big", "Kelly Holmes|!big", "Sebastian Coe|Seb Coe|!big", "Daley Thompson", "Linford Christie",
       "Sally Gunnell", "Jonathan Edwards", "Denise Lewis", "Greg Rutherford", "Christine Ohuruogu", "Steve Ovett", "Allan Wells", "Tessa Sanderson",
       "Keely Hodgkinson", "Mary Peters", "David Hemery", "Lynn Davies", "Mary Rand", "Ann Packer", "Ken Matthews", "Don Thompson", "Darren Campbell",

@@ -151,7 +151,7 @@
   {
     id: 'pga-champs', sport: 'golf', kind: 'winners', difficulty: 3, people: true,
     title: "PGA Championship winners", hint: "Since 2000",
-    source: "Wikipedia: PGA Championship, winners table (2024 to 2026 checked; earlier from memory)", checked: C,
+    source: "Wikipedia: PGA Championship, winners table (every year 2000 to 2026 checked, Dec 2026)", checked: C,
     answers: ["Tiger Woods|!big", "Rory McIlroy|!big", "Brooks Koepka", "Phil Mickelson|Lefty", "Justin Thomas", "Scottie Scheffler", "Xander Schauffele",
       "Collin Morikawa", "Jason Day", "Padraig Harrington|Pádraig Harrington", "Martin Kaymer", "Vijay Singh", "Keegan Bradley", "Jason Dufner", "Jimmy Walker",
       "Y.E. Yang|YE Yang", "Aaron Rai", "David Toms", "Rich Beem", "Shaun Micheel|!rare"],
@@ -160,7 +160,7 @@
   {
     id: 'open-champs', sport: 'golf', kind: 'winners', difficulty: 2, people: true,
     title: "Open champions since 1980", hint: "The Claret Jug",
-    source: "Wikipedia: The Open Championship (Watson and 2026 from page text; others from the summary and memory)", checked: C,
+    source: "Wikipedia: The Open Championship, winners table (every year 1980 to 2026 checked, Dec 2026)", checked: C,
     answers: ["Tiger Woods|!big", "Nick Faldo|!big", "Seve Ballesteros|Seve|!big", "Rory McIlroy", "Tom Watson", "Greg Norman|The Shark", "Ernie Els|Big Easy",
       "Padraig Harrington|Pádraig Harrington", "Phil Mickelson", "Jordan Spieth", "Darren Clarke", "Sandy Lyle", "Paul Lawrie", "Henrik Stenson",
       "Francesco Molinari", "Shane Lowry", "Collin Morikawa", "Cameron Smith", "Brian Harman", "Xander Schauffele", "Scottie Scheffler", "Ryan Fox",
@@ -180,12 +180,12 @@
   {
     id: 'golf-nicknames', sport: 'golf', kind: 'nicknames', difficulty: 2, people: true,
     title: "Golfers by nickname", hint: "Name the golfer or the nickname",
-    source: "From memory (well-known nicknames; unverified, see README)", checked: C,
-    answers: ["Tiger Woods|Tiger|!big", "Jack Nicklaus|The Golden Bear|Golden Bear|!big", "Arnold Palmer|The King|Arnie", "Greg Norman|The Shark|Shark",
-      "Ernie Els|The Big Easy|Big Easy", "Phil Mickelson|Lefty", "Lee Trevino|Supermex|Merry Mex", "Gary Player|The Black Knight|Black Knight",
+    source: "Wikipedia: each golfer's own article (infobox nicknames), checked Dec 2026", checked: C,
+    answers: ["Tiger Woods|Tiger|!big", "Jack Nicklaus|The Golden Bear|Golden Bear|!big", "Arnold Palmer|The King", "Greg Norman|The Shark|Shark|The Great White Shark|Great White Shark",
+      "Ernie Els|The Big Easy|Big Easy", "Phil Mickelson|Lefty", "Lee Trevino|Supermex|Merry Mex", "Gary Player|The Black Knight|Black Knight|Mr Fitness",
       "Sergio Garcia|El Nino|El Niño", "Fred Couples|Boom Boom", "Colin Montgomerie|Monty", "Craig Stadler|The Walrus|Walrus", "John Daly|Long John|Wild Thing",
-      "Ben Hogan|The Hawk|Bantam Ben", "Sam Snead|Slammin' Sammy|Slammin Sammy", "Byron Nelson|Lord Byron", "Andrew Johnston|Beef", "Bryson DeChambeau|The Scientist",
-      "Ian Woosnam|Woosie", "Jose Maria Olazabal|Ollie", "Miguel Angel Jimenez|The Mechanic|!rare"],
+      "Ben Hogan|The Hawk|Bantam Ben", "Sam Snead|Slammin' Sammy|Slammin Sammy|The Slammer", "Byron Nelson|Lord Byron", "Andrew Johnston|Beef", "Bryson DeChambeau|The Scientist|The Bison",
+      "Ian Woosnam|Woosie", "Jose Maria Olazabal|Ollie|Txema", "Miguel Angel Jimenez|The Mechanic|!rare"],
     decoys: ["The Rocket|Snooker.", "The Power|Darts.", "Iron Mike|Boxing.", "Iceman|Kimi, F1."]
   },
   /* ---------------- Winter sports ---------------- */
@@ -215,10 +215,10 @@
   {
     id: 'gb-winter-golds', sport: 'winter', kind: 'people', difficulty: 3, people: true,
     title: "British Winter Olympic champions", hint: "Team-mates count",
-    source: "Wikipedia: Great Britain at the Winter Olympics (2026 from the page; curling team-mates from memory)", checked: C,
+    source: "Wikipedia: Great Britain at the Winter Olympics (2026 page and the 2002 and 2022 curling line-ups, checked Dec 2026)", checked: C,
     answers: ["Jayne Torvill|Torvill|!big", "Christopher Dean|Dean|!big", "Lizzy Yarnold|!big", "Amy Williams", "John Curry", "Robin Cousins", "Rhona Martin",
       "Eve Muirhead", "Matt Weston", "Charlotte Bankes", "Huw Nightingale", "Tabitha Stoecker", "Jeannette Altwegg", "Tony Nash", "Robin Dixon",
-      "Vicky Wright|!rare", "Jennifer Dodds|!rare", "Hailey Duff|!rare", "Mili Smith|!rare", "Debbie Knox|!rare", "Fiona MacDonald|!rare", "Janice Rankin|!rare",
+      "Vicky Wright|!rare", "Jennifer Dodds|!rare", "Hailey Duff|!rare", "Mili Smith|!rare", "Debbie Knox|Deborah Knox|!rare", "Fiona MacDonald|!rare", "Janice Rankin|!rare",
       "Margaret Morton|!rare"],
     decoys: ["Eddie the Eagle|Came last. Loved for it.", "Shelley Rudman|Silver.", "Jenny Jones|Bronze.", "Alain Baxter|Bronze, then stripped."]
   },
@@ -233,11 +233,11 @@
   {
     id: 'snowboard-terms', sport: 'winter', kind: 'terms', difficulty: 2,
     title: "Snowboarding tricks and terms", hint: "Stomp it",
-    source: "Wikipedia: Snowboarding (few tricks listed; most from memory, unverified, see README)", checked: C,
-    answers: ["Ollie|!big", "Halfpipe|half-pipe|!big", "Grab|!big", "Nollie", "Indy|indy grab", "Method|method grab", "Mute|mute grab", "Melon|melon grab",
-      "Stalefish", "Tail grab", "Nose grab", "Japan|Japan air", "McTwist", "Rodeo", "Cork", "Double cork", "Backside", "Frontside", "Switch", "Goofy", "Regular",
-      "Butter", "Boardslide", "50-50|fifty-fifty", "Rail", "Jib|jibbing", "Slopestyle", "Big air", "Carve|carving", "Tamedog|!rare", "Wildcat|!rare",
-      "Haakon flip|!rare"],
+    source: "Wikipedia: Snowboarding, and Glossary of skiing and snowboarding terms (checked Dec 2026; unconfirmed tricks removed)", checked: C,
+    answers: ["Halfpipe|half-pipe|!big", "Big air|!big", "Slopestyle|!big", "Indy|indy grab", "Tail grab", "Tindy", "Rodeo", "Cork", "Backside", "Frontside",
+      "Switch|switch stance", "Goofy|goofy stance", "Regular|regular stance", "50-50|fifty-fifty", "Rail", "Jib|jibbing", "Carve|carving", "Back flip|backflip",
+      "Front flip|frontflip", "Snowboard cross|boardercross", "Freeride|freeriding", "Freestyle", "Terrain park|park", "Splitboard", "Snurfer|!rare",
+      "Tamedog|!rare", "Wildcat|!rare"],
     decoys: ["Kickflip|Skateboarding.", "Telemark|Skiing.", "Axel|Skating.", "Snowplough|Skiing, and not cool."]
   },
   /* ---------------- Sumo ---------------- */
@@ -254,10 +254,10 @@
   {
     id: 'ozeki', sport: 'sumo', kind: 'people', difficulty: 3, people: true,
     title: "Sumo wrestlers promoted to ozeki since 2000", hint: "Even if they went higher",
-    source: "Wikipedia: List of ozeki (partly from memory; Aonishiki from the page)", checked: C,
+    source: "Wikipedia: List of ozeki, and each yokozuna's own article (checked Dec 2026)", checked: C,
     answers: ["Hakuho|!big", "Asashoryu|!big", "Terunofuji", "Kisenosato", "Harumafuji", "Kakuryu", "Kotooshu", "Baruto", "Kaio", "Tochiazuma", "Kotoshogiku",
       "Goeido", "Takayasu", "Tochinoshin", "Takakeisho", "Asanoyama", "Shodai", "Mitakeumi", "Kirishima|Kiribayama", "Hoshoryu", "Kotozakura|Kotonowaka",
-      "Onosato", "Aonishiki", "Musoyama|!rare", "Miyabiyama|!rare"],
+      "Onosato", "Aonishiki", "Kotomitsuki|!rare", "Musoyama|!rare", "Miyabiyama|!rare"],
     decoys: ["Ura|Never above komusubi.", "Endo|Never above komusubi.", "Takanohana|Before 2000.", "Akebono|Before 2000.", "Tobizaru|Never."]
   },
   {
@@ -271,10 +271,10 @@
   {
     id: 'sumo-countries', sport: 'sumo', kind: 'places', difficulty: 3, short: true,
     title: "Countries with a top-division sumo wrestler", hint: "Sudden death: not Japan",
-    source: "Wikipedia: Foreign-born sumo wrestlers (USA, Russia and Ukraine from memory)", checked: C,
+    source: "Wikipedia: List of non-Japanese sumo wrestlers (makuuchi ranks, checked Dec 2026)", checked: C,
     answers: ["Mongolia|!big", "United States|USA|America|Hawaii|!big", "Bulgaria", "Georgia", "Estonia", "Russia", "Egypt", "Brazil", "China", "Kazakhstan",
-      "Czech Republic|Czechia", "South Korea|Korea", "Ukraine|!rare"],
-    decoys: ["Samoa|Not in the top division.", "Germany|Not yet.", "England|Not yet.", "Argentina|Not in the top division."]
+      "Czech Republic|Czechia", "South Korea|Korea", "Ukraine", "Samoa|!rare"],
+    decoys: ["Canada|Never above makushita.", "Germany|Not yet.", "England|Not yet.", "Argentina|Got to juryo, no further."]
   },
   {
     id: 'heya', sport: 'sumo', kind: 'teams', difficulty: 3,
@@ -301,16 +301,16 @@
   {
     id: 'wrestlemania-cities', sport: 'wrestling', kind: 'places', difficulty: 3,
     title: "WrestleMania host cities", hint: "Any WrestleMania, 1985 to 2026",
-    source: "Wikipedia: List of WrestleMania events (venues; partly from memory)", checked: C,
-    answers: ["New York|New York City|!big", "Las Vegas|Paradise|!big", "Los Angeles|Inglewood", "Chicago|Rosemont", "Toronto", "Detroit", "Pontiac", "Philadelphia",
+    source: "Wikipedia: WrestleMania (events table) and each early edition's own article (checked Dec 2026)", checked: C,
+    answers: ["New York|New York City|!big", "Las Vegas|Paradise|!big", "Los Angeles", "Inglewood", "Chicago|Rosemont", "Toronto", "Detroit", "Pontiac", "Philadelphia",
       "Houston", "Orlando", "New Orleans", "Atlantic City", "Anaheim", "Indianapolis", "Seattle", "Miami|Miami Gardens", "Atlanta", "Arlington|Dallas",
       "Santa Clara", "Tampa", "East Rutherford", "Glendale|Phoenix", "Boston", "Hartford", "Uniondale|!rare"],
-    decoys: ["London|Never.", "Riyadh|Big shows, not WrestleMania.", "Cardiff|Clash at the Castle.", "Montreal|Never."]
+    decoys: ["London|Never.", "Riyadh|Not until 2027.", "Cardiff|Clash at the Castle.", "Montreal|Never."]
   },
   {
     id: 'wwe-champs', sport: 'wrestling', kind: 'winners', difficulty: 2, people: true,
     title: "WWE Champions", hint: "The WWE (or WWF) title itself",
-    source: "Wikipedia: List of WWE Champions (partly from memory; Sami Zayn current)", checked: C,
+    source: "Wikipedia: List of WWE Champions (title lineage checked Dec 2026; Sami Zayn current)", checked: C,
     answers: ["Hulk Hogan|Hogan|!big", "The Rock|Rock|!big", "Stone Cold Steve Austin|Steve Austin|Stone Cold|!big", "John Cena|Cena|!big", "Triple H|HHH",
       "The Undertaker|Undertaker", "Randy Orton|Orton", "Bret Hart|The Hitman", "Shawn Michaels|HBK", "Ric Flair|Nature Boy", "Randy Savage|Macho Man",
       "Ultimate Warrior|Warrior", "Brock Lesnar|Lesnar", "Roman Reigns|Reigns", "Cody Rhodes|Cody", "Seth Rollins|Rollins", "CM Punk|Punk", "Edge", "Kurt Angle",
@@ -336,13 +336,13 @@
   {
     id: 'stables', sport: 'wrestling', kind: 'teams', difficulty: 2,
     title: "Wrestling stables", hint: "Three or more",
-    source: "Wikipedia: List of professional wrestling stables (well-known; from memory where noted in README)", checked: C,
+    source: "Wikipedia: each stable's own article (described as a stable), checked Dec 2026", checked: C,
     answers: ["nWo|New World Order|!big", "D-Generation X|DX|!big", "Four Horsemen|The Four Horsemen|!big", "Evolution", "The Shield|Shield", "Nation of Domination",
       "Ministry of Darkness", "The Corporation|Corporation", "Wyatt Family", "Bullet Club", "Judgment Day", "The Bloodline|Bloodline", "Spirit Squad",
       "Straight Edge Society", "Legacy", "The Nexus|Nexus", "Heenan Family", "Dungeon of Doom", "The Kliq|Kliq", "Right to Censor", "The Brood|Brood",
-      "Undisputed Era", "Imperium", "The Elite|Elite", "Inner Circle", "Blackpool Combat Club", "Hurt Business", "Retribution", "Mean Street Posse|!rare",
+      "Undisputed Era", "Imperium", "The Elite|Elite", "Inner Circle", "Blackpool Combat Club|Death Riders", "Hurt Business|Hurt Syndicate", "Retribution", "Mean Street Posse|!rare",
       "The Oddities|!rare"],
-    decoys: ["Hardy Boyz|A pair.", "Legion of Doom|A pair.", "The Usos|A pair.", "Demolition|Mostly a pair."]
+    decoys: ["Hardy Boyz|A pair.", "Legion of Doom|A pair.", "The Usos|A pair."]
   },
   {
     id: 'womens-rumble', sport: 'wrestling', kind: 'winners', difficulty: 3, short: true, people: true,
