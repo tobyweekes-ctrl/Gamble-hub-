@@ -83,7 +83,7 @@ for (let d = 1; d <= 120; d++) {
   const again = S.dailyPlan(data, d);
   ok(again.rounds.map(r => r.cat.id).join() === p.rounds.map(r => r.cat.id).join(), 'deterministic');
 }
-console.log('schedule: minimum gap before a category repeats =', minGap, 'days (28 categories / 6 per day)');
+console.log('schedule: minimum gap before a category repeats =', minGap, 'days (' + data.CATEGORIES.length + ' categories / 6 per day)');
 const typeCount = {};
 for (let d = 1; d <= 120; d++) S.dailyPlan(data, d).rounds.forEach(r => typeCount[r.type] = (typeCount[r.type] || 0) + 1);
 console.log('round types over 120 days', typeCount);

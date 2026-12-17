@@ -10,6 +10,7 @@
    source / checked: where the list was verified and when.  */
 (function (root) {
   const CHECKED = '2026-12-16';
+  const CHECKED2 = '2026-12-17';
 
   const SPORTS = {
     football:  { name: 'Football',      niche: false },
@@ -364,6 +365,178 @@
       'Frog splash', 'Elbow drop', 'Leg drop', 'Hurricanrana|Huracanrana', 'Cutter', 'Neckbreaker', 'Backbreaker', 'Bulldog', 'Crossface', 'Camel clutch',
       'Irish whip', 'Superkick', 'Enzuigiri|Enzuigeri|!rare', 'Senton', 'Stunner', 'Samoan drop|!rare', 'Atomic drop|!rare', 'Crossbody|Diving crossbody'],
     decoys: ['Rear-naked choke|That\'s MMA.', 'Haymaker', 'Uppercut']
+  },
+
+  /* ---------------- ADDED 17 DECEMBER 2026 ---------------- */
+  {
+    id: 'pl-clubs', sport: 'football', kind: 'teams', difficulty: 1,
+    title: 'Clubs that have played in the Premier League', hint: 'Any season since 1992',
+    source: 'Wikipedia: List of Premier League clubs (to 2025-26)', checked: CHECKED2,
+    answers: ['Arsenal|Gunners|!big', 'Chelsea|!big', 'Liverpool|!big', 'Manchester United|Man United|Man Utd|!big', 'Manchester City|Man City|!big',
+      'Tottenham Hotspur|Tottenham|Spurs|!big', 'Everton', 'Newcastle United|Newcastle', 'Aston Villa|Villa', 'West Ham United|West Ham',
+      'Leeds United|Leeds', 'Southampton', 'Leicester City|Leicester', 'Crystal Palace|Palace', 'Fulham', 'Brentford', 'Brighton & Hove Albion|Brighton',
+      'Wolverhampton Wanderers|Wolves|Wolverhampton', 'Nottingham Forest|Forest', 'Bournemouth|AFC Bournemouth', 'Burnley', 'Sunderland', 'Middlesbrough|Boro',
+      'Blackburn Rovers|Blackburn', 'Bolton Wanderers|Bolton', 'Norwich City|Norwich', 'Watford', 'Stoke City|Stoke', 'West Bromwich Albion|West Brom|WBA',
+      'Ipswich Town|Ipswich', 'Sheffield United|Sheff Utd', 'Sheffield Wednesday|Sheff Wed', 'Coventry City|Coventry', 'Derby County|Derby',
+      'Birmingham City|Birmingham', 'Charlton Athletic|Charlton', 'Portsmouth|Pompey', 'Queens Park Rangers|QPR', 'Reading', 'Wigan Athletic|Wigan',
+      'Wimbledon|Crazy Gang', 'Hull City|Hull', 'Swansea City|Swansea', 'Luton Town|Luton|!rare', 'Cardiff City|Cardiff|!rare',
+      'Huddersfield Town|Huddersfield|!rare', 'Bradford City|Bradford|!rare', 'Oldham Athletic|Oldham|!rare', 'Barnsley|!rare', 'Blackpool|!rare',
+      'Swindon Town|Swindon|!rare'],
+    decoys: ['Leyton Orient|Never made it.', 'Millwall|Never in the Premier League.', 'Preston North End|Not since it began.', 'Glasgow Rangers|Wrong league entirely.',
+      'Bristol City|Not yet.', 'MK Dons|No.']
+  },
+  {
+    id: 'ballon-dor', sport: 'football', kind: 'winners', difficulty: 2, people: true,
+    title: 'Men\'s Ballon d\'Or winners', hint: '1956 to now',
+    source: 'Wikipedia: Ballon d\'Or (to 2026; older years from the page summary)', checked: CHECKED2,
+    answers: ['Lionel Messi|Leo Messi|!big', 'Cristiano Ronaldo|CR7|!big', 'Zinedine Zidane|Zizou|!big', 'Ronaldo|R9|Ronaldo Nazario|Brazilian Ronaldo',
+      'Ronaldinho', 'Kaka', 'Luka Modric', 'Karim Benzema', 'Rodri|Rodrigo Hernandez', 'Ousmane Dembele', 'Harry Kane', 'Michael Owen', 'Luis Figo',
+      'Rivaldo', 'Andriy Shevchenko|Sheva', 'Pavel Nedved', 'Fabio Cannavaro', 'Johan Cruyff|Cruijff', 'Franz Beckenbauer|Der Kaiser',
+      'Michel Platini', 'Marco van Basten', 'Ruud Gullit', 'Kevin Keegan', 'George Best', 'Bobby Charlton', 'Denis Law', 'Stanley Matthews',
+      'Eusebio', 'Alfredo Di Stefano', 'Gerd Muller', 'Paolo Rossi', 'Roberto Baggio', 'George Weah', 'Lothar Matthaus', 'Karl-Heinz Rummenigge',
+      'Hristo Stoichkov', 'Jean-Pierre Papin|JPP', 'Matthias Sammer|!rare', 'Igor Belanov|!rare', 'Oleg Blokhin|!rare', 'Allan Simonsen|!rare',
+      'Lev Yashin|!rare', 'Josef Masopust|!rare', 'Omar Sivori|!rare', 'Florian Albert|!rare', 'Gianni Rivera|!rare', 'Raymond Kopa|!rare',
+      'Luis Suarez Miramontes|Luis Suarez|!rare'],
+    decoys: ['Thierry Henry|Never won it.', 'Xavi|Third, twice.', 'Andres Iniesta|Second in 2010.', 'Paolo Maldini|Never.', 'Diego Maradona|Not eligible in his prime.',
+      'Pele|Not eligible at the time.', 'Mohamed Salah|Not yet.', 'Kylian Mbappe|Not yet.', 'Erling Haaland|Not yet.']
+  },
+  {
+    id: 'f1-constructors', sport: 'f1', kind: 'teams', difficulty: 2,
+    title: 'F1 Constructors\' champions', hint: 'Teams, since 1958',
+    source: 'Wikipedia: List of Formula One World Constructors\' Champions', checked: CHECKED2,
+    answers: ['Ferrari|Scuderia Ferrari|!big', 'McLaren|!big', 'Mercedes|!big', 'Red Bull|Red Bull Racing|!big', 'Williams', 'Lotus|Team Lotus',
+      'Brabham', 'Renault', 'Benetton', 'Brawn|Brawn GP', 'Cooper', 'Tyrrell', 'Vanwall|!rare', 'BRM|British Racing Motors|!rare', 'Matra|!rare'],
+    decoys: ['Aston Martin|Not yet.', 'Jordan|Never.', 'Sauber|Never.', 'Ligier|Never.', 'Alpine|Not as Alpine.', 'Toyota|Never.', 'Honda|Engines, not a title as a team.']
+  },
+  {
+    id: 'test-nations', sport: 'cricket', kind: 'countries', difficulty: 1, short: true,
+    title: 'Test-playing nations', hint: 'Sudden death: just twelve',
+    source: 'Wikipedia: Test cricket (full members)', checked: CHECKED2,
+    answers: ['England|!big', 'Australia|!big', 'India|!big', 'South Africa', 'New Zealand', 'Pakistan', 'West Indies|Windies', 'Sri Lanka',
+      'Bangladesh', 'Zimbabwe', 'Ireland|!rare', 'Afghanistan|!rare'],
+    decoys: ['Scotland|Not a Test nation.', 'Netherlands|ODIs only.', 'Kenya|Never had Test status.', 'Nepal', 'USA|Not Test status.', 'Wales|Plays as England.']
+  },
+  {
+    id: 'masters', sport: 'golf', kind: 'winners', difficulty: 2, people: true,
+    title: 'Masters champions since 1980', hint: 'Green jackets',
+    source: 'Wikipedia: List of Masters Tournament champions (to 2026)', checked: CHECKED2,
+    answers: ['Tiger Woods|Tiger|!big', 'Rory McIlroy|Rory|!big', 'Phil Mickelson|Lefty', 'Scottie Scheffler', 'Jack Nicklaus|Golden Bear', 'Nick Faldo',
+      'Seve Ballesteros|Seve', 'Jon Rahm', 'Jordan Spieth', 'Hideki Matsuyama', 'Dustin Johnson|DJ', 'Sergio Garcia', 'Adam Scott', 'Bubba Watson',
+      'Patrick Reed', 'Danny Willett', 'Bernhard Langer', 'Jose Maria Olazabal|Ollie', 'Ben Crenshaw', 'Fred Couples|Boom Boom', 'Ian Woosnam|Woosie',
+      'Sandy Lyle', 'Vijay Singh', 'Tom Watson', 'Mark O\'Meara', 'Zach Johnson', 'Angel Cabrera', 'Charl Schwartzel', 'Trevor Immelman|!rare',
+      'Mike Weir|!rare', 'Larry Mize|!rare', 'Craig Stadler|The Walrus|!rare'],
+    decoys: ['Greg Norman|Close, many times. Never.', 'Colin Montgomerie|Never won a major.', 'Ernie Els|Never won the Masters.', 'Justin Rose|Runner-up.',
+      'Lee Westwood|Never.', 'Arnold Palmer|Before 1980.', 'Brooks Koepka|Not the Masters.']
+  },
+  {
+    id: 'rwc-nations', sport: 'rugby', kind: 'countries', difficulty: 2,
+    title: 'Nations that have played at a Rugby World Cup', hint: 'Men\'s finals, 1987 to 2023',
+    source: 'Wikipedia: Rugby World Cup (qualification results table)', checked: CHECKED2,
+    answers: ['New Zealand|All Blacks|!big', 'South Africa|Springboks|!big', 'England|!big', 'Australia|Wallabies|!big', 'France', 'Wales', 'Ireland',
+      'Scotland', 'Argentina|Pumas', 'Italy', 'Fiji', 'Samoa|Western Samoa', 'Tonga', 'Japan|Brave Blossoms', 'Georgia', 'Canada', 'United States|USA|USA Eagles',
+      'Romania', 'Uruguay', 'Namibia', 'Portugal|!rare', 'Russia|!rare', 'Chile|!rare', 'Spain|!rare', 'Ivory Coast|Cote d\'Ivoire|!rare', 'Zimbabwe|!rare'],
+    decoys: ['Germany|Never qualified.', 'Hong Kong|Not before 2027.', 'Kenya|Sevens, not the World Cup.', 'Netherlands|Never.', 'Belgium|Never.']
+  },
+  {
+    id: 'nfl-teams', sport: 'nfl', kind: 'teams', difficulty: 1,
+    title: 'Current NFL teams', hint: 'Nickname or city',
+    source: 'Wikipedia: National Football League (teams)', checked: CHECKED2,
+    answers: ['Dallas Cowboys|Cowboys|Dallas|!big', 'Kansas City Chiefs|Chiefs|Kansas City|!big', 'New England Patriots|Patriots|Pats|New England|!big',
+      'Green Bay Packers|Packers|Green Bay|!big', 'Buffalo Bills|Bills|Buffalo', 'Miami Dolphins|Dolphins|Miami', 'New York Jets|Jets', 'Baltimore Ravens|Ravens|Baltimore',
+      'Cincinnati Bengals|Bengals|Cincinnati', 'Cleveland Browns|Browns|Cleveland', 'Pittsburgh Steelers|Steelers|Pittsburgh', 'Houston Texans|Texans|Houston',
+      'Indianapolis Colts|Colts|Indianapolis', 'Jacksonville Jaguars|Jaguars|Jags|Jacksonville', 'Tennessee Titans|Titans|Tennessee',
+      'Denver Broncos|Broncos|Denver', 'Las Vegas Raiders|Raiders|Las Vegas', 'Los Angeles Chargers|Chargers', 'New York Giants|Giants',
+      'Philadelphia Eagles|Eagles|Philadelphia', 'Washington Commanders|Commanders|Washington', 'Chicago Bears|Bears|Chicago', 'Detroit Lions|Lions|Detroit',
+      'Minnesota Vikings|Vikings|Minnesota', 'Atlanta Falcons|Falcons|Atlanta', 'Carolina Panthers|Panthers|Carolina', 'New Orleans Saints|Saints|New Orleans',
+      'Tampa Bay Buccaneers|Buccaneers|Bucs|Tampa Bay', 'Arizona Cardinals|Cardinals|Arizona', 'Los Angeles Rams|Rams', 'San Francisco 49ers|49ers|Niners|San Francisco',
+      'Seattle Seahawks|Seahawks|Seattle'],
+    decoys: ['Oakland Raiders|Las Vegas now.', 'St. Louis Rams|Back in LA.', 'Washington Redskins|Renamed.', 'Houston Oilers|Now the Titans.', 'London Monarchs|Wrong league.']
+  },
+  {
+    id: 'ali-losses', sport: 'boxing', kind: 'winners', difficulty: 3, short: true, people: true,
+    title: 'Boxers who beat Muhammad Ali', hint: 'Sudden death: only five',
+    source: 'Wikipedia: Muhammad Ali (professional record: 56 wins, 5 losses)', checked: CHECKED2,
+    answers: ['Joe Frazier|Smokin Joe|!big', 'Ken Norton', 'Leon Spinks', 'Larry Holmes', 'Trevor Berbick|!rare'],
+    decoys: ['George Foreman|Lost to Ali in Zaire.', 'Sonny Liston|Lost to Ali. Twice.', 'Henry Cooper|Put him down, but lost.', 'Michael Spinks|Wrong Spinks.',
+      'Jimmy Ellis|Lost to Ali.', 'Ernie Terrell|Lost to Ali.']
+  },
+  {
+    id: 'summer-hosts', sport: 'athletics', kind: 'countries', difficulty: 2,
+    title: 'Countries that have hosted the Summer Olympics', hint: 'Up to 2024',
+    source: 'Wikipedia: List of Olympic Games host cities', checked: CHECKED2,
+    answers: ['United States|USA|America|!big', 'United Kingdom|Great Britain|UK|Britain|England|!big', 'France|!big', 'Greece', 'Australia', 'Germany|West Germany',
+      'Japan', 'China', 'Spain', 'Italy', 'Canada', 'Mexico', 'Brazil', 'South Korea|Korea', 'Soviet Union|USSR|Russia', 'Sweden', 'Belgium|!rare',
+      'Netherlands|Holland|!rare', 'Finland|!rare'],
+    decoys: ['Argentina|Bid, never hosted.', 'South Africa|Never.', 'Turkey|Bid five times.', 'India|Not yet.', 'Qatar|Not yet.', 'Norway|Winter only.']
+  },
+  {
+    id: 'winter-hosts', sport: 'winter', kind: 'venues', difficulty: 2,
+    title: 'Winter Olympic host cities', hint: '1924 to 2026',
+    source: 'Wikipedia: List of Olympic Games host cities', checked: CHECKED2,
+    answers: ['Vancouver|!big', 'Sochi|!big', 'Beijing', 'Turin|Torino', 'Salt Lake City|Salt Lake', 'Nagano', 'Lillehammer', 'Calgary', 'Sarajevo',
+      'Lake Placid', 'Innsbruck', 'Grenoble', 'Sapporo', 'Albertville', 'Oslo', 'PyeongChang|Pyeongchang', 'Milan|Milano', 'Cortina d\'Ampezzo|Cortina',
+      'St. Moritz|St Moritz|Saint Moritz|!rare', 'Chamonix|!rare', 'Squaw Valley|Olympic Valley|!rare', 'Garmisch-Partenkirchen|Garmisch|!rare'],
+    decoys: ['Aspen|Never.', 'Zermatt|Never.', 'Davos|Never.', 'Whistler|Hosted events for Vancouver.', 'Val d\'Isere|Events, not the host city.', 'Lahti|Bid many times.']
+  },
+  {
+    id: 'yokozuna', sport: 'sumo', kind: 'winners', difficulty: 3, people: true,
+    title: 'Yokozuna since 1950', hint: 'Grand champions, by ring name',
+    source: 'Wikipedia: List of yokozuna (to 2025; later names from the page summary)', checked: CHECKED2,
+    answers: ['Hakuho|!big', 'Akebono|!big', 'Chiyonofuji|The Wolf|!big', 'Asashoryu', 'Takanohana', 'Musashimaru', 'Taiho', 'Kitanoumi', 'Wakanohana',
+      'Terunofuji', 'Kakuryu', 'Harumafuji', 'Kisenosato', 'Hoshoryu', 'Onosato', 'Hokutoumi', 'Asahifuji', 'Onokuni', 'Wajima', 'Kashiwado',
+      'Tochinishiki', 'Tamanoumi', 'Kitanofuji', 'Kotozakura', 'Futahaguro|!rare', 'Takanosato|!rare', 'Mienoumi|!rare', 'Sadanoyama|!rare',
+      'Tochinoumi|!rare', 'Asashio|!rare', 'Yoshibayama|!rare', 'Kagamisato|!rare', 'Chiyonoyama|!rare'],
+    decoys: ['Konishiki|Reached ozeki, never yokozuna.', 'Kotooshu|Ozeki only.', 'Baruto|Ozeki only.', 'Takakeisho|Ozeki only.', 'Kaio|Ozeki only.']
+  },
+  {
+    id: 'wsm-winners', sport: 'strongman', kind: 'winners', difficulty: 2, people: true,
+    title: 'World\'s Strongest Man winners', hint: '1977 to 2026',
+    source: 'Wikipedia: World\'s Strongest Man (winners; later years from the page summary)', checked: CHECKED2,
+    answers: ['Eddie Hall|The Beast|!big', 'Hafthor Bjornsson|Thor|The Mountain|Hafthor Julius Bjornsson|!big', 'Mariusz Pudzianowski|Pudzian|!big',
+      'Brian Shaw', 'Zydrunas Savickas|Big Z', 'Tom Stoltman|Albatross', 'Mitchell Hooper', 'Geoff Capes', 'Jon Pall Sigmarsson', 'Magnus Ver Magnusson',
+      'Bill Kazmaier', 'Martins Licis', 'Oleksii Novikov', 'Rayno Nel', 'Phil Pfister', 'Gary Taylor', 'Jamie Reeves', 'Jouko Ahola',
+      'Magnus Samuelsson', 'Bruce Wilhelm|!rare', 'Don Reinhoudt|!rare', 'Ted van der Parre|!rare', 'Janne Virtanen|!rare', 'Svend Karlsen|!rare',
+      'Vasyl Virastyuk|!rare'],
+    decoys: ['Luke Stoltman|Wrong Stoltman.', 'Brian Bostwick|No.', 'Terry Hollands|Third, twice.', 'Laurence Shahlaei|Never won.', 'Arnold Schwarzenegger|Bodybuilding.']
+  },
+  {
+    id: 'royal-rumble', sport: 'wrestling', kind: 'winners', difficulty: 2, people: true,
+    title: 'Men\'s Royal Rumble winners', hint: 'Over the top rope, 1988 to 2026',
+    source: 'Wikipedia: Royal Rumble (winners; 2004 on from the page summary)', checked: CHECKED2,
+    answers: ['Stone Cold Steve Austin|Stone Cold|Steve Austin|!big', 'Hulk Hogan|Hogan|!big', 'The Rock|Rock|Dwayne Johnson|!big', 'John Cena|!big',
+      'Shawn Michaels|HBK', 'Triple H|HHH', 'Brock Lesnar', 'Batista', 'Randy Orton', 'Edge', 'Roman Reigns', 'Cody Rhodes', 'The Undertaker|Undertaker',
+      'Rey Mysterio', 'Ric Flair', 'Bret Hart', 'Lex Luger', 'Seth Rollins', 'Drew McIntyre', 'Sheamus', 'Yokozuna', 'Jey Uso', 'Shinsuke Nakamura',
+      'Alberto Del Rio', 'Mr. McMahon|Vince McMahon|Mr McMahon', 'Chris Benoit', 'Jim Duggan|Hacksaw Jim Duggan|Hacksaw|!rare', 'Big John Studd|John Studd|!rare'],
+    decoys: ['Kane|Most eliminations, never won.', 'The Ultimate Warrior|Never won.', 'Andre the Giant|Never won.', 'Daniel Bryan|Never won it.', 'CM Punk|Not yet.']
+  },
+  {
+    id: 'snooker-147', sport: 'snooker', kind: 'winners', difficulty: 3, people: true,
+    title: 'Players who\'ve made an official 147', hint: 'Maximum breaks in professional events',
+    source: 'Wikipedia: List of maximum breaks (to 19 Nov 2026; pre-2021 names from the page summary)', checked: CHECKED2,
+    answers: ['Ronnie O\'Sullivan|The Rocket|!big', 'Stephen Hendry|!big', 'John Higgins|!big', 'Judd Trump|!big', 'Steve Davis|Interesting', 'Mark Selby|Jester from Leicester',
+      'Neil Robertson', 'Shaun Murphy', 'Ding Junhui|Ding', 'Stuart Bingham|Ball-Run', 'Mark Williams', 'Mark Allen', 'Kyren Wilson', 'Jimmy White|Whirlwind',
+      'Ali Carter|Captain', 'Luca Brecel', 'Barry Hawkins', 'Jack Lisowski', 'Thepchaiya Un-Nooh', 'Ken Doherty', 'Graeme Dott', 'Stephen Maguire',
+      'Marco Fu', 'Peter Ebdon', 'Ryan Day', 'Gary Wilson', 'Tom Ford', 'Zhao Xintong', 'Wu Yize', 'Si Jiahui', 'Zhang Anda', 'Hossein Vafaei',
+      'Jak Jones', 'Chris Wakelin', 'Matthew Selt', 'Robert Milkins', 'Ricky Walden', 'Liang Wenbo', 'Xiao Guodong', 'Matthew Stevens', 'David Gilbert',
+      'Joe O\'Connor', 'Martin Gould', 'Michael Holt', 'Jackson Page', 'Zhou Yuelong', 'Fan Zhengyi', 'Noppon Saengkham',
+      'Cliff Thorburn|Grinder|!rare', 'Kirk Stevens|!rare', 'Willie Thorne|!rare', 'Tony Meo|!rare', 'Tony Drago|!rare', 'John Parrott|!rare',
+      'James Wattana|!rare', 'Alain Robidoux|!rare', 'John Rea|!rare', 'Mink Nutcharut|!rare', 'Liam Pullen|!rare', 'Sean O\'Sullivan|!rare',
+      'Fergal O\'Brien|!rare', 'Andy Hicks|!rare', 'Jamie Cope|!rare', 'Barry Pinches|!rare', 'Mike Dunn|!rare', 'Kurt Maflin|!rare',
+      'Dechawat Poomjaeng|!rare', 'Cao Yupeng|!rare', 'Aditya Mehta|!rare', 'Ben Woollaston|!rare', 'Mark Davis|!rare', 'Zak Surety|!rare',
+      'Liam Highfield|!rare', 'Chang Bingyu|!rare', 'Aaron Hill|!rare', 'Xu Si|!rare', 'Marcus Campbell|!rare', 'Andrew Higginson|!rare'],
+    decoys: ['Alex Higgins|Never made one in competition.', 'Dennis Taylor|Never.', 'Joe Davis|Exhibition only, 1955.', 'John Spencer|Not ratified.', 'Ray Reardon|Never.']
+  },
+  {
+    id: 'atp-no1', sport: 'tennis', kind: 'winners', difficulty: 2, people: true,
+    title: 'Men who\'ve been ATP world No. 1', hint: 'Singles, since 1973',
+    source: 'Wikipedia: List of ATP number 1 ranked singles tennis players (to 14 Dec 2026)', checked: CHECKED2,
+    answers: ['Roger Federer|Fed|!big', 'Rafael Nadal|Rafa|!big', 'Novak Djokovic|Nole|!big', 'Andy Murray|!big', 'Carlos Alcaraz', 'Jannik Sinner',
+      'Pete Sampras|Pistol Pete', 'Andre Agassi', 'Bjorn Borg', 'John McEnroe|Mac|Superbrat', 'Jimmy Connors', 'Ivan Lendl', 'Boris Becker|Boom Boom',
+      'Stefan Edberg', 'Lleyton Hewitt|Rusty', 'Andy Roddick|A-Rod', 'Daniil Medvedev', 'Alexander Zverev|Sascha Zverev', 'Mats Wilander', 'Jim Courier',
+      'Marat Safin', 'Gustavo Kuerten|Guga', 'Juan Carlos Ferrero', 'Ilie Nastase|Nasty|!rare', 'John Newcombe|!rare', 'Thomas Muster|!rare',
+      'Marcelo Rios|!rare', 'Carlos Moya|!rare', 'Yevgeny Kafelnikov|!rare', 'Patrick Rafter|Pat Rafter|!rare'],
+    decoys: ['Goran Ivanisevic|Reached No. 2.', 'Tim Henman|Reached No. 4.', 'Stan Wawrinka|Reached No. 3.', 'Michael Chang|Reached No. 2.',
+      'Juan Martin del Potro|Reached No. 3.', 'Arthur Ashe|Before the rankings counted.', 'Rod Laver|Before the rankings.']
   },
 
   /* ---------------- ODD BRITISH ---------------- */

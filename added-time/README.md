@@ -35,7 +35,10 @@ A server could run the same engine and broadcast the events.
   tighter (faster, know more, fewer slips) until you're sent off.
 - A new category after every card, or sooner if fewer than three answers are left.
   If nothing is left, the whistle goes almost at once.
-- Score: 1 per successful pass, +2 for a rare answer. Rare answers also give you a NUTMEG: choose who gets it.
+- Score: 1 per successful pass, plus a bonus for a rare answer. Rare answers in a row are "deep cuts": +2, +3, +4,
+  then +5 each. A common answer or a card ends the run. Rare answers also give you a NUTMEG: choose who gets it.
+- DUMMY: every two rare answers earn one (you can hold one). On your ball, press Dummy to step over it: it runs on to the
+  next player, scores nothing, and the clock is NOT topped up, so they inherit whatever time is left.
 - VAR: once a game, after a rejected answer (not a repeat or a ban), press VAR. It counts, and goes on a check list
   saved on the device. Export it from the end screen as JSON.
 - Spelling: accents, punctuation, spaces and case are ignored; small typos are forgiven (more for longer names);
@@ -49,8 +52,9 @@ A server could run the same engine and broadcast the events.
 
 `#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,
 starting with an approachable one. Categories are chosen least-recently-used, with a 30-day cooldown that only applies once
-there are enough categories to honour it. With 28 categories and 6 a day, a category comes back after 3–6 days.
-The 30-day rule starts working at about 190 categories. If a game outlasts the 6, it carries on with the rest of the pool
+there are enough categories to honour it. With 43 categories and 6 a day, a category comes back after about 6 days
+(4 at the least). The 30-day rule needs about 180 categories, and about 90 niche ones, because three niche sports a
+day takes priority over the cooldown. If a game outlasts the 6, it carries on with the rest of the pool
 in a fixed order, so everyone still gets the same sequence.
 
 Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
@@ -84,11 +88,29 @@ Lists I could not fully verify, or that rest on partly summarised pages:
 - **Darts: one-dart scores** are computed from the board, not looked up.
 - "Rare" and "big" flags are my judgement, not sourced.
 
+### Added 17 December 2026 (15 categories)
+
+Premier League clubs, Ballon d'Or winners, F1 constructors' champions, Test-playing nations, ATP world No. 1s, Masters
+champions since 1980, Rugby World Cup nations, NFL teams, boxers who beat Muhammad Ali, Summer Olympic host countries,
+Winter Olympic host cities, yokozuna since 1950, World's Strongest Man winners, men's Royal Rumble winners, and players
+with an official 147. Each was checked against Wikipedia on 17 December 2026. Those pages were too long to read whole,
+so parts were read from a summary of the page rather than its text:
+
+- **147 makers.** Names before 2021 came from the summary. Five names I couldn't confirm myself were left out
+  (Alfie Burden, David McLellan, Karl Burrows, Rory McLeod, and a "Jamie Jones" that may be Jak Jones).
+- **Ballon d'Or** 1956–2000, **Masters** 1986–2026, **World's Strongest Man**, **Royal Rumble** from 2004, and
+  **yokozuna** from 1973 rest on the summary; they agree with what I know up to mid-2026. The newest entries
+  (Harry Kane 2026, Rory McIlroy 2026, Mitchell Hooper 2026, Roman Reigns 2026, Alexander Zverev as No. 1) are taken
+  from the pages as they stood and couldn't be cross-checked.
+- **F1 constructors.** The page shows the 2026 season as still in progress. The category only asks for teams that have won,
+  so it doesn't depend on 2026.
+- **Rugby World Cup nations.** The page contradicts itself on the count (25 or 26); the 26 here match its results table.
+
 ## Testing done
 
-- `node tests/logic.test.js`: 2,257 checks: every answer resolves to itself, no decoy leaks into a real answer, typo and accent
+- `node tests/logic.test.js`: 2,789 checks: every answer resolves to itself, no decoy leaks into a real answer, typo and accent
   cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
-- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 20% / 55% / 91% of the time. Whistles come about every 26 s; the first table takes about 5 minutes.
+- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 14% / 60% / 93% of the time. Whistles come about every 26 s; the first table takes about 5 minutes.
 - Performance: with the CPU throttled 4× (Chrome devtools), the page is ready in about 0.35 s. Drawing the table, crowd
   and background from cached images, and dropping the pixel ratio automatically when frames run slow, keeps it at
   60 fps.

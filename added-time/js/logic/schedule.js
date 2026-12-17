@@ -78,6 +78,8 @@
       return true;
     };
     for (const x of pool) { if (chosen.length >= 3) break; tryAdd(x, true); }
+    // Three niche sports matter more than the cooldown: if the fresh pool runs short, take the least recent.
+    for (const x of scored) { if (chosen.length >= 3) break; tryAdd(x, true); }
     for (const x of pool) { if (chosen.length >= PER_DAY) break; tryAdd(x, false); }
     // fallback if constraints were too tight
     for (const x of scored) { if (chosen.length >= PER_DAY) break; if (!chosen.includes(x.c)) { chosen.push(x.c); } }
