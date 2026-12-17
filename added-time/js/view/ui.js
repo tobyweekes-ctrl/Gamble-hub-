@@ -252,9 +252,19 @@
       }
       case 'dummyEarned': if (i === me) { log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); } break;
       case 'dummy': scene.say(i, 'Dummy!', 'rare', 1.2); scene.react(i, 'cheer'); log(nameOf(i) + ': dummy. It runs on to ' + nameOf(e.to) + '.', 'sys'); break;
-      case 'var': log((i === me ? 'VAR' : nameOf(i) + '\u2019s VAR') + ': overturned.' + (i === me ? ' Added to the check list.' : ''), 'sys'); if (i === me && e.record) saveVar(e.record); break;
+      case 'var': scene.endVar && scene.endVar(); clearChoices(); log((i === me ? 'VAR' : nameOf(i) + '\u2019s VAR') + ': overturned.' + (i === me ? ' Added to the check list.' : ''), 'sys'); if (i === me && e.record) saveVar(e.record); break;
       case 'switch': scene.setDir(e.dir); audio.ratchet(); log('Switch! Play goes the other way.', 'sys'); break;
       case 'nutmeg': if (i === me) { audio.rare(); showNutmeg(e.options); } break;
+      case 'varStart': {
+        varBtn.hidden = true; scene.startVar && scene.startVar(); audio.whistleShort && audio.whistleShort();
+        log('VAR: ' + nameOf(i) + ' wants “' + e.text + '”. Everyone votes.', 'sys');
+        setHolderLine('VAR check', true);
+        showVote(e.text, e.voters.filter(isLocal));
+        break;
+      }
+      case 'varVote': scene.say(i, e.yes ? 'Yes' : 'No', 'line', 1.6); break;
+      case 'varDenied': scene.endVar && scene.endVar(); clearChoices(); log('VAR: decision stands (' + e.yes + '–' + e.no + ').', 'sys'); scene.say('ref', 'No goal', 'line', 1.4); break;
+      case 'swap': log('New topic.', 'sys'); break;
       case 'status': {
         scene.setAway(i, e.status === 'away');
         log(nameOf(i) + (e.status === 'away' ? ' has dropped out. The Sub is on.' : ' is back.'), 'sys');
@@ -501,6 +511,17 @@
     });
     choices.hidden = false;
     setHolderLine((party ? nameOf(actor()) + ': p' : 'P') + 'ick the next category', true);
+  }
+  /* VAR vote: each person on this phone votes in turn; people on other phones vote on theirs. */
+  function showVote(text, queue) {
+    clearChoices();
+    if (!queue.length) { choices.innerHTML = '<p>VAR: waiting for the votes…</p>'; choices.hidden = false; return; }
+    const j = queue[0], rest = queue.slice(1);
+    choices.innerHTML = '<p>VAR: does “' + esc(text) + '” count? ' + esc(st.seats[j].name) + ' votes</p>';
+    const vote = yes => { const l = locals[j] && locals[j].link; if (l) { l.act('varVote', yes); host.save(); } if (st && st.phase === 'var') showVote(text, rest); };
+    choices.appendChild(mkBtn('Yes', () => vote(true)));
+    choices.appendChild(mkBtn('No', () => vote(false)));
+    choices.dataset.kind = 'var'; choices.hidden = false;
   }
   function pickNutmeg(j) { clearChoices(); scene.highlight = null; act('chooseNutmeg', j); }
   function clearChoices() { choices.hidden = true; choices.innerHTML = ''; delete choices.dataset.kind; }

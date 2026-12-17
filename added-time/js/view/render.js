@@ -147,6 +147,9 @@
       return lead;
     }
 
+    /* VAR: the ref walks over to a pitchside monitor and stays there until the vote is in. */
+    startVar() { this.varRef = { t: 0, back: null }; }
+    endVar() { if (this.varRef) this.varRef.back = this.varRef.t; }
     say(i, text, kind, life) { const f = i === 'ref' ? this.ref : this.figs[i]; if (f) f.say(text, kind, life); }
     think(i, on) { const f = this.figs[i]; if (f) f.think(on); }
     react(i, what) { const f = this.figs[i]; if (!f) return; if (what === 'wrong') f.wrong(); else if (what === 'cheer') f.cheer(); else if (what === 'celebrate') f.celebrate(); else if (what === 'jolt') f.jolt(); }
@@ -233,6 +236,7 @@
       // referee slowly raises the whistle
       if (!this.ref.cardInHand && this.ref.mood !== 'shout') this.ref.armR.t = -0.35 - ease(tension) * 2.3;
       this.ref.update(dt, 0);
+      if (this.varRef) { this.varRef.t += dt; if (this.varRef.back != null && this.varRef.t - this.varRef.back > 0.9) this.varRef = null; }
       // ball
       if (this.ball) {
         const b = this.ball; b.t += dt;
@@ -539,6 +543,18 @@
       c.fillStyle = '#8a6a2a'; c.fillRect(x - 2.5, y, 5, CY - y); c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(x - 2.5, y, 5, CY - y);
       c.fillStyle = '#a7853a'; ell(c, x, y + 1, 16 * FIG, 5 * FIG); c.fill(); c.stroke();
       const t = this.tension;
+      let dx = 0;
+      if (this.varRef) {
+        const v = this.varRef, go = Math.min(1, v.t / 0.9), home = v.back == null ? 0 : Math.min(1, (v.t - v.back) / 0.9);
+        dx = 40 * ease(go) * (1 - ease(home));
+        // the monitor on its stand, screen flickering
+        const mx = x + 58, my = y - 30;
+        c.fillStyle = '#5a5248'; c.fillRect(mx - 1.5, my + 14, 3, CY - my - 14);
+        c.fillStyle = '#25211d'; c.strokeStyle = INK; c.lineWidth = 1; c.fillRect(mx - 13, my - 2, 26, 18); c.strokeRect(mx - 13, my - 2, 26, 18);
+        c.fillStyle = this.reduced ? '#7fb3c9' : 'hsl(200,45%,' + (55 + 10 * Math.sin(this.time * 9)) + '%)'; c.fillRect(mx - 10, my + 1, 20, 12);
+        c.fillStyle = '#efe3c6'; c.font = 'bold 7px sans-serif'; c.textAlign = 'center'; c.fillText('VAR', mx, my - 5);
+      }
+      if (dx) { c.save(); c.translate(dx, 0); }
       this.ref.draw(c, x, y - 3, 0.86 * FIG, 0, 0);
       // whistle on a lanyard, in the raised hand
       const ref = this.ref; const a = ref.armR.x;
@@ -547,6 +563,7 @@
       if (ref.mood === 'shout') { c.strokeStyle = '#efe3c6'; c.lineWidth = 1.5; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x - 6, y - 52, 10 + i * 6, -0.9, 0.2); c.stroke(); } }
       // sweat on the ref's brow too, near the end
       if (t > 0.8 && !this.reduced) { c.fillStyle = '#e9f1ee'; c.beginPath(); c.arc(x + 9, y - 62 + (this.time * 30 % 10), 1.3, 0, TAU); c.fill(); }
+      if (dx) c.restore();
     }
 
     drawFigure(c, i) {

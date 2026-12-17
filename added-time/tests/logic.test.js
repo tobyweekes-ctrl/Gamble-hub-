@@ -160,8 +160,8 @@ const g = new Game({ data, seats, mode: 'daily', day: 16, seed: 7 });
 const evs = [];
 g.on(e => { evs.push(e.type); if (['turn', 'accept', 'reject', 'whistle', 'pass'].includes(e.type)) ok(Number.isInteger(e.seat), e.type + ' names its seat'); });
 g.start();
-for (let i = 0; i < 20 * 60 && g.phase !== 'over'; i++) {
-  if (g.phase === 'live' && g.holder === 0) g.submit(0, 'nonsense');
+for (let i = 0; i < 20 * 180 && g.phase !== 'over'; i++) {
+  if (g.phase === 'live' && g.holder === 0 && !g.triedOnce) { g.triedOnce = true; g.submit(0, 'nonsense'); }   // one wrong answer, then the clock runs out on them
   g.tick(1 / 20);
 }
 ok(evs.includes('whistle'), 'whistle happens');

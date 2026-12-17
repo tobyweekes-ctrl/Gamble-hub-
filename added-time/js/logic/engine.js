@@ -23,6 +23,8 @@
     nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
     chance: 6,       // the second-chance swipe game: one shot within this long
     chanceShow: 4.6, // the shot, a slow-motion finish if it's close, and a short replay, watched by everyone
+    appeal: 2.5,     // after a wrong answer, this long to call VAR before the ball moves on
+    varVote: 12,     // VAR: this long for everyone to vote, then missing votes don't count
     pick: 8          // power-up: this long to choose the next category (the clock is stopped), then the first is taken
   };
   /* A hint shows the first letter of each word and a dot for every other letter: "Kevin Durant" -> "K···· D·····". */
@@ -34,6 +36,8 @@
     switch:  { min: 8, max: 22, floor: 7, minFloor: 4 },
     quick:   { min: 6, max: 12, floor: 5, minFloor: 3 }
   };
+  /* Every turn gets the same clock, topped up in full on each pass. */
+  const TURN = { classic: 10, nobig: 10, switch: 10, quick: 7 };
   const TYPE_NAMES = { classic: 'Classic', nobig: 'No Big Ones', switch: 'Switch', quick: 'Quick Feet' };
   const MIN_SEATS = 2, MAX_SEATS = 10;
   const EXITS = ['trapdoor', 'hook', 'spring', 'flip', 'claw', 'topple', 'sulk', 'spinout'];
@@ -131,7 +135,7 @@
       const banned = new Set(q.type === 'nobig' ? index.entries.filter(e => e.big).map(e => e.idx) : []);
       this.round = {
         n: this.qi + 1, cat: q.cat, type: q.type, index, banned, used: new Set(), custom: new Set(), said: new Set(),
-        whistles: 0, maxWhistles: 1, known: {},  // a new topic after every card
+        whistles: 0, maxWhistles: 1, known: {}, wrongBy: new Set(), wrongs: 0,  // a new topic after every card
         powerGiven: false, pickedBy: q.pickedBy != null ? q.pickedBy : null
       };
       for (const s of this.seats) if (!s.out && this.brain(s.i)) this.knownFor(s.i);
@@ -152,8 +156,7 @@
     }
 
     startPeriod() {
-      const cfg = TIMER[this.round.type];
-      this.timeLeft = cfg.min + this.r() * (cfg.max - cfg.min);
+      this.timeLeft = TURN[this.round.type] || 10;
       this.periodPasses = 0; this.periodT = 0;
       this.phase = 'live';
       this.emit('kickoff', { seat: this.holder });
@@ -168,9 +171,10 @@
     beginTurn() {
       this.turnTime = 0; this.pending = null;
       this.seats[this.holder].lastRejected = null;
-      if (this.available() === 0) {
-        this.timeLeft = Math.min(this.timeLeft, 1.4);
-        this.emit('empty', { seat: this.holder });
+      // a new topic when the answers run out, or when the ball comes back round to someone who got this one wrong
+      if (this.available() === 0 || this.round.wrongBy.has(this.holder)) {
+        this.emit(this.available() === 0 ? 'empty' : 'swap', { seat: this.holder });
+        this.swapTopic(this.holder); return;
       }
       this.makePlan();
       this.emit('turn', { seat: this.holder, person: this.controlledByPerson(this.holder) });
@@ -189,7 +193,7 @@
        has run, never with the time left, so nothing on screen can tell anyone when the whistle will go. */
     tension() {
       if (this.phase !== 'live' && this.phase !== 'ambiguous') return 0;
-      return Math.max(0, Math.min(1, 1 - Math.exp(-Math.max(0, (this.periodT || 0) - 2) / 8)));
+      return Math.max(0, Math.min(1, (3 - this.timeLeft) / 3));   // nothing until the last three seconds
     }
 
     tick(dt) {
@@ -204,6 +208,11 @@
         const c = this.chanceGame; c.t += dt;
         if (c.botAt != null && c.t >= c.botAt) { const b = this.brain(c.seat); this.resolveChance(MG.botSwipe(c.par, this.r, b && b.skill != null ? b.skill : 0.5)); return; }
       }
+      if (this.phase === 'var') {      // computer players vote after a moment's thought
+        const v = this.pending;
+        for (const j of v.voters) if (!(j in v.votes) && v.botAt[j] != null && v.t >= v.botAt[j]) this.varVote(j, this.r() < 0.45, true);
+        if (this.phase === 'var') v.t += dt;
+      }
       this.wait -= dt;
       if (this.wait > 0) return;
       switch (this.phase) {
@@ -216,6 +225,8 @@
         case 'nutmeg': this.chooseNutmeg(this.pending.seat, null); break;   // too slow: it picks itself
         case 'chance': this.resolveChance(null); break;                     // no shot in time
         case 'pick': this.choosePick(this.pending.seat, null); break;       // too slow: the first option
+        case 'appeal': this.wrongOut(this.pending.seat); break;               // no VAR called: the ball moves on
+        case 'var': this.resolveVar(); break;                                // time up: the votes in are the votes
       }
     }
 
@@ -230,6 +241,7 @@
         const why = s.kind === 'repeat' ? 'used' : s.kind === 'banned' ? 'banned' : 'wrong';
         const d = this.round.index.decoys.find(x => x.name === s.text);
         this.emit('reject', { seat: i, text: s.text, why, reason: d && d.reason });
+        if (why === 'wrong') this.wrongOut(i);
       }
     }
 
@@ -246,7 +258,11 @@
       if (!res.matches.length) {
         if (rd.custom.has(M.compact(text))) return this.reject(seat, text, 'used');
         me.lastRejected = { text, cat: rd.cat.id };
-        return this.reject(seat, text, 'wrong', res.decoy && res.decoy.reason, true);
+        const out = this.reject(seat, text, 'wrong', res.decoy && res.decoy.reason, true);
+        // a wrong answer: a moment to call VAR, then the ball moves on (with nothing to appeal, straight away)
+        if (!me.varUsed) { this.phase = 'appeal'; this.wait = T.appeal; this.plan = []; this.pending = { kind: 'appeal', seat }; }
+        else this.wrongOut(seat);
+        return out;
       }
       const free = res.matches.filter(e => !rd.used.has(e.idx) && !rd.banned.has(e.idx));
       if (free.length === 1 && !res.confirm) return this.accept(seat, free[0], text);
@@ -276,15 +292,55 @@
       return true;
     }
 
+    /* A wrong answer: the ball goes on round the table. Two wrong on one topic, and it changes. */
+    wrongOut(seat) {
+      const rd = this.round;
+      this.pending = null; this.phase = 'live';
+      rd.wrongBy.add(seat); rd.wrongs++;
+      const j = this.nextFrom(seat, this.dir);
+      if (rd.wrongs >= 2) { this.emit('swap', { seat: j, wrongs: 2 }); this.swapTopic(j); return; }
+      this.passTo(j);
+    }
+
+    /* A fresh topic straight away, with the ball staying where it is. */
+    swapTopic(seat) {
+      this.starter = seat;
+      this.nextRound();
+    }
+
+    /* VAR: everyone else at the table votes. More yes than no, and the answer stands. */
     useVar(seat) {
       const me = this.seats[seat];
-      if (!me || me.varUsed || !me.lastRejected || this.phase !== 'live' || !this.mayAct(seat)) return false;
+      if (!me || me.varUsed || !me.lastRejected || this.phase !== 'appeal' || !this.pending || this.pending.seat !== seat || !this.controlledByPerson(seat)) return false;
       me.varUsed = true;
+      const voters = this.active().filter(j => j !== seat), botAt = {};
+      for (const j of voters) if (!this.controlledByPerson(j)) botAt[j] = 1.2 + this.r() * 2.5;
+      this.phase = 'var'; this.wait = T.varVote;
+      this.pending = { kind: 'var', seat, text: me.lastRejected.text, voters, votes: {}, botAt, t: 0 };
+      this.emit('varStart', { seat, text: me.lastRejected.text, voters });
+      return true;
+    }
+
+    varVote(seat, yes, bot) {
+      const v = this.pending;
+      if (this.phase !== 'var' || !v || !v.voters.includes(seat) || seat in v.votes) return false;
+      if (!bot && !this.controlledByPerson(seat)) return false;
+      v.votes[seat] = !!yes;
+      this.emit('varVote', { seat, yes: !!yes });
+      if (Object.keys(v.votes).length === v.voters.length) this.resolveVar();
+      return true;
+    }
+
+    resolveVar() {
+      const v = this.pending, seat = v.seat, me = this.seats[seat];
+      const yes = Object.values(v.votes).filter(x => x).length, no = Object.values(v.votes).filter(x => !x).length;
+      this.pending = null; this.phase = 'live';
+      if (yes <= no) { this.emit('varDenied', { seat, yes, no }); this.wrongOut(seat); return; }
       const rec = { text: me.lastRejected.text, category: this.round.cat.title, categoryId: this.round.cat.id,
         sport: this.round.cat.sport, day: this.mode === 'daily' ? this.day : null, date: this.date };
       me.varLog.push(rec);
       this.round.custom.add(M.compact(rec.text));
-      this.emit('var', { seat, record: rec });
+      this.emit('var', { seat, record: rec, yes, no });
       this.accept(seat, null, rec.text, true);
       return true;
     }
@@ -424,7 +480,7 @@
       // a near miss: passed with under a second on the clock. Said after the fact, and the clock has just been topped up.
       // (never for a dummy: the clock isn't topped up, so it would tell the next person they're nearly out of time)
       const close = !dummy && this.timeLeft < 1;
-      if (!dummy && this.timeLeft < floor) this.timeLeft = floor;
+      if (!dummy) this.timeLeft = TURN[this.round.type] || 10;
       this.phase = 'flight'; this.wait = T.flight; this.nextHolder = j; this.plan = [];
       this.emit('pass', { seat: from, from, to: j, nutmeg: !!nutmeg, dummy: !!dummy, sport: this.round.cat.sport, duration: T.flight, close });
     }

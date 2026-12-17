@@ -285,6 +285,26 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     const freshLeft = fresh.filter(id => !G.queue.slice(0, G.qi + 1).some(q => q.cat.id === id));
     ok(offered.length === 3 && offered.every(id => freshLeft.includes(id) || freshLeft.length < 3), 'pick offers topics not played on this phone: ' + offered.join(', '));
   }
+  // VAR is a vote: a wrong answer, VAR called, everyone else votes yes, and it stands
+  {
+    const { room, G, h } = setup('HHH', 47);
+    room.act(h, 'submit', ['zzqx nonsense']);
+    ok(G.phase === 'appeal', 'a wrong answer waits a moment for VAR');
+    ok(room.act(h, 'useVar', []).ok && G.phase === 'var', 'VAR opens a vote');
+    const others = [0, 1, 2].filter(j => j !== h);
+    ok(room.act(h, 'varVote', [true]).ok === false, 'you cannot vote on your own');
+    others.forEach(j => room.act(j, 'varVote', [true]));
+    ok(G.phase === 'flight' && G.seats[h].varLog.length === 1, 'all yes: the answer stands and the ball moves on');
+  }
+  // two wrong answers on a topic and it changes
+  {
+    const { room, G, h } = setup('HHH', 48);
+    G.seats.forEach(x => { x.varUsed = true; });
+    const n = G.round.n; room.act(h, 'submit', ['zzqx nonsense']);
+    while (G.phase !== 'live') room.tickOnce();
+    room.act(G.holder, 'submit', ['qqzx rubbish']);
+    ok(G.round.n === n + 1, 'two wrong answers: a new topic');
+  }
   // not in the daily (it stays the same for everyone); the hint still works there
   {
     const { room, G, h } = setup('HB', 45, { mode: 'daily' });
@@ -326,7 +346,7 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
 const tables = { 'HH': 2, 'HHHBBB': 6, 'HHHHBBBBBB': 10, 'HHHHHHHHHH': 10 };
 for (const kinds of Object.keys(tables)) {
   for (let k = 0; k < 4; k++) {
-    const g = playTable(kinds, 500 + k);
+    const g = playTable(kinds, 500 + k, { maxMinutes: 120 });
     ok(g.result, kinds + ' game ' + k + ' finished');
     ok(g.leaks.length === 0, kinds + ' no leaks');
     const winners = g.result.standings.filter(s => !s.out);

@@ -42,8 +42,9 @@
     t = Math.max(0.7, t);
 
     // The freeze: under pressure, nervy characters sometimes go blank.
-    const freeze = r() < Math.min(0.45, 0.22 * pressure);
-    if (freeze) t *= 2.2 + r() * 1.5;
+    // A long run of passes wears them down too: with ten seconds a turn, a freeze is usually the end of it.
+    const freeze = r() < Math.min(0.5, 0.22 * pressure + Math.min(periodPasses, 16) * 0.025);
+    if (freeze) t = Math.max(t * (2.2 + r() * 1.5), 9 + r() * 4);
 
     if (t > 2.8) steps.push({ t: Math.min(1.2, t * 0.3), kind: 'think' });
 

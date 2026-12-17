@@ -13,7 +13,7 @@
 
   const STEP = 1 / 30;
   const ACTIONS = {                       // action -> number of arguments after the seat
-    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceSwipe: 1, usePower: 1, choosePick: 1
+    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, varVote: 1, useDummy: 0, setStatus: 1, chanceSwipe: 1, usePower: 1, choosePick: 1
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
@@ -66,6 +66,7 @@
       if (action === 'submit' && typeof args[0] !== 'string') return { ok: false, why: 'empty' };
       if (action === 'usePower' && args[0] !== 'hint' && args[0] !== 'pick') return { ok: false, why: 'bad' };
       if ((action === 'chooseAmbiguous' || action === 'chooseNutmeg' || action === 'choosePick') && args[0] != null && !Number.isInteger(args[0])) return { ok: false, why: 'bad' };
+      if (action === 'varVote') args = [!!args[0]];
       if (action === 'chanceSwipe') {
         // a swipe is at most 80 points of three whole numbers; anything else is turned away before it is logged
         const pts = args[0];
@@ -131,7 +132,10 @@
         case 'nutmeg': if (mine) out.options = ev.options.slice(); break;
         case 'hint': if (mine) out.hint = ev.hint; break;                   // a hint is for the person who used it
         case 'pick': if (mine) out.options = ev.options.map(catView); break;
-        case 'var': if (mine) out.record = Object.assign({}, ev.record); break;
+        case 'var': if (mine) out.record = Object.assign({}, ev.record); out.yes = ev.yes; out.no = ev.no; break;
+        case 'varStart': out.text = ev.text; out.voters = ev.voters.slice(); break;
+        case 'varVote': out.yes = ev.yes; break;
+        case 'varDenied': out.yes = ev.yes; out.no = ev.no; break;
         case 'dummyEarned': case 'dummy': if (mine) out.dummies = ev.dummies; break;
         case 'over': out.result = g.resultFor(me); break;
       }
@@ -154,8 +158,8 @@
         mine: s ? {
           dummies: s.dummies, varUsed: s.varUsed, power: s.power, canPick: g.mode !== 'daily',
           hint: s.hint && rd && s.hint.round === rd.n ? s.hint.text : null,
-          canVar: !s.varUsed && !!s.lastRejected && g.holder === me && g.phase === 'live',
-          pending: pend ? { kind: pend.kind, options: pend.kind === 'ambiguous' ? pend.options.map(e => e.name) : pend.kind === 'pick' ? pend.options.map(catView) : pend.options.slice() } : null
+          canVar: !s.varUsed && !!s.lastRejected && g.holder === me && g.phase === 'appeal',
+          pending: pend ? { kind: pend.kind, options: pend.kind === 'ambiguous' ? pend.options.map(e => e.name) : pend.kind === 'pick' ? pend.options.map(catView) : (pend.options || []).slice() } : null
         } : null,
         result: g.phase === 'over' ? g.resultFor(me) : null
       };
