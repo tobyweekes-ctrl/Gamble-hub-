@@ -39,6 +39,11 @@ const TUNE = {
   toppleAngle: 0.2,
   shelfGrab: 0.03,     // spin a grabbed shelf gets
   shelfHang: 0.0018,   // extra lean per step while he hangs on
+  extKnock: 1.0,       // how hard something has to knock the extinguisher before the pin goes
+  extSpeed: 8.5,       // how fast it skids once it's going
+  extSteps: 170,       // how long it sprays for
+  extStopMass: 8,      // ...unless it hits something this heavy
+  plugKnock: 0.8,      // a knock to the overloaded extension lead
 };
 
 /* --------------------------------------------------------------------------
@@ -90,6 +95,24 @@ const TYPES = {
   freezer:    { label: 'Chest freezer', shape: 'rect', w: 96, h: 90, chamfer: 6, density: 0.005, friction: 0.8, value: 900, breakAt: 4, fx: 'dent', kind: 'freezer', z: 1 },
   guard:      { label: 'Keith from security', shape: 'rect', w: 42, h: 78, chamfer: 12, density: 0.002, friction: 0.9, value: 35, hitAt: 2.2, charge: 'New hat', kind: 'guard', z: 5, character: true,
                 tripper: { say: 'I was on my break!', spin: 0.06, push: 1.6, hop: 2 }, nudgeSay: 'Mm.' },
+
+  // --- the evening do ---
+  ext:        { label: 'Fire extinguisher', shape: 'rect', w: 22, h: 54, chamfer: 6, density: 0.004, friction: 0.5, value: 90, kind: 'ext', z: 3, nudgeAt: { x: 0, y: -18 } },
+  pan:        { label: 'Copper pan', shape: 'rect', w: 40, h: 14, chamfer: 4, density: 0.003, friction: 0.5, value: 20, kind: 'pan', hanging: true, z: 5 },
+  range:      { label: 'Kitchen range', shape: 'rect', w: 150, h: 92, chamfer: 4, density: 0.006, friction: 0.8, value: 1400, breakAt: 9, fx: 'dent', kind: 'range', z: 1 },
+  pot:        { label: 'Pot of soup', shape: 'rect', w: 50, h: 44, chamfer: 6, density: 0.002, friction: 0.6, value: 35, breakAt: 4, fx: 'splat', kind: 'pot', z: 3, nudgeAt: { x: 0, y: -12 } },
+  chef:       { label: 'Chef Barry', shape: 'rect', w: 44, h: 124, chamfer: 14, density: 0.002, friction: 0.6, value: 70, hitAt: 2.4, charge: 'Whites, laundered', kind: 'chef', z: 4, character: true,
+                tripper: { say: 'Not the soup!', spin: 0.07, push: 1.8, hop: 1 }, nudgeSay: 'Out of my kitchen.' },
+  plates:     { label: 'Stack of plates', shape: 'rect', w: 30, h: 18, chamfer: 3, density: 0.0016, friction: 0.6, value: 40, breakAt: 3, fx: 'shatter', kind: 'plates', z: 3 },
+  hostess:    { label: 'Hostess trolley', shape: 'rect', w: 90, h: 66, chamfer: 8, density: 0.0012, friction: 0.004, frictionAir: 0.004, value: 120, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -14 } },
+  trifle:     { label: 'Sherry trifle', shape: 'rect', w: 44, h: 34, chamfer: 8, density: 0.0012, friction: 0.7, value: 30, breakAt: 3, fx: 'splat', kind: 'trifle', z: 4 },
+  fountain:   { label: 'Chocolate fountain', shape: 'rect', w: 40, h: 70, chamfer: 6, density: 0.0015, friction: 0.7, value: 350, breakAt: 4, fx: 'splat', kind: 'fountain', z: 3, nudgeAt: { x: 0, y: -22 } },
+  disco:      { label: 'Mirror ball', shape: 'circle', r: 26, density: 0.003, friction: 0, frictionAir: 0.003, slide: true, restitution: 0.25, value: 900, breakAt: 11, fx: 'smash', kind: 'disco', hanging: true, z: 6 },
+  plug:       { label: 'Extension lead', shape: 'rect', w: 34, h: 12, chamfer: 3, density: 0.0015, friction: 0.7, value: 15, kind: 'plug', z: 2 },
+  decks:      { label: 'DJ decks', shape: 'rect', w: 70, h: 20, chamfer: 4, density: 0.002, friction: 0.7, value: 800, breakAt: 4, fx: 'smash', kind: 'decks', z: 3 },
+  car:        { label: 'Wedding car', shape: 'rect', w: 236, h: 86, chamfer: 18, density: 0.0009, friction: 0, frictionAir: 0.006, value: 6000, breakAt: 4.5, fx: 'dent', kind: 'car', z: 2, nudgeAt: { x: 0, y: -20 } },
+  cone:       { label: 'Traffic cone', shape: 'rect', w: 26, h: 36, chamfer: 5, density: 0.001, friction: 0.6, value: 8, kind: 'cone', z: 3, nudgeAt: { x: 0, y: -10 } },
+  keg:        { label: 'Barrel of ale', shape: 'circle', r: 28, density: 0.004, friction: 0, frictionAir: 0.005, slide: true, restitution: 0.1, value: 60, breakAt: 14, fx: 'dent', kind: 'keg', z: 3 },
 };
 
 function rot(p, a) {
@@ -126,11 +149,13 @@ class Sim {
     this.stepN = 0; this.started = false; this.done = false; this.quiet = 0;
     this.damage = 0; this.bonus = 0; this.chain = 0; this.found = [];
     this.collapse = null; this.items = []; this.flags = {};
+    const SW = this.W = sc.width || W;                // world width for this scene
+    this.maxSteps = sc.maxSteps || MAX_STEPS;
 
     const st = { isStatic: true, friction: 0.9, collisionFilter: { category: CAT.floor, mask: 0xffff } };
-    this.floor = Bodies.rectangle(W / 2, FLOOR_Y + 60, W + 600, 120, { ...st, label: 'floor' });
+    this.floor = Bodies.rectangle(SW / 2, FLOOR_Y + 60, SW + 600, 120, { ...st, label: 'floor' });
     const wallL = Bodies.rectangle(-60, 0, 120, 1600, { ...st, label: 'wall' });
-    const wallR = Bodies.rectangle(W + 60, 0, 120, 1600, { ...st, label: 'wall' });
+    const wallR = Bodies.rectangle(SW + 60, 0, 120, 1600, { ...st, label: 'wall' });
     Composite.add(this.world, [this.floor, wallL, wallR]);
 
     // marquee roof (two static slabs whose underside follows the roof line)
@@ -150,6 +175,13 @@ class Sim {
     }
     // flat ceiling
     if (sc.ceiling) Composite.add(this.world, Bodies.rectangle(W / 2, sc.ceiling.y - 20, W + 200, 40, { ...st, friction: 0.3, label: 'ceiling' }));
+    // wide scenes: a ceiling per room, door headers between rooms, and raised kerbs with a slope
+    for (const c of sc.ceilings || []) Composite.add(this.world, Bodies.rectangle((c.x0 + c.x1) / 2, c.y - 20, c.x1 - c.x0, 40, { ...st, friction: 0.3, label: 'ceiling' }));
+    for (const h of sc.headers || []) Composite.add(this.world, Bodies.rectangle(h.x, (h.y0 + h.y1) / 2, h.w || 24, h.y1 - h.y0, { ...st, friction: 0.3, label: 'wall' }));
+    for (const k of sc.kerbs || []) {
+      const verts = [{ x: k.x0 - k.slope, y: FLOOR_Y + 2 }, { x: k.x0, y: k.y }, { x: k.x1, y: k.y }, { x: k.x1, y: FLOOR_Y + 10 }, { x: k.x0 - k.slope, y: FLOOR_Y + 10 }];
+      Composite.add(this.world, Body.create({ ...st, label: 'floor', position: Vertices.centre(verts), vertices: verts }));
+    }
     // wet floor: a frictionless puddle a hair above the floor, with shallow ramps so nothing snags on it
     this.wet = null;
     if (sc.wet) {
@@ -162,6 +194,7 @@ class Sim {
     }
 
     for (const def of sc.objects) this.addObj(def);
+    if (sc.zones) for (const o of this.objs) o.zone = this.zoneAt(o.x0);
     for (const l of sc.links || []) this.addLink(l);
 
     // the marquee as a virtual object for chains/damage
@@ -226,6 +259,7 @@ class Sim {
       Body.setStatic(body, true);
       o.releasable = !!def.releasable;
     }
+    if (t.slide || o.kind === 'car') Body.setInertia(body, Infinity);   // rolls on wheels/hoops: drawn turning, slides in the sim
     if (o.kind === 'dog') { o.state = 'sleep'; o.face = 1; Body.setInertia(body, Infinity); }
     if (o.kind === 'nan') { o.state = 'stand'; o.face = def.face || 1; o.inertia0 = body.inertia; Body.setInertia(body, Infinity); }
     if (t.tripper) { o.inertia0 = body.inertia; Body.setInertia(body, Infinity); o.state = o.kind === 'guard' ? 'bored' : 'stand'; o.face = def.face || 1; }
@@ -376,8 +410,18 @@ class Sim {
     }
     if (sev > 2.2 && !o.t.breakAt && !o.t.hitAt) this.emit({ type: 'thud', sev, id: o.id, x: o.body.position.x, y: o.body.position.y });
     if (o.kind === 'bottle' && sev >= 3.5) o.knock = true;
-    if (o.t.hanging && o.roped && other && (sev >= 1.2 || vrel >= 2.5)) this.cutRope(o, other);
+    if (o.t.hanging && o.roped && other && (o.def.frayed ? vrel >= 0.3 : (sev >= 1.2 || vrel >= 2.5))) this.cutRope(o, other);
+    // the extinguisher's pin is loose: knock it (not nudge it) and off it goes
+    if (o.kind === 'ext' && !o.fired && other && this.nudgeInfo.id !== o.id && sev >= TUNE.extKnock) this.fireExt(o, other, otherBody);
+    // the overloaded extension lead: a knock and the lights go
+    if (o.kind === 'plug' && !o.blown && other && this.nudgeInfo.id !== o.id && sev >= TUNE.plugKnock) this.powerCut(o, other);
     if (o.kind === 'dog' && other && sev >= 1) o.lastHit = other;
+    // (evening) a running dog that meets anything solid stops dead rather than bulldozing it
+    if (o.kind === 'dog' && o.state === 'run' && o.def.bonkMass && other && !other.t.tripper && otherBody.mass >= o.def.bonkMass && o.runSteps > o.t.runner.delay) {
+      o.state = 'dazed'; o.stateStep = this.stepN; this.emit({ type: 'say', id: o.id, text: 'Bonk.', who: 'dog' });
+    }
+    // a skidding extinguisher that hits something heavy stops there
+    if (o.kind === 'ext' && o.spray > 0 && other && otherBody.mass >= TUNE.extStopMass) { o.spray = 1; }
     if (o.kind === 'dog' && other && (o.state === 'sleep' || o.state === 'grumble') && sev >= 3) {
       this.startle(o, other, other.body.position, false);
     }
@@ -433,6 +477,7 @@ class Sim {
     if (o.kind === 'nan' && o.state === 'stand') this.say(o, 'Oi!');
     this.emit({ type: 'ouch', id: o.id, kind: o.kind, x: o.body.position.x, y: o.body.position.y - o.h / 2 });
     this.addDamage(o, o.value, o.t.charge);
+    this.moment('hit', { who: o, cause });
   }
 
   wakeUncle(o, text) {
@@ -537,6 +582,34 @@ class Sim {
     }
   }
 
+  fireExt(o, cause, causeBody) {
+    o.fired = true; o.spray = TUNE.extSteps; o.blocked = 0; o.sprayStep = this.stepN;
+    o.dir = Math.sign(o.body.position.x - causeBody.position.x) || 1;
+    this.involve(o, cause);
+    if (o.body.isSleeping) Sleeping.set(o.body, false);
+    o.inertia0 = o.body.inertia; Body.setInertia(o.body, Infinity); Body.setAngularVelocity(o.body, 0);
+    this.emit({ type: 'spray', id: o.id, x: o.body.position.x, y: o.body.position.y, dir: o.dir });
+    this.moment('ext', { who: o, cause });
+  }
+
+  powerCut(o, cause) {
+    o.blown = true; this.flags.dark = this.stepN;
+    this.involve(o, cause);
+    this.emit({ type: 'powercut', id: o.id, x: o.body.position.x, y: o.body.position.y });
+    for (const d of this.objs) {
+      if (d.dead) continue;
+      if (d.kind === 'dog' && (d.state === 'sleep' || d.state === 'grumble')) this.startle(d, o, o.body.position, false);
+      if (d.kind === 'uncle' && d.state === 'sleep') { this.involve(d, o); this.wakeUncle(d, 'Who turned the lights off?'); }
+    }
+    this.moment('powercut', { who: o, cause });
+  }
+
+  zoneAt(x) {
+    const zs = this.scene.zones; if (!zs) return null;
+    for (const z of zs) if (x < z.x1) return z.id;
+    return zs[zs.length - 1].id;
+  }
+
   /* Rock something tall over its bottom corner (spinning about its middle would
      just grind it into the floor). */
   tipOver(o, dir, w) {
@@ -609,6 +682,13 @@ class Sim {
         }
         o.beforeX = b.position.x;
       }
+      if (o.spray > 0) {
+        if (b.isSleeping) Sleeping.set(b, false);
+        Body.setAngle(b, 0); Body.setAngularVelocity(b, 0);
+        const vx = b.velocity.x + (o.dir * TUNE.extSpeed - b.velocity.x) * 0.2;
+        Body.setVelocity(b, { x: vx, y: b.velocity.y });
+        o.beforeX = b.position.x;
+      }
     }
 
     Engine.update(this.engine, STEP_MS);
@@ -629,6 +709,21 @@ class Sim {
           r.state = 'got'; r.stateStep = this.stepN; Body.setVelocity(r.body, { x: 0, y: r.body.velocity.y }); this.say(r, 'Mine.');
         } else if (r.blocked > 10 || r.runSteps > r.t.runner.steps) { r.state = 'huff'; r.stateStep = this.stepN; this.say(r, 'Well!'); }
       }
+    }
+    for (const o of this.objs) {
+      if (!(o.spray > 0)) continue;
+      o.spray--;
+      const moved = Math.abs(o.body.position.x - o.beforeX);
+      if (this.stepN - o.sprayStep > 20 && moved < 0.6) o.blocked++; else o.blocked = Math.max(0, o.blocked - 1);
+      if (o.blocked > 12) o.spray = 0;
+      if (o.spray === 0) { Body.setInertia(o.body, o.inertia0); this.emit({ type: 'sputter', id: o.id }); }
+    }
+    // things set going by the chain that cross from one room to the next
+    if (this.scene.zones) for (const o of this.objs) {
+      if (o.dead || !o.depth || o.body.isStatic) continue;
+      const bb = o.body.bounds, vx = o.body.velocity.x, m = Math.min(20, o.w / 2);   // the leading edge, once it's properly through
+      const z = this.zoneAt(vx < 0 ? bb.min.x + m : vx > 0 ? bb.max.x - m : o.body.position.x);
+      if (z !== o.zone) { const from = o.zone; o.zone = z; this.emit({ type: 'enter', id: o.id, zone: z }); this.moment('enter', { who: o, from, to: z }); }
     }
     for (const bottle of this.objs) {
       if (bottle.kind !== 'bottle' || !bottle.corked || bottle.dead || bottle.body.isSleeping) continue;
@@ -677,9 +772,10 @@ class Sim {
       if (o.kind === 'balloon' ? b.speed > 0.3 : (b.speed > 0.12 || b.angularSpeed > 0.004)) { moving = true; break; }
     }
     for (const r of this.objs) if (r.t.runner && (r.state === 'run' || r.state === 'notice')) moving = true;
+    for (const r of this.objs) if (r.spray > 0) moving = true;
     if (this.collapse && this.stepN - this.collapse.step < 90) moving = true;
     this.quiet = moving ? 0 : this.quiet + 1;
-    if ((this.stepN >= 90 && this.quiet >= 45) || this.stepN >= MAX_STEPS) {
+    if ((this.stepN >= 90 && this.quiet >= 45) || this.stepN >= this.maxSteps) {
       this.done = true;
       this.emit({ type: 'done' });
     }

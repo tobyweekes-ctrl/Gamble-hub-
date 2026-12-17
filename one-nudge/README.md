@@ -7,7 +7,7 @@ A daily cartoon physics puzzle. Somewhere in each scene is one nudge that wrecks
 Testing switches in the URL:
 
 * `?fresh` wipes everything saved on this device.
-* `?date=2026-12-17` pretends it's that UK date. Use it to preview the supermarket or a day with no new scene.
+* `?date=2026-12-17` pretends it's that UK date. Use it to preview the supermarket (`2026-12-17`), the evening do (`2026-12-18`) or a day with no new scene (`2026-12-19`).
 
 ## The daily flow
 
@@ -85,6 +85,7 @@ When the list runs out, the game says plainly that there's no new scene today. I
 |---|---|---|---|---|
 | 1 | The Wedding Reception | £63,032 | Vintage fizz, 45°, 80% | The fizz · Uncle Clive · The drinks table |
 | 2 | The Supermarket | £14,191 | Cheese sample, 293°, 92% | Free cheese · The runaway trolley · Aisle 3 |
+| 3 | The Evening Do | £14,124 | Middle kitchen pan, 320°, 60% | Fire drill · Reversing · Lights out |
 
 In the supermarket:
 
@@ -95,6 +96,19 @@ In the supermarket:
   * *Clean-up on Aisle 3* only counts if Nan slipped.
   * *Catch of the Day* only counts if the fish counter launched the salmon, not if you poke it at Keith.
   * The sample stand is genuinely heavy, so shoving it doesn't fling the cheese.
+
+The Evening Do (Friday 18 Dec) is the first **wide scene**: three rooms side by side, 2,400 wide, so you explore it rather than see it all at once.
+
+* **Looking around.** It opens zoomed out on the whole thing. Drag empty space to pan; pinch or use the mouse wheel to zoom; the room bar at the bottom jumps to the kitchen, function room or car park. In the overview a tap only zooms in, so you can't nudge by accident. To aim, start your drag on (or next to) the selected object.
+* **Depth.** The hills and the old marquee behind move at half speed as you pan; silhouettes in front move faster. Once you nudge, the camera follows the newest link in the chain. Panning yourself pauses that for a couple of seconds.
+* **Weak points.** Four hidden spots: a loose pin on the extinguisher, an overloaded extension lead, a frayed rope on the mirror ball and a car with the handbrake off. Zoom in and tap to find them. Tapping empty space says warmer or colder. Found ones go in the notebook (magnifier button) and are saved per scene. They only tell you things: the physics is identical whether you've found them or not.
+* **New behaviours.**
+  * The extinguisher goes off when something else knocks it, and skids along spraying until it runs out or hits something heavy.
+  * A good knock to the extension lead cuts the power. The function room goes dark, the dog bolts and anyone asleep wakes up.
+  * The frayed rope snaps on any real touch.
+  * The wedding car and the barrel roll, and keep rolling.
+* **Balance.** The best route is a hanging pan swung into the extinguisher. It's touchy: about 1 in 25 nudges in the hinted window gets gold. The barrel route ("Reversing") is the easy, reliable one at £5,136. The buffet gets silver (£8,580) almost every time.
+* **Secrets.** *Fire Marshal*: the extinguisher makes it into the function room. *Ten-Pin Disco*: the mirror ball takes someone out. *Valet Parking*: the car rolls into the do.
 
 ### Difficulty through the week
 

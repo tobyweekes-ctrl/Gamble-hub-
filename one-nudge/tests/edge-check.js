@@ -13,10 +13,10 @@ const base = 'file:///home/user/Gamble-hub-/one-nudge/index.html';
   await p.waitForFunction(() => OneNudge.game.state === 'result', null, { timeout: 60000 });
   console.log('blocked storage:', await p.textContent('#gTotal'), await p.textContent('#gPct'), 'errors', errs);
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'blocked.png') }); await ctx.close();
-  // 2. no new scene (day 3)
+  // 2. no new scene (day 4)
   ctx = await b.newContext(d); p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
-  await p.goto(base + '?fresh&date=2026-12-18'); await p.waitForTimeout(400);
-  console.log('day 3 title:', (await p.textContent('#titleBody')).replace(/\s+/g, ' '));
+  await p.goto(base + '?fresh&date=2026-12-19'); await p.waitForTimeout(400);
+  console.log('day 4 title:', (await p.textContent('#titleBody')).replace(/\s+/g, ' '));
   await p.screenshot({ path: require('path').join(require('os').tmpdir(), 'noscene.png') });
   await p.click('[data-scene=supermarket][data-act=practice-scene]'); await p.waitForTimeout(300);
   console.log('past practice:', (await p.textContent('#pAnswer')).replace(/\s+/g, ' '));

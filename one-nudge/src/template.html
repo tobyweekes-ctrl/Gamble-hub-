@@ -21,6 +21,7 @@
     <div class="pill" id="modePill">#1</div>
     <div id="tries" aria-label="Goes used"></div>
     <div class="spacer"></div>
+    <button class="iconbtn book" id="bookBtn" aria-label="Weak points found" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1838" stroke-width="2.8" stroke-linecap="round"><circle cx="10" cy="10" r="6" fill="#fff4e0"/><path d="M14.5 14.5L20 20"/></svg><span id="bookCount">0/4</span></button>
     <button class="iconbtn" id="helpBtn" aria-label="How to play">?</button>
     <button class="iconbtn" id="muteBtn" aria-label="Mute"></button>
   </header>
@@ -34,6 +35,7 @@
   </div>
 
   <div id="hint"></div>
+  <div id="rooms"></div>
   <div id="notice"></div>
   <div id="toast"><div class="t1">SECRET</div><div class="t2"></div><div class="t3"></div></div>
   <div id="answerBar"><span id="answerText"></span><button class="btn plain small" id="answerSkip">Skip</button></div>
@@ -128,12 +130,23 @@
         <li><b>Let go</b> and watch. That's your one nudge.</li>
         <li>Each day: one scouting go that doesn't count, then 5 proper goes. Your best one counts.</li>
         <li>Longer chains multiply the damage. Each scene hides 3 secret chains.</li>
+        <li>Some scenes are bigger than your screen. <b>Drag</b> empty space to look around, pinch or use the room buttons to zoom.</li>
+        <li>Big scenes hide <b>weak points</b>. Tap the exact spot, close up, to find one. The magnifier keeps a list.</li>
         <li>After your 5 goes, practice opens with hints. The best nudge we found is played back the next day.</li>
         <li>New scene at midnight, UK time.</li>
       </ul>
       <p class="note" id="helpScene"></p>
       <div class="vals" id="valueList"></div>
       <p class="note">The same nudge does the same thing every time on this device. No accounts, nothing sent anywhere.</p>
+    </div>
+  </div>
+<!-- weak points notebook -->
+  <div class="overlay" id="bookScreen">
+    <div class="card help book">
+      <button class="iconbtn close" id="bookClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="#2b1838" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h2 id="bookHead">Weak points</h2>
+      <ul class="weaklist" id="bookList"></ul>
+      <p class="note" id="bookNote"></p>
     </div>
   </div>
 </div>

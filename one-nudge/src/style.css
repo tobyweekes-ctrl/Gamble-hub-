@@ -232,3 +232,35 @@ body.playing #backBtn{display:grid}
 .trylist div{font-size:clamp(11px,3.3vw,15px);white-space:nowrap;padding:3px 1px}
 .stat span{display:block;line-height:1.15}
 .practice > .row:last-child{position:sticky;bottom:-12px;background:var(--cream);padding:2px 0 10px;margin:0 -4px;z-index:1}
+
+/* wide scenes: room bar + weak point notebook */
+#rooms{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 56px);transform:translate(-50%,-6px);display:flex;gap:6px;align-items:stretch;
+  width:min(440px,calc(100vw - 24px));opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:3}
+#rooms.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#rooms button{font:inherit;font-weight:900;font-size:11px;color:var(--ink);background:var(--cream);border:2.5px solid var(--ink);border-radius:10px;padding:5px 4px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#rooms button.all{flex:none;width:34px;padding:0;display:grid;place-items:center}
+#rooms button.all svg{width:18px;height:18px}
+#rooms .strip{position:relative;flex:1;display:flex;gap:3px;min-width:0}
+#rooms .strip button{border-radius:8px;background:#fff4e0}
+#roomView{position:absolute;top:-3px;bottom:-3px;border:3px solid var(--pinkD);border-radius:10px;pointer-events:none;box-shadow:0 0 0 2px #fff4e0;transition:left .08s linear,width .08s linear}
+.iconbtn.book{width:auto;padding:0 8px 0 6px;gap:3px;display:flex;align-items:center;font-weight:900;font-size:12px}
+.iconbtn.book svg{width:20px;height:20px}
+.weaklist{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px;text-align:left}
+.weaklist li{border:3px dashed #b9a9c6;border-radius:12px;padding:8px 10px;background:#fff}
+.weaklist li.found{border-style:solid;border-color:var(--ink);background:#fff8d6}
+.weaklist b{display:block;font-size:15px}
+.weaklist span{font-size:13px;font-weight:700;opacity:.85}
+@media (max-height:520px) and (orientation:landscape){ #rooms{top:calc(env(safe-area-inset-top) + 50px);width:min(400px,60vw)} }
+.secrets{flex-wrap:wrap}
+.secrets div.weakline{flex:1 0 100%;min-height:0;border:0;font-size:12px;font-weight:800;opacity:.75;padding:0}
+/* narrow portrait while playing: the go count is already in the pill, so the dots and logo make way for the buttons */
+@media (max-width:440px){
+  body.playing .logo-sm, body.playing #tries{display:none}
+  body.playing #hud{gap:5px;padding-left:8px;padding-right:8px}
+  body.playing .iconbtn{width:34px;height:34px;border-radius:10px}
+  body.playing .iconbtn.book{width:auto}
+  body.playing .pill{font-size:12px;padding:3px 8px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+}
+/* hints wrap on small screens instead of being cut off */
+#hint{white-space:normal;width:max-content;text-overflow:clip}
+#hint small{line-height:1.25;margin-top:2px}

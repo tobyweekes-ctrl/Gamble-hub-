@@ -1,7 +1,7 @@
 // Both scenes at phone sizes: aim with markers, mid-chain frames, go card.
 const { chromium, devices } = require('playwright');
 const base = 'file:///home/user/Gamble-hub-/one-nudge/index.html';
-const runs = { wedding: ['bottle', 45, 0.8, '2026-12-16'], supermarket: ['cheese2', 293, 0.92, '2026-12-17'] };
+const runs = { wedding: ['bottle', 45, 0.8, '2026-12-16'], supermarket: ['cheese2', 293, 0.92, '2026-12-17'], evening: ['pan2', 320, 0.6, '2026-12-18'] };
 (async () => {
   const b = await chromium.launch();
   for (const [dname, land] of [['iPhone SE', false], ['iPhone 13', true], ['Pixel 7', true]]) {
