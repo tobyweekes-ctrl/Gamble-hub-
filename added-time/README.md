@@ -85,6 +85,12 @@ same categories for everyone.
   next player, scores nothing, and the clock is NOT topped up, so they inherit whatever time is left.
 - VAR: once a game, after a rejected answer (not a repeat or a ban), press VAR. It counts, and goes on a check list
   saved on the device. Export it from the end screen as JSON.
+- SECOND CHANCE: a person's first rare answer earns one (once a game; computer players never get it). When that person
+  would be sent off, they get one tap at a quick mini-game picked from the sport: darts (throw when the dart is over the
+  gold band), penalty (shoot into the gap) or snooker (stop the power bar in the gold). About 4.5 s. Hit it and they stay
+  on with one yellow; miss and they're off as normal. The server judges the tap by its own clock. A saved card shows as
+  a target in the share text. "Try the second chance" on the home screen lets you play the three mini-games on their
+  own, with no game needed.
 - Spelling: accents, punctuation, spaces and case are ignored; small typos are forgiven (more for longer names);
   nicknames and aliases are listed per answer; surnames work for people. If a surname fits more than one unused answer
   ("Hill", "Higgins", "Anderson", "Williams", "Barcelona", "Los Angeles"), you are asked which.
@@ -181,6 +187,10 @@ the last eight sumo stables, and the Super Bowl LX MVP and quarterback.
 golf club list.
 
 ## Testing done
+
+- Second chance: room tests cover a good tap (stays on a yellow), a bad tap (off), once a game, earned by a rare
+  answer, and scripted people using it in real games (16 taken, 5 saved in 20 six-seat games). In a browser, tapping
+  while the drawn marker is in the gold saved 4 of 4; the drawing runs at most a frame or two ahead of the server.
 
 - `node tests/logic.test.js`: 6,600+ checks: every answer in all 145 categories resolves to itself, no decoy leaks into a
   real answer, typo and accent cases, surname ambiguity, number words, 120 days of schedule rules, determinism.

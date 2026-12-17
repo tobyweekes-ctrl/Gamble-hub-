@@ -117,6 +117,49 @@ ok(categoriesNeeded(2) === 5 && categoriesNeeded(10) === 21, 'categories needed'
   ok(counts.every(c => c.count >= 8), 'every sport has at least 8 categories');
 }
 
+/* ---- second chance: earned by the first rare answer, one tap to stay in ---- */
+{
+  const { chanceAt } = require('../js/logic/engine.js');
+  const run = tapWell => {
+    const room = makeTable('HHB', 31).start();
+    const G = room.game, evs = [];
+    G.on(e => evs.push(e));
+    while (G.phase !== 'live') room.tickOnce();
+    const i = G.holder; G.seats[i].chance = true; G.seats[i].cards = 1;
+    if (G.seats[i].kind !== 'human') return null;
+    G.timeLeft = 0.01; room.tickOnce();                       // the whistle goes on them
+    ok(G.phase === 'chance', 'a red card with a second chance starts the mini-game');
+    while (G.chanceGame.t < 0.2) room.tickOnce();
+    // wait for the marker to be in (or well out of) the target, then tap
+    for (let k = 0; k < 200 && G.phase === 'chance'; k++) {
+      const c = G.chanceGame, d = Math.abs(chanceAt(c, c.t) - c.centre);
+      if (tapWell ? d < c.width * 0.5 : d > c.width * 2) { room.act(i, 'chanceTap', []); break; }
+      room.tickOnce();
+    }
+    const res = evs.find(e => e.type === 'chanceResult');
+    return { res, seat: G.seats[i] };
+  };
+  const good = run(true), bad = run(false);
+  if (good) {
+    ok(good.res && good.res.hit && !good.seat.out && good.seat.cards === 1, 'a good tap keeps you in on a yellow');
+    ok(bad.res && !bad.res.hit && bad.seat.out, 'a bad tap and you are off');
+    ok(good.seat.chanceUsed && !good.seat.chance, 'one second chance per game');
+  }
+  // earned by a rare answer
+  const room = makeTable('HHB', 32).start(); const G = room.game;
+  while (G.phase !== 'live') room.tickOnce();
+  const h = G.holder;
+  if (G.seats[h].kind === 'human') {
+    const rare = G.round.index.entries.find(e => e.rare && !G.round.banned.has(e.idx));
+    if (rare) { room.act(h, 'submit', [rare.name]); if (G.phase === 'ambiguous') room.act(h, 'chooseAmbiguous', [0]); ok(G.seats[h].chance, 'a rare answer earns a second chance'); }
+  }
+  // scripted people use it in whole games
+  let chances = 0, saves = 0;
+  for (let k = 0; k < 20; k++) { const g = playTable('HHHBBB', 700 + k); g.people.forEach(p => { chances += p.chances || 0; saves += p.saves || 0; }); }
+  ok(chances > 0, 'second chances happen in real games (' + chances + ', ' + saves + ' saved)');
+  console.log('second chances in 20 six-seat games:', chances, 'taken,', saves, 'saved');
+}
+
 /* ---- full games at 2, 6 and 10 seats ---- */
 const tables = { 'HH': 2, 'HHHBBB': 6, 'HHHHBBBBBB': 10, 'HHHHHHHHHH': 10 };
 for (const kinds of Object.keys(tables)) {

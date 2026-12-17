@@ -13,11 +13,12 @@
 
   const STEP = 1 / 30;
   const ACTIONS = {                       // action -> number of arguments after the seat
-    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1
+    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceTap: 0
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
-    'score', 'bonus', 'streak', 'dir', 'stage', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats'];
+    'score', 'bonus', 'streak', 'dir', 'stage', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
+    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at'];
 
   /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
      env holds what the server has loaded: {data, characters, sub}. */
@@ -130,7 +131,8 @@
           bannedNames: [...rd.banned].map(i => rd.index.entries[i].name),
           said: [...rd.used].map(i => rd.index.entries[i].name)          // answers already given aloud
         } : null,
-        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes })),
+        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance })),
+        chanceGame: g.chanceGame ? (({ seat, kind, period, phase0, centre, width, limit, t }) => ({ seat, kind, period, phase0, centre, width, limit, t }))(g.chanceGame) : null,
         mine: s ? {
           dummies: s.dummies, varUsed: s.varUsed,
           canVar: !s.varUsed && !!s.lastRejected && g.holder === me && g.phase === 'live',

@@ -18,8 +18,13 @@
     exit: 1.3,       // extra time for a red-card exit
     between: 0.3,
     stageWon: 2.6,
-    nutmeg: 8        // a person gets this long to pick a nutmeg victim, then it picks itself
+    nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
+    chance: 4.5,     // the second-chance mini-game: one tap within this long
+    chanceShow: 1.2  // a beat to see whether it went in
   };
+  // Second chance: a one-tap mini-game. A marker swings across a track (0..1); tap while it is in the target.
+  const CHANCE_GAMES = ['darts', 'penalty', 'snooker'];
+  function chanceAt(c, t) { return 0.5 + 0.5 * Math.sin(2 * Math.PI * t / c.period + c.phase0); }
   const TIMER = {
     classic: { min: 8, max: 22, floor: 7, minFloor: 4 },
     nobig:   { min: 8, max: 22, floor: 7, minFloor: 4 },
@@ -49,7 +54,7 @@
         i, kind: s.kind === 'bot' ? 'bot' : 'human', name: s.name || (s.ch && s.ch.name) || 'Player ' + (i + 1),
         ch: s.kind === 'bot' ? s.ch : null, status: 'here',
         cards: 0, out: false, score: 0, passes: 0, rare: 0, rareStreak: 0, bestStreak: 0, rareCharge: 0,
-        dummies: 0, dummiesUsed: 0, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
+        dummies: 0, dummiesUsed: 0, chance: false, chanceUsed: false, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
       }));
       if (this.seats.some(s => s.kind === 'bot' && !s.ch)) throw new Error('A computer seat needs a character');
       const humans = this.seats.filter(s => s.kind === 'human').length;
@@ -167,6 +172,10 @@
         while (this.phase === 'live' && this.plan.length && this.plan[0].t <= this.turnTime) this.aiStep(this.plan.shift());
         return;
       }
+      if (this.phase === 'chance') {
+        const c = this.chanceGame; c.t += dt;
+        if (c.botAt != null && c.t >= c.botAt) { this.resolveChance(Math.abs(chanceAt(c, c.t) - c.centre) <= c.width); return; }
+      }
       this.wait -= dt;
       if (this.wait > 0) return;
       switch (this.phase) {
@@ -176,6 +185,7 @@
         case 'between': this.startPeriod(); break;
         case 'stagewon': this.nextStage(); break;
         case 'nutmeg': this.chooseNutmeg(this.pending.seat, null); break;   // too slow: it picks itself
+        case 'chance': this.resolveChance(false); break;                    // didn't tap in time
       }
     }
 
@@ -261,6 +271,8 @@
         s.rare++;
         // Dummies are for people: two rare answers earn one, and you can hold one at a time.
         if (s.kind === 'human' && s.dummies < 1 && ++s.rareCharge >= 2) { s.dummies = 1; s.rareCharge = 0; earned = true; }
+        // The first rare answer of the game earns a second chance (one per person per game).
+        if (s.kind === 'human' && !s.chance && !s.chanceUsed) { s.chance = true; this.emit('chanceEarned', { seat: i }); }
       } else if (entry) s.rareStreak = 0;
       s.score += 1 + bonus;
       s.bySport[rd.cat.sport] = (s.bySport[rd.cat.sport] || 0) + 1;
@@ -313,6 +325,7 @@
         if (status === 'away') {
           if (this.phase === 'ambiguous') { this.phase = 'live'; this.pending = null; }
           if (this.phase === 'nutmeg') { this.chooseNutmeg(seat, null); return true; }
+          if (this.phase === 'chance' && this.chanceGame && this.chanceGame.seat === seat) this.chanceGame.botAt = Math.max(0, this.chanceGame.t) + 0.5 + this.r() * 2;
           if (this.phase === 'live') this.makePlan();
         } else if (this.phase === 'live') this.plan = [];
       }
@@ -343,17 +356,52 @@
       s.cards++; s.rareStreak = 0;
       const red = s.cards >= 2;
       s.cardsLog.push(red ? 'red' : 'yellow');
-      let exit = null;
-      if (red) {
-        s.out = true; this.outOrder.push(i);
-        const left = EXITS.filter(x => !this.exitsUsed.includes(x));
-        const pool = left.length ? left : EXITS;
-        exit = pool[Math.floor(this.r() * pool.length)];
-        this.exitsUsed.push(exit);
-      }
-      this.wait = T.whistle + (red ? T.exit : 0);
       this.round.whistles++;
+      if (red && s.chance) {
+        // Second chance: one tap to stay in on a yellow.
+        s.chance = false; s.chanceUsed = true;
+        const sp = this.round.cat.sport;
+        const kind = sp === 'darts' ? 'darts' : sp === 'football' ? 'penalty' : sp === 'snooker' ? 'snooker' : CHANCE_GAMES[Math.floor(this.r() * 3)];
+        const c = { seat: i, kind, period: 1.05 + this.r() * 0.45, phase0: this.r() * Math.PI * 2, centre: 0.25 + this.r() * 0.5, width: 0.11, limit: T.chance, t: -T.whistle, botAt: null };
+        if (!this.controlledByPerson(i)) c.botAt = 0.4 + this.r() * 3.5;   // the Sub just has a go
+        this.chanceGame = c;
+        this.phase = 'chance'; this.wait = T.whistle + T.chance;
+        this.emit('whistle', { seat: i, card: 'red', red: true, exit: null, chance: true });
+        this.emit('chance', { seat: i, kind, period: c.period, phase0: c.phase0, centre: c.centre, width: c.width, limit: c.limit, lead: T.whistle });
+        return;
+      }
+      let exit = null;
+      if (red) exit = this.sendOff(i);
+      this.wait = T.whistle + (red ? T.exit : 0);
       this.emit('whistle', { seat: i, card: red ? 'red' : 'yellow', red, exit });
+    }
+
+    sendOff(i) {
+      const s = this.seats[i];
+      s.out = true; this.outOrder.push(i);
+      const left = EXITS.filter(x => !this.exitsUsed.includes(x));
+      const pool = left.length ? left : EXITS;
+      const exit = pool[Math.floor(this.r() * pool.length)];
+      this.exitsUsed.push(exit);
+      return exit;
+    }
+
+    /* The person sent off taps once. In the target: back on a yellow. */
+    chanceTap(seat) {
+      const c = this.chanceGame;
+      if (this.phase !== 'chance' || !c || c.seat !== seat || !this.controlledByPerson(seat) || c.t < 0) return false;
+      this.resolveChance(Math.abs(chanceAt(c, c.t) - c.centre) <= c.width);
+      return true;
+    }
+
+    resolveChance(hit) {
+      const c = this.chanceGame, s = this.seats[c.seat];
+      let exit = null;
+      if (hit) { s.cards = 1; s.cardsLog[s.cardsLog.length - 1] = 'saved'; }
+      else exit = this.sendOff(c.seat);
+      this.emit('chanceResult', { seat: c.seat, hit, at: chanceAt(c, Math.max(0, c.t)), exit, kind: c.kind });
+      this.chanceGame = null;
+      this.phase = 'whistle'; this.wait = T.chanceShow + (hit ? 0 : T.exit);
     }
 
     afterWhistle() {
@@ -420,7 +468,7 @@
     }
   }
 
-  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded };
+  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded, chanceAt };
   if (isNode) module.exports = api;
   else { root.AT = root.AT || {}; root.AT.engine = api; }
 })(typeof window !== 'undefined' ? window : globalThis);
