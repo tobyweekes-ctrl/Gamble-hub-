@@ -86,7 +86,15 @@ When the list runs out, the game says plainly that there's no new scene today. I
 | 1 | The Wedding Reception | £63,032 | Vintage fizz, 45°, 80% | The fizz · Uncle Clive · The drinks table |
 | 2 | The Supermarket | £14,191 | Cheese sample, 293°, 92% | Free cheese · The runaway trolley · Aisle 3 |
 
-In the supermarket the tin pyramid is the obvious target and tops out around £1,600. The best route starts with a cheese sample.
+In the supermarket:
+
+* The tin pyramid is the obvious target. Almost every tin nudge scores under £1,600; one fluke tin shot in 12,960 reaches £13,600.
+* The best route starts with a cheese sample. Gold (£11,000) needs Nan on the wet floor.
+* The trolley and the Aisle 3 sign each reach about £9,000 (silver).
+* Secret rules:
+  * *Clean-up on Aisle 3* only counts if Nan slipped.
+  * *Catch of the Day* only counts if the fish counter launched the salmon, not if you poke it at Keith.
+  * The sample stand is genuinely heavy, so shoving it doesn't fling the cheese.
 
 ### Difficulty through the week
 

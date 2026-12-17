@@ -10,6 +10,8 @@ const INK = '#2b1838';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = (n) => '£' + Math.round(n).toLocaleString('en-GB');
+// short form for tight spaces: £940, £9.3k, £14.2k
+const fmtK = (n) => (n < 1000 ? fmt(n) : '£' + (Math.round(n / 100) / 10).toLocaleString('en-GB') + 'k');
 
 /* ---------------- seeded RNG (visuals only) ---------------- */
 let seed = 1234567;
@@ -71,6 +73,12 @@ const Sfx = {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, rnd()); s.stop(t + dur + 0.02);
   },
+  // a cartoon voice: a pitch glide with a wobble on it
+  voice(type, f0, f1, dur, vol, delay = 0, vibHz = 7, vibDepth = 18) {
+    const o = this.tone(type, f0, f1, dur, vol, delay, 'lin'); if (!o) return;
+    const c = this.ctx, lfo = c.createOscillator(), lg = c.createGain(), t = c.currentTime + delay;
+    lfo.frequency.value = vibHz; lg.gain.value = vibDepth; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.02);
+  },
   play(name, k = 1) {
     if (!this.ok(name, name === 'glass' ? 0.03 : name === 'tick' ? 0.03 : 0.06)) return;
     const v = clamp(k, 0.2, 1.5);
@@ -103,6 +111,14 @@ const Sfx = {
       case 'tick': this.tone('triangle', 500 + 90 * k, 500 + 90 * k, 0.06, 0.15); break;
       case 'fanfare': [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.22, 0.09, i * 0.11)); break;
       case 'sad': [392, 370, 349].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.3, 0.15, i * 0.22)); break;
+      // Nan: bright and quick, with a tremble
+      case 'nan': this.voice('triangle', 620, 820, 0.12, 0.22, 0, 9, 30); this.voice('triangle', 700, 980, 0.16, 0.22, 0.14, 9, 30); break;
+      case 'nanfall': this.voice('triangle', 900, 380, 0.5, 0.24, 0, 10, 45); break;
+      // Dev: three panicky rising 'woah's
+      case 'dev': [0, 0.16, 0.32].forEach((d, i) => this.voice('sawtooth', 240 + i * 50, 330 + i * 70, 0.14, 0.12, d, 6, 10)); break;
+      // Keith: one low, put-upon grumble
+      case 'keith': this.voice('square', 130, 95, 0.4, 0.09, 0, 5, 8); this.tone('sine', 110, 80, 0.4, 0.15); break;
+      case 'squelch': this.noise(0.3, 'bandpass', 500, 2200, 0.35, 4); this.tone('sine', 260, 520, 0.18, 0.12, 0.04, 'lin'); break;
       case 'snuff': this.noise(0.2, 'highpass', 2000, 800, 0.12, 1); break;
     }
   },
@@ -334,8 +350,14 @@ const DRAW = {
     // bow tie
     c.beginPath(); c.moveTo(-2, -35); c.lineTo(-9, -39); c.lineTo(-9, -31); c.closePath(); c.moveTo(-2, -35); c.lineTo(5, -39); c.lineTo(5, -31); c.closePath(); fs(c, '#ff5d8f', 2.2);
     // arms
-    const w1 = Math.sin(T / 70) * 0.6, w2 = Math.cos(T / 60) * 0.6;
-    if (flail || down) {
+    const w1 = Math.sin(T / 70) * 0.6, w2 = Math.cos(T / 60) * 0.6, wob = !flail && !down ? wobbling(o) : null;
+    if (down) {                       // landed: a still, splayed heap
+      limb(c, [-12, -30, -32, -40, -44, -58], 8, '#2a2340'); circ(c, -45, -60, 5, '#fff', 2.4);
+      limb(c, [10, -30, 30, -42, 40, -60], 8, '#2a2340'); circ(c, 41, -62, 5, '#fff', 2.4);
+    } else if (wob !== null) {        // balancing: tray arm stays put, the other windmills
+      limb(c, [-10, -32, -14, -8, -25, -31], 8, '#2a2340'); circ(c, -25, -31, 5, '#fff', 2.4);
+      limb(c, [10, -30, 28, -36 - wob * 10, 44, -44 - wob * 16], 8, '#2a2340'); circ(c, 45, -46 - wob * 16, 5, '#fff', 2.4);
+    } else if (flail) {
       limb(c, [-12, -30, -30 + w1 * 10, -52, -26 + w1 * 14, -70], 8, '#2a2340');
       circ(c, -26 + w1 * 14, -72, 5, '#fff', 2.4);
       limb(c, [10, -30, 26 + w2 * 8, -48, 22 + w2 * 14, -66], 8, '#2a2340');
@@ -354,6 +376,7 @@ const DRAW = {
     c.beginPath(); c.moveTo(-6, -47); c.quadraticCurveTo(-12, -52, -18, -46); c.quadraticCurveTo(-21, -43, -23, -47); c.quadraticCurveTo(-18, -41, -12, -45); c.quadraticCurveTo(-8, -43, -6, -47); fs(c, '#1b1426', 1.8);
     if (flail) { eye(c, -9, -60, 4, 'wide', -1); eye(c, 1, -61, 4, 'wide', -1); ell(c, -10, -42, 4, 5, '#7a2030', 2.2); }
     else if (down) { eye(c, -9, -60, 4, 'spiral', 0, T); eye(c, 1, -61, 4, 'spiral', 0, T); }
+    else if (wob !== null) { eye(c, -9, -60, 4, 'wide', -1); eye(c, 1, -61, 4, 'wide', -1); line(c, [-15, -70, -6, -73], 2.4); wavyMouth(c, -9, -40); }
     else { eye(c, -9, -60, 3.6, 'half', -1); eye(c, 0, -61, 3.6, 'half', -1); line(c, [-14, -67, -5, -69], 2.4); }
   },
   tray(c, o) {
@@ -453,6 +476,10 @@ const DRAW = {
 
 /* ---------------- supermarket artwork ---------------- */
 const SKIN = '#ffcfae';
+// a character's current reaction, for poses (render-only; never touches the sim)
+function reactOf(o) { const r = G.react[o.id]; return r ? { type: r.type, age: (G.animT - r.t0) / 16.67 } : null; }
+function wobbling(o) { const r = reactOf(o); return r && r.type === 'wobble' && r.age < 90 ? Math.sin(r.age / 3.2) * Math.exp(-r.age / 40) : null; }
+function wavyMouth(c, x, y) { c.beginPath(); c.moveTo(x - 6, y); c.quadraticCurveTo(x - 3, y - 3, x, y); c.quadraticCurveTo(x + 3, y + 3, x + 6, y); c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke(); }
 function face(c, x, y, mood, T, look = 1) {
   // mood: calm | bored | wide | spiral | shut | grit
   if (mood === 'spiral') { eye(c, x - 5, y, 3.6, 'spiral', 0, T); eye(c, x + 5, y, 3.6, 'spiral', 0, T); return; }
@@ -497,10 +524,15 @@ Object.assign(DRAW, {
     // coat
     c.beginPath(); c.moveTo(-17, -18); c.quadraticCurveTo(-22, 20, -19, 34); c.lineTo(19, 34); c.quadraticCurveTo(22, 20, 17, -18); c.closePath(); fs(c, '#7f5ab8');
     for (const y of [-8, 6, 20]) circ(c, 4, y, 2, '#ffd23f', 1.4);
-    // handbag
-    line(c, [-16, -8, -24, 4], 2); box(c, -30, 2, 14, 12, 3, '#e8503a', 2.2);
-    // arms: pushing forward when running, up when noticing
-    if (st === 'notice') { limb(c, [12, -12, 22, -30], 6, '#7f5ab8'); circ(c, 23, -32, 4, SKIN, 2); }
+    // handbag: hangs, or flies up when she goes
+    if (st === 'slip') { const fl = Math.sin(T / 50) * 4; line(c, [-14, -14, -26, -44 + fl], 2); box(c, -34, -56 + fl, 14, 12, 3, '#e8503a', 2.2); }
+    else { line(c, [-16, -8, -24, 4], 2); box(c, -30, 2, 14, 12, 3, '#e8503a', 2.2); }
+    // arms: pushing forward when running, up when noticing, everywhere when slipping
+    if (st === 'slip') {
+      const w = Math.sin(T / 45) * 5;
+      limb(c, [12, -12, 22, -28 + w, 18, -42 + w], 6, '#7f5ab8'); circ(c, 18, -44 + w, 4, SKIN, 2);
+      limb(c, [-12, -12, -18, -26 - w], 6, '#7f5ab8'); circ(c, -18, -28 - w, 4, SKIN, 2);
+    } else if (st === 'notice') { limb(c, [12, -12, 22, -30], 6, '#7f5ab8'); circ(c, 23, -32, 4, SKIN, 2); }
     else if (run) { limb(c, [12, -10, 28, -4], 6, '#7f5ab8'); circ(c, 30, -4, 4, SKIN, 2); }
     else limb(c, [12, -12, 16, 8], 6, '#7f5ab8');
     // head, curls, specs
@@ -508,8 +540,9 @@ Object.assign(DRAW, {
     for (const [x, y] of [[-12, -42], [-5, -48], [3, -49], [11, -44], [-14, -33]]) circ(c, x, y, 6, '#e9e6f2', 2);
     const mood = st === 'slip' ? 'wide' : down ? 'spiral' : st === 'notice' || run ? 'grit' : 'calm';
     face(c, 4, -32, mood, T, 1);
+    if (st === 'notice') { line(c, [-4, -43, 2, -45], 2.2); line(c, [7, -45, 13, -43], 2.2); }
     if (mood !== 'spiral') { c.beginPath(); c.arc(-1, -32, 5, 0, 7); c.moveTo(14, -32); c.arc(9, -32, 5, 0, 7); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke(); }
-    if (run || st === 'notice') ell(c, 6, -22, 3, 2, '#7a2030', 1.6); else line(c, [2, -22, 9, -22], 2);
+    if (st === 'slip') ell(c, 6, -21, 3.5, 4.5, '#7a2030', 1.8); else if (run || st === 'notice') ell(c, 6, -22, 3, 2, '#7a2030', 1.6); else line(c, [2, -22, 9, -22], 2);
     c.restore();
   },
   shopper(c, o) {
@@ -555,8 +588,14 @@ Object.assign(DRAW, {
     box(c, -12, 42, 12, 6, 3, '#2d2a3a', 2); box(c, 1, 42, 12, 6, 3, '#2d2a3a', 2);
     box(c, -16, -18, 32, 46, 10, '#ff8a1f');
     line(c, [-15, 0, 15, 0], 4, '#f5f0a0'); line(c, [-15, 12, 15, 12], 4, '#f5f0a0');
-    const w1 = Math.sin(T / 60) * 0.6, w2 = Math.cos(T / 55) * 0.6;
-    if (flail) {
+    const w1 = Math.sin(T / 60) * 0.6, w2 = Math.cos(T / 55) * 0.6, wob = !flail && !down ? wobbling(o) : null;
+    if (down) {
+      limb(c, [-12, -12, -28, -20, -36, -34], 6, '#ff8a1f'); circ(c, -37, -36, 4, SKIN, 2);
+      limb(c, [12, -12, 28, -18, 36, -32], 6, '#ff8a1f'); circ(c, 37, -34, 4, SKIN, 2);
+    } else if (wob !== null) {
+      limb(c, [12, -12, 22, -26], 6, '#ff8a1f'); box(c, 16, -42 - wob * 4, 18, 16, 2, '#c9a06a', 2.2);
+      limb(c, [-12, -12, -28, -16 + wob * 8, -38, -22 + wob * 12], 6, '#ff8a1f'); circ(c, -39, -23 + wob * 12, 4, SKIN, 2);
+    } else if (flail) {
       limb(c, [-12, -12, -24 + w1 * 8, -30, -20 + w1 * 10, -46], 6, '#ff8a1f'); circ(c, -20 + w1 * 10, -48, 4, SKIN, 2);
       limb(c, [12, -12, 24 + w2 * 8, -30, 20 + w2 * 10, -46], 6, '#ff8a1f'); circ(c, 20 + w2 * 10, -48, 4, SKIN, 2);
     } else {
@@ -565,8 +604,8 @@ Object.assign(DRAW, {
     }
     circ(c, 0, -30, 13, SKIN);
     c.beginPath(); c.arc(0, -33, 13.5, Math.PI, 0); c.lineTo(17, -33); c.lineTo(17, -30); c.lineTo(-13, -30); c.closePath(); fs(c, '#33c3c9', 2.4);
-    face(c, 3, -28, flail ? 'wide' : down ? 'spiral' : 'calm', T, 1);
-    if (flail) ell(c, 4, -19, 3, 3.5, '#7a2030', 1.6); else line(c, [0, -20, 7, -20], 2);
+    face(c, 3, -28, flail || wob !== null ? 'wide' : down ? 'spiral' : 'calm', T, 1);
+    if (flail) ell(c, 4, -19, 3, 3.5, '#7a2030', 1.6); else if (wob !== null) wavyMouth(c, 4, -19); else line(c, [0, -20, 7, -20], 2);
     c.restore();
   },
   shelf(c, o) {
@@ -626,7 +665,8 @@ Object.assign(DRAW, {
     box(c, -6, -10, 12, 6, 2, '#ffd23f', 1.6);
     line(c, [0, -14, 0, 28], 1.6, 'rgba(255,255,255,.35)');
     const w1 = Math.sin(T / 60) * 0.6;
-    if (flail) { limb(c, [-12, -8, -26 + w1 * 8, -28], 7, '#3d4a6b'); limb(c, [12, -8, 26 - w1 * 8, -28], 7, '#3d4a6b'); }
+    if (down) { limb(c, [-12, -8, -30, -14, -38, -26], 7, '#3d4a6b'); limb(c, [12, -8, 30, -12, 38, -24], 7, '#3d4a6b'); }
+    else if (flail) { limb(c, [-12, -8, -26 + w1 * 8, -28], 7, '#3d4a6b'); limb(c, [12, -8, 26 - w1 * 8, -28], 7, '#3d4a6b'); }
     else { limb(c, [12, -8, 20, 8, 8, 10], 7, '#3d4a6b'); limb(c, [-12, -8, -6, 10], 7, '#3d4a6b'); box(c, 2, 4, 12, 10, 3, '#fff', 2); }
     circ(c, 0, -26, 13, '#d9a27c');
     box(c, -15, -40, 30, 10, 3, '#2d3550'); box(c, -4, -48, 22, 10, 4, '#2d3550'); box(c, 10, -34, 12, 4, 2, '#141018', 1.6);
@@ -862,7 +902,13 @@ function handleEvent(e) {
     }
     case 'pop': burst('confetti', e.x, e.y, 26, { colors: [e.color, '#fff', '#ffd23f'], max: 6, life: 60 }); popup(e.x, e.y - 30, 'POP!', { color: '#fff', life: 50 }); Sfx.play('pop'); shake(3); break;
     case 'cork': burst('spark', e.x, e.y, 14, { colors: ['#fff', '#ffe66b'], max: 5, life: 30, g: 0.05 }); popup(e.x, e.y - 20, 'THWOP!', { color: '#ffe66b', life: 50 }); Sfx.play('cork'); break;
-    case 'say': bubble(e.id, e.text, e.big); Sfx.play(e.who === 'dog' ? (e.text === 'Hmph.' ? 'hmph' : 'bark') : e.who === 'waiter' ? (e.big ? 'whoa' : 'eh') : 'eh'); break;
+    case 'say': {
+      bubble(e.id, e.text, e.big);
+      const w = e.who;
+      Sfx.play(w === 'dog' ? (e.text === 'Hmph.' ? 'hmph' : 'bark') : w === 'waiter' ? (e.big ? 'whoa' : 'eh')
+        : w === 'nan' ? (e.text === 'Whoops!' ? 'nanfall' : 'nan') : w === 'stacker' ? 'dev' : w === 'guard' ? 'keith' : 'eh');
+      break;
+    }
     case 'ouch': squash(e.id, 0.13); burst('star', e.x, e.y - 10, 5, { color: '#ffd23f', max: 2, life: 60, g: 0, s0: 5, s1: 7 }); Sfx.play('boing'); break;
     case 'snap': Sfx.play('twang'); popup(e.x, e.y - 20, 'SNAP!', { color: '#fff', life: 50 }); break;
     case 'timber': popup(500, 270, 'TIMBER!', { big: true, color: '#ff5d8f', life: 140 }); Sfx.play('timber'); shake(20); slowmo(1600); break;
@@ -872,9 +918,9 @@ function handleEvent(e) {
     case 'clink': Sfx.play('clink', e.sev / 3); break;
     case 'trip': shake(4); squash(e.id, 0.1); react(e.id, 'alarm'); break;
     case 'bark': react(e.id, 'alarm'); break;
-    case 'notice': react(e.id, 'spot'); Sfx.play('eh'); break;
+    case 'notice': react(e.id, 'spot'); break;
     case 'wobble': react(e.id, 'wobble'); Sfx.play('whoa', 0.6); break;
-    case 'slip': react(e.id, 'alarm'); Sfx.play('whoa'); break;
+    case 'slip': react(e.id, 'alarm'); Sfx.play('squelch'); break;
     case 'land': {
       const o = s.byId[e.id]; if (!o) break;
       react(e.id, 'land'); squash(e.id, 0.16); shake(5); Sfx.play('thud', 1);
@@ -1034,7 +1080,7 @@ function render() {
     c.globalAlpha = 1;
   }
 
-  // reactions: '!' when someone notices or panics, sweat when it all goes wrong
+  // reactions: a '!' when someone notices or panics (the rest is in their poses)
   for (const id in G.react) {
     const rc = G.react[id], o = s.byId[id]; if (!o || o.dead || !P[id]) continue;
     const age = (T - rc.t0) / 16.67; if (age > 70) { if (rc.type !== 'wobble' || age > 90) delete G.react[id]; continue; }
@@ -1046,14 +1092,6 @@ function render() {
     c.font = `900 30px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 7; c.strokeStyle = INK; c.strokeText('!', 0, 0); c.fillStyle = rc.type === 'spot' ? '#ffd23f' : '#ff5d8f'; c.fillText('!', 0, 0);
     c.restore();
-    if (rc.type === 'alarm') {
-      for (let i = 0; i < 2; i++) {          // sweat drops flicking off
-        const t = ((age / 26) + i * 0.5) % 1, sx2 = P[id].x - 14 * (o.face || 1) - i * 8 - t * 14, sy2 = top + 14 + t * 18;
-        c.globalAlpha = (1 - t) * clamp((70 - age) / 15, 0, 1);
-        c.beginPath(); c.moveTo(sx2, sy2 - 6); c.quadraticCurveTo(sx2 + 4, sy2, sx2, sy2 + 3); c.quadraticCurveTo(sx2 - 4, sy2, sx2, sy2 - 6);
-        c.fillStyle = '#8fd8f5'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
-      }
-    }
     c.globalAlpha = 1;
   }
 
@@ -1529,7 +1567,7 @@ function showFinal() {
   const shown = d.goes.length;
   $('fGoes').innerHTML = Array.from({ length: TOTAL }, (_, i) => {
     const g = d.goes[i];
-    return `<div class="${g ? '' : 'empty'}${g && g === best ? ' best' : ''}"><small>Go ${i + 1}</small>${g ? fmt(g.score) : '—'}</div>`;
+    return `<div class="${g ? '' : 'empty'}${g && g === best ? ' best' : ''}"${g ? ` title="${fmt(g.score)}"` : ''}><small>Go ${i + 1}</small>${g ? fmtK(g.score) : '—'}</div>`;
   }).join('');
   const chain = Math.max(0, ...d.goes.map((g) => g.chain));
   const found = new Set(); d.goes.forEach((g) => g.secrets.forEach((s) => found.add(s)));

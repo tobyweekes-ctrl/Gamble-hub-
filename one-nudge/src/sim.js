@@ -76,7 +76,7 @@ const TYPES = {
                 runner: { speed: TUNE.nanSpeed, steps: TUNE.nanRunSteps, delay: 0 }, nudgeSay: 'Do you mind?' },
   shopper:    { label: 'Tartan shopper', shape: 'rect', w: 34, h: 58, chamfer: 8, density: 0.0016, friction: 0.01, frictionAir: 0.006, value: 20, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -12 } },
   trolley:    { label: 'Trolley', shape: 'rect', w: 86, h: 74, chamfer: 10, density: 0.0011, friction: 0.004, frictionAir: 0.004, value: 60, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -16 } },
-  stand:      { label: 'Free samples stand', shape: 'table', density: 0.0014, friction: 0.7, value: 60, breakAt: 12, fx: 'smash', kind: 'stand', z: 1 },
+  stand:      { label: 'Free samples stand', shape: 'table', solid: true, density: 0.004, friction: 0.7, value: 60, breakAt: 12, fx: 'smash', kind: 'stand', z: 1 },
   sample:     { label: 'Cheese sample', shape: 'rect', w: 11, h: 11, chamfer: 2, density: 0.0012, friction: 0.6, value: 2, kind: 'sample', z: 4 },
   wetsign:    { label: 'Wet floor sign', shape: 'rect', w: 34, h: 54, chamfer: 4, density: 0.0012, friction: 0.5, value: 10, breakAt: 9, fx: 'dent', kind: 'wetsign', z: 3, nudgeAt: { x: 0, y: -14 } },
   ladder:     { label: 'Stepladder', shape: 'ladder', w: 50, h: 170, density: 0.0016, friction: 0.8, value: 40, breakAt: 10, fx: 'dent', kind: 'ladder', z: 2, nudgeAt: { x: 0, y: -60 } },
@@ -211,6 +211,9 @@ class Sim {
     } else {
       body = Bodies.rectangle(x, cy, w, h, t.chamfer ? { ...opts, chamfer: { radius: t.chamfer } } : opts);
     }
+    // Matter ignores density given to a compound body, so the parts keep the default.
+    // Older types rely on that; types marked solid get the weight they declare.
+    if (t.solid && body.parts.length > 1) Body.setDensity(body, t.density);
     const o = {
       id: def.id, type: def.type, t, kind: t.kind || def.type, label: def.label || t.label,
       group: def.group || def.id, value: def.value ?? t.value, w, h, color: def.color,
@@ -399,7 +402,7 @@ class Sim {
       this.emit({ type: 'grab', id: o.id });
     }
     if (o.kind === 'counter' && o.fishReady && other && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) this.launchFish(o, other, otherBody);
-    if (o.kind === 'fish' && other && other.kind !== 'counter' && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) {
+    if (o.kind === 'fish' && other && other.kind !== 'counter' && this.nudgeInfo.id !== o.id && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) {
       const c = this.objs.find((q) => q.kind === 'counter' && q.fishReady && Math.abs(q.body.position.x - o.body.position.x) < q.w / 2 + 10);
       if (c) this.launchFish(c, other, otherBody);
     }
@@ -528,6 +531,7 @@ class Sim {
       Sleeping.set(f.body, false);
       Body.setVelocity(f.body, { x: dir * TUNE.fishLaunch.x, y: TUNE.fishLaunch.y });
       Body.setAngularVelocity(f.body, dir * 0.25);
+      f.flung = true;
       this.involve(f, counter);
       this.emit({ type: 'fling', id: f.id, x: f.body.position.x, y: f.body.position.y });
     }

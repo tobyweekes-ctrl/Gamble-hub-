@@ -61,11 +61,11 @@ button{font-family:var(--font);cursor:pointer;border:0}
 #hint small{display:block;font-size:12px;font-weight:700;opacity:.7}
 
 /* ---- toasts (secrets) ---- */
-#toast{position:absolute;left:50%;top:38%;transform:translate(-50%,-42%) scale(.88) rotate(-3deg);opacity:0;pointer-events:none;text-align:center;
+#toast{position:absolute;left:50%;top:31%;transform:translate(-50%,-42%) scale(.88) rotate(-3deg);opacity:0;pointer-events:none;text-align:center;
   transition:transform .5s cubic-bezier(.16,1,.3,1),opacity .3s ease-out}
 #toast.on{transform:translate(-50%,-50%) scale(1) rotate(-3deg);opacity:1}
 #toast .t1{font-size:14px;font-weight:900;color:var(--ink);background:var(--yellow);display:inline-block;padding:3px 10px;border:3px solid var(--ink);border-radius:8px;margin-bottom:6px}
-#toast .t2{font-size:clamp(30px,8vw,60px);font-weight:900;color:var(--pink);-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;text-shadow:0 6px 0 var(--ink);white-space:nowrap}
+#toast .t2{font-size:clamp(24px,6vw,46px);font-weight:900;color:var(--pink);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink);white-space:nowrap}
 #toast .t3{font-size:20px;font-weight:900;color:var(--yellow);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
 
 /* ---- overlays ---- */
@@ -237,6 +237,11 @@ body.playing #backBtn{display:grid}
   .how{margin:10px 0 2px} .how div{font-size:12px;padding:5px 3px} .how svg{width:38px;height:28px}
   .lead{font-size:14px}
 }
+/* small phones: five equal go boxes, tidy stat labels, practice buttons always in reach */
+.trylist{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.trylist div{font-size:clamp(11px,3.3vw,15px);white-space:nowrap;padding:3px 1px}
+.stat span{display:block;line-height:1.15}
+.practice > .row:last-child{position:sticky;bottom:-12px;background:var(--cream);padding:2px 0 10px;margin:0 -4px;z-index:1}
 
 </style>
 </head>
@@ -454,7 +459,7 @@ const TYPES = {
                 runner: { speed: TUNE.nanSpeed, steps: TUNE.nanRunSteps, delay: 0 }, nudgeSay: 'Do you mind?' },
   shopper:    { label: 'Tartan shopper', shape: 'rect', w: 34, h: 58, chamfer: 8, density: 0.0016, friction: 0.01, frictionAir: 0.006, value: 20, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -12 } },
   trolley:    { label: 'Trolley', shape: 'rect', w: 86, h: 74, chamfer: 10, density: 0.0011, friction: 0.004, frictionAir: 0.004, value: 60, breakAt: 9, fx: 'dent', kind: 'cart', z: 3, nudgeAt: { x: 0, y: -16 } },
-  stand:      { label: 'Free samples stand', shape: 'table', density: 0.0014, friction: 0.7, value: 60, breakAt: 12, fx: 'smash', kind: 'stand', z: 1 },
+  stand:      { label: 'Free samples stand', shape: 'table', solid: true, density: 0.004, friction: 0.7, value: 60, breakAt: 12, fx: 'smash', kind: 'stand', z: 1 },
   sample:     { label: 'Cheese sample', shape: 'rect', w: 11, h: 11, chamfer: 2, density: 0.0012, friction: 0.6, value: 2, kind: 'sample', z: 4 },
   wetsign:    { label: 'Wet floor sign', shape: 'rect', w: 34, h: 54, chamfer: 4, density: 0.0012, friction: 0.5, value: 10, breakAt: 9, fx: 'dent', kind: 'wetsign', z: 3, nudgeAt: { x: 0, y: -14 } },
   ladder:     { label: 'Stepladder', shape: 'ladder', w: 50, h: 170, density: 0.0016, friction: 0.8, value: 40, breakAt: 10, fx: 'dent', kind: 'ladder', z: 2, nudgeAt: { x: 0, y: -60 } },
@@ -589,6 +594,9 @@ class Sim {
     } else {
       body = Bodies.rectangle(x, cy, w, h, t.chamfer ? { ...opts, chamfer: { radius: t.chamfer } } : opts);
     }
+    // Matter ignores density given to a compound body, so the parts keep the default.
+    // Older types rely on that; types marked solid get the weight they declare.
+    if (t.solid && body.parts.length > 1) Body.setDensity(body, t.density);
     const o = {
       id: def.id, type: def.type, t, kind: t.kind || def.type, label: def.label || t.label,
       group: def.group || def.id, value: def.value ?? t.value, w, h, color: def.color,
@@ -777,7 +785,7 @@ class Sim {
       this.emit({ type: 'grab', id: o.id });
     }
     if (o.kind === 'counter' && o.fishReady && other && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) this.launchFish(o, other, otherBody);
-    if (o.kind === 'fish' && other && other.kind !== 'counter' && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) {
+    if (o.kind === 'fish' && other && other.kind !== 'counter' && this.nudgeInfo.id !== o.id && otherBody.mass >= 2.5 && (sev >= TUNE.fishKnock || other.toppled)) {
       const c = this.objs.find((q) => q.kind === 'counter' && q.fishReady && Math.abs(q.body.position.x - o.body.position.x) < q.w / 2 + 10);
       if (c) this.launchFish(c, other, otherBody);
     }
@@ -906,6 +914,7 @@ class Sim {
       Sleeping.set(f.body, false);
       Body.setVelocity(f.body, { x: dir * TUNE.fishLaunch.x, y: TUNE.fishLaunch.y });
       Body.setAngularVelocity(f.body, dir * 0.25);
+      f.flung = true;
       this.involve(f, counter);
       this.emit({ type: 'fling', id: f.id, x: f.body.position.x, y: f.body.position.y });
     }
@@ -1248,18 +1257,18 @@ SCENES.supermarket = {
     { name: 'Free cheese', blurb: 'Never underestimate a pensioner.',
       hints: ['The free samples stand, on the left.', 'A cheese sample. Yes, the tiny one.', 'Flick it up and to the right, hard enough to clear Nan.'],
       check: { id: 'cheese2', a: [285, 315], p: [0.7, 1] } },
-    { name: 'The runaway trolley', blurb: 'Nobody is holding it. That is the problem.',
+    { name: 'The runaway trolley', blurb: 'Reliable. Not the best, mind.',
       hints: ['Middle of the shop, on the wet floor.', 'The empty trolley.', 'Send it right. Firmly.'],
       check: { id: 'trolley', a: [-25, 5], p: [0.7, 1] } },
     { name: 'Aisle 3', blurb: 'What goes out must swing back.',
-      hints: ['Up in the air, middle of the shop.', 'The Aisle 3 sign.', 'Swing it left, about half strength.'],
+      hints: ['Up in the air, middle of the shop.', 'The Aisle 3 sign.', 'Push it away from Dev, not too hard. It comes back.'],
       check: { id: 'signA', a: [160, 200], p: [0.4, 0.7] } },
   ],
   name: 'The Supermarket',
   ceiling: { y: 70 },
   wet: { x0: 380, x1: 560 },
   objects: [
-    ...tinPyramid(60, 600, 5, 'tins'),
+    ...tinPyramid(54, 600, 5, 'tins'),
     { id: 'stand', type: 'stand', x: 190, b: 600, w: 80, h: 92, group: 'samples' },
     { id: 'cheese1', type: 'sample', x: 172, b: 508, group: 'samples', color: '#ffd23f' },
     { id: 'cheese2', type: 'sample', x: 189, b: 508, group: 'samples', color: '#ffb02e' },
@@ -1299,10 +1308,10 @@ SCENES.supermarket = {
   secrets: [
     { id: 'frenzy', name: 'Free Sample Frenzy', desc: 'Nan spotted free cheese on the floor and went for it.', bonus: 1500, title: ['Cheese Course', 'Nan has never moved so fast.'],
       on: 'notice', test: (c) => c.who.kind === 'nan' },
-    { id: 'aisle3', name: 'Clean-up on Aisle 3', desc: 'Something slid across the wet floor and took the ladder out from under Dev.', bonus: 2500, title: ['Mop and Bucket', 'Somebody will be filling in a form about this.'],
-      on: 'trip', test: (c) => c.who.kind === 'stacker' && !!c.who.via && ['cart', 'wetsign', 'nan'].includes(c.who.via.kind) },
-    { id: 'catch', name: 'Catch of the Day', desc: 'A flying salmon knocked Keith off his freezer.', bonus: 5000, title: ['Off the Scale', 'Keith is fine. Keith is taking the rest of the day off.'],
-      on: 'trip', test: (c) => c.who.kind === 'guard' && c.cause.kind === 'fish' },
+    { id: 'aisle3', name: 'Clean-up on Aisle 3', desc: 'Nan hit the wet floor and the whole aisle went with her, ladder and all.', bonus: 2500, title: ['Mop and Bucket', 'Somebody will be filling in a form about this.'],
+      on: 'trip', test: (c, s) => c.who.kind === 'stacker' && !!c.who.via && ['cart', 'wetsign', 'nan'].includes(c.who.via.kind) && !!s.byId.nan.slipped },
+    { id: 'catch', name: 'Catch of the Day', desc: 'The fish counter launched a salmon and it knocked Keith off his freezer.', bonus: 5000, title: ['Off the Scale', 'Keith is fine. Keith is taking the rest of the day off.'],
+      on: 'trip', test: (c) => c.who.kind === 'guard' && c.cause.kind === 'fish' && !!c.cause.flung },
   ],
   medals: { bronze: 500, silver: 3000, gold: 12000 },  notes: [
     { when: (s) => ['trip', 'down'].includes(s.byId.guard.state), text: (s) => (s.byId.freezer.broken ? 'Keith went over and took the freezer with him.' : 'Keith went over. The freezer, annoyingly, survived.') },
@@ -1341,6 +1350,8 @@ const INK = '#2b1838';
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const fmt = (n) => '£' + Math.round(n).toLocaleString('en-GB');
+// short form for tight spaces: £940, £9.3k, £14.2k
+const fmtK = (n) => (n < 1000 ? fmt(n) : '£' + (Math.round(n / 100) / 10).toLocaleString('en-GB') + 'k');
 
 /* ---------------- seeded RNG (visuals only) ---------------- */
 let seed = 1234567;
@@ -1402,6 +1413,12 @@ const Sfx = {
     const g = c.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     s.connect(f); f.connect(g); g.connect(this.out); s.start(t, rnd()); s.stop(t + dur + 0.02);
   },
+  // a cartoon voice: a pitch glide with a wobble on it
+  voice(type, f0, f1, dur, vol, delay = 0, vibHz = 7, vibDepth = 18) {
+    const o = this.tone(type, f0, f1, dur, vol, delay, 'lin'); if (!o) return;
+    const c = this.ctx, lfo = c.createOscillator(), lg = c.createGain(), t = c.currentTime + delay;
+    lfo.frequency.value = vibHz; lg.gain.value = vibDepth; lfo.connect(lg); lg.connect(o.frequency); lfo.start(t); lfo.stop(t + dur + 0.02);
+  },
   play(name, k = 1) {
     if (!this.ok(name, name === 'glass' ? 0.03 : name === 'tick' ? 0.03 : 0.06)) return;
     const v = clamp(k, 0.2, 1.5);
@@ -1434,6 +1451,14 @@ const Sfx = {
       case 'tick': this.tone('triangle', 500 + 90 * k, 500 + 90 * k, 0.06, 0.15); break;
       case 'fanfare': [523, 659, 784, 1046].forEach((f, i) => this.tone('square', f, f, 0.22, 0.09, i * 0.11)); break;
       case 'sad': [392, 370, 349].forEach((f, i) => this.tone('triangle', f, f * 0.98, 0.3, 0.15, i * 0.22)); break;
+      // Nan: bright and quick, with a tremble
+      case 'nan': this.voice('triangle', 620, 820, 0.12, 0.22, 0, 9, 30); this.voice('triangle', 700, 980, 0.16, 0.22, 0.14, 9, 30); break;
+      case 'nanfall': this.voice('triangle', 900, 380, 0.5, 0.24, 0, 10, 45); break;
+      // Dev: three panicky rising 'woah's
+      case 'dev': [0, 0.16, 0.32].forEach((d, i) => this.voice('sawtooth', 240 + i * 50, 330 + i * 70, 0.14, 0.12, d, 6, 10)); break;
+      // Keith: one low, put-upon grumble
+      case 'keith': this.voice('square', 130, 95, 0.4, 0.09, 0, 5, 8); this.tone('sine', 110, 80, 0.4, 0.15); break;
+      case 'squelch': this.noise(0.3, 'bandpass', 500, 2200, 0.35, 4); this.tone('sine', 260, 520, 0.18, 0.12, 0.04, 'lin'); break;
       case 'snuff': this.noise(0.2, 'highpass', 2000, 800, 0.12, 1); break;
     }
   },
@@ -1665,8 +1690,14 @@ const DRAW = {
     // bow tie
     c.beginPath(); c.moveTo(-2, -35); c.lineTo(-9, -39); c.lineTo(-9, -31); c.closePath(); c.moveTo(-2, -35); c.lineTo(5, -39); c.lineTo(5, -31); c.closePath(); fs(c, '#ff5d8f', 2.2);
     // arms
-    const w1 = Math.sin(T / 70) * 0.6, w2 = Math.cos(T / 60) * 0.6;
-    if (flail || down) {
+    const w1 = Math.sin(T / 70) * 0.6, w2 = Math.cos(T / 60) * 0.6, wob = !flail && !down ? wobbling(o) : null;
+    if (down) {                       // landed: a still, splayed heap
+      limb(c, [-12, -30, -32, -40, -44, -58], 8, '#2a2340'); circ(c, -45, -60, 5, '#fff', 2.4);
+      limb(c, [10, -30, 30, -42, 40, -60], 8, '#2a2340'); circ(c, 41, -62, 5, '#fff', 2.4);
+    } else if (wob !== null) {        // balancing: tray arm stays put, the other windmills
+      limb(c, [-10, -32, -14, -8, -25, -31], 8, '#2a2340'); circ(c, -25, -31, 5, '#fff', 2.4);
+      limb(c, [10, -30, 28, -36 - wob * 10, 44, -44 - wob * 16], 8, '#2a2340'); circ(c, 45, -46 - wob * 16, 5, '#fff', 2.4);
+    } else if (flail) {
       limb(c, [-12, -30, -30 + w1 * 10, -52, -26 + w1 * 14, -70], 8, '#2a2340');
       circ(c, -26 + w1 * 14, -72, 5, '#fff', 2.4);
       limb(c, [10, -30, 26 + w2 * 8, -48, 22 + w2 * 14, -66], 8, '#2a2340');
@@ -1685,6 +1716,7 @@ const DRAW = {
     c.beginPath(); c.moveTo(-6, -47); c.quadraticCurveTo(-12, -52, -18, -46); c.quadraticCurveTo(-21, -43, -23, -47); c.quadraticCurveTo(-18, -41, -12, -45); c.quadraticCurveTo(-8, -43, -6, -47); fs(c, '#1b1426', 1.8);
     if (flail) { eye(c, -9, -60, 4, 'wide', -1); eye(c, 1, -61, 4, 'wide', -1); ell(c, -10, -42, 4, 5, '#7a2030', 2.2); }
     else if (down) { eye(c, -9, -60, 4, 'spiral', 0, T); eye(c, 1, -61, 4, 'spiral', 0, T); }
+    else if (wob !== null) { eye(c, -9, -60, 4, 'wide', -1); eye(c, 1, -61, 4, 'wide', -1); line(c, [-15, -70, -6, -73], 2.4); wavyMouth(c, -9, -40); }
     else { eye(c, -9, -60, 3.6, 'half', -1); eye(c, 0, -61, 3.6, 'half', -1); line(c, [-14, -67, -5, -69], 2.4); }
   },
   tray(c, o) {
@@ -1784,6 +1816,10 @@ const DRAW = {
 
 /* ---------------- supermarket artwork ---------------- */
 const SKIN = '#ffcfae';
+// a character's current reaction, for poses (render-only; never touches the sim)
+function reactOf(o) { const r = G.react[o.id]; return r ? { type: r.type, age: (G.animT - r.t0) / 16.67 } : null; }
+function wobbling(o) { const r = reactOf(o); return r && r.type === 'wobble' && r.age < 90 ? Math.sin(r.age / 3.2) * Math.exp(-r.age / 40) : null; }
+function wavyMouth(c, x, y) { c.beginPath(); c.moveTo(x - 6, y); c.quadraticCurveTo(x - 3, y - 3, x, y); c.quadraticCurveTo(x + 3, y + 3, x + 6, y); c.lineWidth = 2.2; c.strokeStyle = INK; c.stroke(); }
 function face(c, x, y, mood, T, look = 1) {
   // mood: calm | bored | wide | spiral | shut | grit
   if (mood === 'spiral') { eye(c, x - 5, y, 3.6, 'spiral', 0, T); eye(c, x + 5, y, 3.6, 'spiral', 0, T); return; }
@@ -1828,10 +1864,15 @@ Object.assign(DRAW, {
     // coat
     c.beginPath(); c.moveTo(-17, -18); c.quadraticCurveTo(-22, 20, -19, 34); c.lineTo(19, 34); c.quadraticCurveTo(22, 20, 17, -18); c.closePath(); fs(c, '#7f5ab8');
     for (const y of [-8, 6, 20]) circ(c, 4, y, 2, '#ffd23f', 1.4);
-    // handbag
-    line(c, [-16, -8, -24, 4], 2); box(c, -30, 2, 14, 12, 3, '#e8503a', 2.2);
-    // arms: pushing forward when running, up when noticing
-    if (st === 'notice') { limb(c, [12, -12, 22, -30], 6, '#7f5ab8'); circ(c, 23, -32, 4, SKIN, 2); }
+    // handbag: hangs, or flies up when she goes
+    if (st === 'slip') { const fl = Math.sin(T / 50) * 4; line(c, [-14, -14, -26, -44 + fl], 2); box(c, -34, -56 + fl, 14, 12, 3, '#e8503a', 2.2); }
+    else { line(c, [-16, -8, -24, 4], 2); box(c, -30, 2, 14, 12, 3, '#e8503a', 2.2); }
+    // arms: pushing forward when running, up when noticing, everywhere when slipping
+    if (st === 'slip') {
+      const w = Math.sin(T / 45) * 5;
+      limb(c, [12, -12, 22, -28 + w, 18, -42 + w], 6, '#7f5ab8'); circ(c, 18, -44 + w, 4, SKIN, 2);
+      limb(c, [-12, -12, -18, -26 - w], 6, '#7f5ab8'); circ(c, -18, -28 - w, 4, SKIN, 2);
+    } else if (st === 'notice') { limb(c, [12, -12, 22, -30], 6, '#7f5ab8'); circ(c, 23, -32, 4, SKIN, 2); }
     else if (run) { limb(c, [12, -10, 28, -4], 6, '#7f5ab8'); circ(c, 30, -4, 4, SKIN, 2); }
     else limb(c, [12, -12, 16, 8], 6, '#7f5ab8');
     // head, curls, specs
@@ -1839,8 +1880,9 @@ Object.assign(DRAW, {
     for (const [x, y] of [[-12, -42], [-5, -48], [3, -49], [11, -44], [-14, -33]]) circ(c, x, y, 6, '#e9e6f2', 2);
     const mood = st === 'slip' ? 'wide' : down ? 'spiral' : st === 'notice' || run ? 'grit' : 'calm';
     face(c, 4, -32, mood, T, 1);
+    if (st === 'notice') { line(c, [-4, -43, 2, -45], 2.2); line(c, [7, -45, 13, -43], 2.2); }
     if (mood !== 'spiral') { c.beginPath(); c.arc(-1, -32, 5, 0, 7); c.moveTo(14, -32); c.arc(9, -32, 5, 0, 7); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke(); }
-    if (run || st === 'notice') ell(c, 6, -22, 3, 2, '#7a2030', 1.6); else line(c, [2, -22, 9, -22], 2);
+    if (st === 'slip') ell(c, 6, -21, 3.5, 4.5, '#7a2030', 1.8); else if (run || st === 'notice') ell(c, 6, -22, 3, 2, '#7a2030', 1.6); else line(c, [2, -22, 9, -22], 2);
     c.restore();
   },
   shopper(c, o) {
@@ -1886,8 +1928,14 @@ Object.assign(DRAW, {
     box(c, -12, 42, 12, 6, 3, '#2d2a3a', 2); box(c, 1, 42, 12, 6, 3, '#2d2a3a', 2);
     box(c, -16, -18, 32, 46, 10, '#ff8a1f');
     line(c, [-15, 0, 15, 0], 4, '#f5f0a0'); line(c, [-15, 12, 15, 12], 4, '#f5f0a0');
-    const w1 = Math.sin(T / 60) * 0.6, w2 = Math.cos(T / 55) * 0.6;
-    if (flail) {
+    const w1 = Math.sin(T / 60) * 0.6, w2 = Math.cos(T / 55) * 0.6, wob = !flail && !down ? wobbling(o) : null;
+    if (down) {
+      limb(c, [-12, -12, -28, -20, -36, -34], 6, '#ff8a1f'); circ(c, -37, -36, 4, SKIN, 2);
+      limb(c, [12, -12, 28, -18, 36, -32], 6, '#ff8a1f'); circ(c, 37, -34, 4, SKIN, 2);
+    } else if (wob !== null) {
+      limb(c, [12, -12, 22, -26], 6, '#ff8a1f'); box(c, 16, -42 - wob * 4, 18, 16, 2, '#c9a06a', 2.2);
+      limb(c, [-12, -12, -28, -16 + wob * 8, -38, -22 + wob * 12], 6, '#ff8a1f'); circ(c, -39, -23 + wob * 12, 4, SKIN, 2);
+    } else if (flail) {
       limb(c, [-12, -12, -24 + w1 * 8, -30, -20 + w1 * 10, -46], 6, '#ff8a1f'); circ(c, -20 + w1 * 10, -48, 4, SKIN, 2);
       limb(c, [12, -12, 24 + w2 * 8, -30, 20 + w2 * 10, -46], 6, '#ff8a1f'); circ(c, 20 + w2 * 10, -48, 4, SKIN, 2);
     } else {
@@ -1896,8 +1944,8 @@ Object.assign(DRAW, {
     }
     circ(c, 0, -30, 13, SKIN);
     c.beginPath(); c.arc(0, -33, 13.5, Math.PI, 0); c.lineTo(17, -33); c.lineTo(17, -30); c.lineTo(-13, -30); c.closePath(); fs(c, '#33c3c9', 2.4);
-    face(c, 3, -28, flail ? 'wide' : down ? 'spiral' : 'calm', T, 1);
-    if (flail) ell(c, 4, -19, 3, 3.5, '#7a2030', 1.6); else line(c, [0, -20, 7, -20], 2);
+    face(c, 3, -28, flail || wob !== null ? 'wide' : down ? 'spiral' : 'calm', T, 1);
+    if (flail) ell(c, 4, -19, 3, 3.5, '#7a2030', 1.6); else if (wob !== null) wavyMouth(c, 4, -19); else line(c, [0, -20, 7, -20], 2);
     c.restore();
   },
   shelf(c, o) {
@@ -1957,7 +2005,8 @@ Object.assign(DRAW, {
     box(c, -6, -10, 12, 6, 2, '#ffd23f', 1.6);
     line(c, [0, -14, 0, 28], 1.6, 'rgba(255,255,255,.35)');
     const w1 = Math.sin(T / 60) * 0.6;
-    if (flail) { limb(c, [-12, -8, -26 + w1 * 8, -28], 7, '#3d4a6b'); limb(c, [12, -8, 26 - w1 * 8, -28], 7, '#3d4a6b'); }
+    if (down) { limb(c, [-12, -8, -30, -14, -38, -26], 7, '#3d4a6b'); limb(c, [12, -8, 30, -12, 38, -24], 7, '#3d4a6b'); }
+    else if (flail) { limb(c, [-12, -8, -26 + w1 * 8, -28], 7, '#3d4a6b'); limb(c, [12, -8, 26 - w1 * 8, -28], 7, '#3d4a6b'); }
     else { limb(c, [12, -8, 20, 8, 8, 10], 7, '#3d4a6b'); limb(c, [-12, -8, -6, 10], 7, '#3d4a6b'); box(c, 2, 4, 12, 10, 3, '#fff', 2); }
     circ(c, 0, -26, 13, '#d9a27c');
     box(c, -15, -40, 30, 10, 3, '#2d3550'); box(c, -4, -48, 22, 10, 4, '#2d3550'); box(c, 10, -34, 12, 4, 2, '#141018', 1.6);
@@ -2193,7 +2242,13 @@ function handleEvent(e) {
     }
     case 'pop': burst('confetti', e.x, e.y, 26, { colors: [e.color, '#fff', '#ffd23f'], max: 6, life: 60 }); popup(e.x, e.y - 30, 'POP!', { color: '#fff', life: 50 }); Sfx.play('pop'); shake(3); break;
     case 'cork': burst('spark', e.x, e.y, 14, { colors: ['#fff', '#ffe66b'], max: 5, life: 30, g: 0.05 }); popup(e.x, e.y - 20, 'THWOP!', { color: '#ffe66b', life: 50 }); Sfx.play('cork'); break;
-    case 'say': bubble(e.id, e.text, e.big); Sfx.play(e.who === 'dog' ? (e.text === 'Hmph.' ? 'hmph' : 'bark') : e.who === 'waiter' ? (e.big ? 'whoa' : 'eh') : 'eh'); break;
+    case 'say': {
+      bubble(e.id, e.text, e.big);
+      const w = e.who;
+      Sfx.play(w === 'dog' ? (e.text === 'Hmph.' ? 'hmph' : 'bark') : w === 'waiter' ? (e.big ? 'whoa' : 'eh')
+        : w === 'nan' ? (e.text === 'Whoops!' ? 'nanfall' : 'nan') : w === 'stacker' ? 'dev' : w === 'guard' ? 'keith' : 'eh');
+      break;
+    }
     case 'ouch': squash(e.id, 0.13); burst('star', e.x, e.y - 10, 5, { color: '#ffd23f', max: 2, life: 60, g: 0, s0: 5, s1: 7 }); Sfx.play('boing'); break;
     case 'snap': Sfx.play('twang'); popup(e.x, e.y - 20, 'SNAP!', { color: '#fff', life: 50 }); break;
     case 'timber': popup(500, 270, 'TIMBER!', { big: true, color: '#ff5d8f', life: 140 }); Sfx.play('timber'); shake(20); slowmo(1600); break;
@@ -2203,9 +2258,9 @@ function handleEvent(e) {
     case 'clink': Sfx.play('clink', e.sev / 3); break;
     case 'trip': shake(4); squash(e.id, 0.1); react(e.id, 'alarm'); break;
     case 'bark': react(e.id, 'alarm'); break;
-    case 'notice': react(e.id, 'spot'); Sfx.play('eh'); break;
+    case 'notice': react(e.id, 'spot'); break;
     case 'wobble': react(e.id, 'wobble'); Sfx.play('whoa', 0.6); break;
-    case 'slip': react(e.id, 'alarm'); Sfx.play('whoa'); break;
+    case 'slip': react(e.id, 'alarm'); Sfx.play('squelch'); break;
     case 'land': {
       const o = s.byId[e.id]; if (!o) break;
       react(e.id, 'land'); squash(e.id, 0.16); shake(5); Sfx.play('thud', 1);
@@ -2365,7 +2420,7 @@ function render() {
     c.globalAlpha = 1;
   }
 
-  // reactions: '!' when someone notices or panics, sweat when it all goes wrong
+  // reactions: a '!' when someone notices or panics (the rest is in their poses)
   for (const id in G.react) {
     const rc = G.react[id], o = s.byId[id]; if (!o || o.dead || !P[id]) continue;
     const age = (T - rc.t0) / 16.67; if (age > 70) { if (rc.type !== 'wobble' || age > 90) delete G.react[id]; continue; }
@@ -2377,14 +2432,6 @@ function render() {
     c.font = `900 30px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineWidth = 7; c.strokeStyle = INK; c.strokeText('!', 0, 0); c.fillStyle = rc.type === 'spot' ? '#ffd23f' : '#ff5d8f'; c.fillText('!', 0, 0);
     c.restore();
-    if (rc.type === 'alarm') {
-      for (let i = 0; i < 2; i++) {          // sweat drops flicking off
-        const t = ((age / 26) + i * 0.5) % 1, sx2 = P[id].x - 14 * (o.face || 1) - i * 8 - t * 14, sy2 = top + 14 + t * 18;
-        c.globalAlpha = (1 - t) * clamp((70 - age) / 15, 0, 1);
-        c.beginPath(); c.moveTo(sx2, sy2 - 6); c.quadraticCurveTo(sx2 + 4, sy2, sx2, sy2 + 3); c.quadraticCurveTo(sx2 - 4, sy2, sx2, sy2 - 6);
-        c.fillStyle = '#8fd8f5'; c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK; c.stroke();
-      }
-    }
     c.globalAlpha = 1;
   }
 
@@ -2860,7 +2907,7 @@ function showFinal() {
   const shown = d.goes.length;
   $('fGoes').innerHTML = Array.from({ length: TOTAL }, (_, i) => {
     const g = d.goes[i];
-    return `<div class="${g ? '' : 'empty'}${g && g === best ? ' best' : ''}"><small>Go ${i + 1}</small>${g ? fmt(g.score) : '—'}</div>`;
+    return `<div class="${g ? '' : 'empty'}${g && g === best ? ' best' : ''}"${g ? ` title="${fmt(g.score)}"` : ''}><small>Go ${i + 1}</small>${g ? fmtK(g.score) : '—'}</div>`;
   }).join('');
   const chain = Math.max(0, ...d.goes.map((g) => g.chain));
   const found = new Set(); d.goes.forEach((g) => g.secrets.forEach((s) => found.add(s)));
