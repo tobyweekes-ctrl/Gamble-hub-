@@ -23,12 +23,14 @@
       });
       canvas.addEventListener('pointermove', ev => {
         if (!this.down) return; ev.preventDefault();
+        if (this.mode !== 'aim' || !this.trail.length) { this.down = false; return; } // the window closed mid-swipe
         const p = pad(ev), last = this.trail[this.trail.length - 1], t = Math.round(ev.timeStamp - this.t0);
         if (Math.abs(p[0] - last[0]) + Math.abs(p[1] - last[1]) > 3 || t - last[2] > 30) this.trail.push([p[0], p[1], t]);
         if (this.trail.length > 120) this.trail.splice(1, 1);
       });
       const up = ev => {
         if (!this.down) return; this.down = false; ev.preventDefault();
+        if (this.mode !== 'aim' || !this.trail.length) return;
         const p = pad(ev); this.trail.push([p[0], p[1], Math.round(ev.timeStamp - this.t0)]);
         const pts = this.trail.map(q => [Math.round(q[0]), Math.round(q[1]), Math.round(q[2])]);
         // a tap or a dab is not a shot: let them go again
@@ -57,7 +59,7 @@
     play(swipe, opts) {
       this.swipe = swipe; this.res = swipe ? MG.simulate(this.par, swipe) : MG.simulate(this.par, null);
       this.onImpact = opts && opts.onImpact; this.onDone = opts && opts.onDone;
-      this.mode = 'fly'; this.ft = 0; this.replay = false; this.impacted = false; this.hold = 0; this.trail = swipe ? swipe.map(p => p.slice()) : [];
+      this.down = false; this.mode = 'fly'; this.ft = 0; this.replay = false; this.impacted = false; this.hold = 0; this.trail = swipe ? swipe.map(p => p.slice()) : [];
       const F = this.res.frames.length;
       this.impactAt = impactIndex(this.res);
       // long snooker shots play quicker, so the whole thing (and its replay) fits in the time the table waits
