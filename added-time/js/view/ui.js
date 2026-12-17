@@ -184,6 +184,8 @@
   /* ---------------- events for this seat ---------------- */
   function onEvent(e) {
     const i = e.seat;
+    // the game has moved on: the second-chance card goes, even mid-replay
+    if (chance && chance.done && !chance.tryIt && /^(round|restart|leg|stage|over|turn)$/.test(e.type)) finishChance();
     switch (e.type) {
       case 'round': {
         setLabel(Object.assign({}, st.round, { n: e.n, rtype: e.rtype, typeName: e.typeName, cat: e.cat, bannedNames: e.bannedNames }), true);
@@ -339,119 +341,127 @@
     setInputState();
   }
 
-  /* ---------------- second chance: one tap ---------------- */
-  let chance = null;
-  const CH_VERB = { darts: 'throw', penalty: 'shoot', snooker: 'pot' };
+  /* ---------------- second chance: swipe games ---------------- */
+  // The shot is worked out by the rules (AT.minigames); this shows it, takes the swipe, and reacts.
+  let chance = null, sv = null, svLast = 0;
+  const CH_NAME = { darts: 'Darts', penalty: 'Penalty', snooker: 'Snooker' };
+  function swipeView() { if (!sv) sv = new AT.SwipeView($('chanceCv'), pts => onSwipe(pts)); return sv; }
+  function openBox() {
+    const box = $('chanceBox'); const was = !box.hidden;
+    box.hidden = false; if (!was) { box.className = ''; void box.offsetWidth; box.classList.add('pop'); }
+    input.blur(); swipeView().resize();
+    if (!was) { svLast = performance.now(); requestAnimationFrame(svLoop); }
+  }
+  function closeBox() { $('chanceBox').hidden = true; }
+  function svLoop(now) {
+    if ($('chanceBox').hidden) return;
+    const dt = Math.min(0.05, (now - svLast) / 1000); svLast = now;
+    if (sv) {
+      sv.tick(dt);
+      // trying it out: the fuse burns down and it's a miss
+      if (chance && chance.tryIt && sv.mode === 'aim' && sv.t > sv.limit) tryShot(null);
+    }
+    requestAnimationFrame(svLoop);
+  }
   function startChance(e, t) {
-    chance = { seat: e.seat, kind: e.kind, period: e.period, phase0: e.phase0, centre: e.centre, width: e.width, t, done: null };
-    const box = $('chanceBox'); box.hidden = false; box.className = ''; void box.offsetWidth; box.classList.add('pop');
-    const mine = isLocal(e.seat) && st.seats[e.seat].kind === 'human';
+    const mine = isLocal(e.seat) && st.seats[e.seat].kind === 'human' && st.seats[e.seat].status !== 'away';
+    chance = { seat: e.seat, kind: e.kind, mine };
+    $('tryBar').hidden = true;
+    openBox();
     $('chanceHead').textContent = (mine && !party ? 'Your' : nameOf(e.seat) + '\u2019s') + ' second chance';
-    $('chanceMsg').textContent = mine ? 'Tap to ' + CH_VERB[e.kind] + ' when it\u2019s in the gold' : 'Watching...';
-    box.disabled = !mine;
-    drawChance();
+    $('chanceMsg').textContent = mine ? (party ? nameOf(e.seat) + ', it\u2019s yours.' : '') : 'Everyone\u2019s watching ' + nameOf(e.seat) + '.';
+    swipeView().start(e.par, { mine, limit: e.limit, t: t || 0 });
+    if (!mine) scene.say('ref', 'One shot.', 'line', 1.2);
+  }
+  function onSwipe(pts) {
+    if (chance && chance.tryIt) return tryShot(pts);
+    if (chance && chance.mine && !chance.done) act('chanceSwipe', pts);
   }
   function endChance(e) {
-    if (!chance) return;
-    chance.done = e; chance.t = null; chance.at = e.at;
-    const box = $('chanceBox'); box.classList.add(e.hit ? 'hit' : 'miss'); box.disabled = true;
+    if (!chance || chance.seat !== e.seat) startChance({ seat: e.seat, kind: e.kind, par: e.par, limit: 6 }, 99);
+    chance.done = e;
     const who = e.seat === me && !party ? 'You' : nameOf(e.seat);
-    $('chanceMsg').textContent = e.hit ? (e.kind === 'penalty' ? 'Goal!' : e.kind === 'darts' ? 'Bang on!' : 'Potted!') + ' ' + who + ' stay' + (who === 'You' ? '' : 's') + ' on, on a yellow.' : 'Missed. Off ' + (who === 'You' ? 'you go' : 'they go') + '.';
-    log(who + (e.hit ? ' took the second chance. Back on a yellow.' : ' missed the second chance.'), e.hit ? 'rare' : 'no');
-    if (e.hit) { audio.cheer(); scene.figs[e.seat].cards = 1; scene.react(e.seat, 'cheer'); }
-    else { audio.groan(); if (e.exit) scene.startExit(e.seat, e.exit); scene.crowdReact('red', e.seat); setTimeout(() => audio.jeer(), 300); }
-    drawChance();
-    setTimeout(() => { $('chanceBox').hidden = true; chance = null; renderCards(); }, 1300);
+    $('chanceMsg').textContent = '';
+    if (e.kind === 'snooker' && e.swipe) audio.clack();
+    else if (e.swipe) audio.knock(0.8);
+    swipeView().play(e.swipe, {
+      onImpact: res => {
+        const why = e.outcome === 'timeout' ? e.why : res.why;
+        $('chanceMsg').textContent = why + ' ' + (e.hit ? who + ' stay' + (who === 'You' ? '' : 's') + ' on, on a yellow.' : 'Off ' + (who === 'You' ? 'you go' : 'they go') + '.');
+        if (e.kind === 'darts' && res.land) audio.thud();
+        if (res.outcome === 'post' || res.outcome === 'bar' || res.outcome === 'postin') audio.clank();
+        if (res.outcome === 'rattle' || res.outcome === 'rattlein') audio.knock(1.4);
+        if (e.hit) {
+          audio.cheer(); scene.react(e.seat, 'celebrate'); scene.crowdReact('rare', e.seat);
+          // the rest of the table: someone can't believe it
+          const others = st.seats.map((x, j) => j).filter(j => j !== e.seat && !st.seats[j].out && voice(j));
+          if (others.length) { const g = others[Math.floor(Math.random() * others.length)]; const gl = quip(g, 'red'); if (gl) setTimeout(() => scene.say(g, gl, 'line', 1.3), 500); }
+        } else {
+          audio.groan(); scene.crowdReact('red', e.seat); setTimeout(() => audio.jeer(), 300);
+          const others = st.seats.map((x, j) => j).filter(j => j !== e.seat && !st.seats[j].out && voice(j));
+          if (others.length) { const g = others[Math.floor(Math.random() * others.length)]; const gl = quip(g, 'gloat'); if (gl) setTimeout(() => scene.say(g, gl, 'line', 1.3), 600); }
+        }
+        if (res.close) audio.gasp();
+        log(who + (e.hit ? ' took the second chance. ' + why : ' missed the second chance. ' + why), e.hit ? 'rare' : 'no');
+      },
+      onDone: () => { finishChance(); }
+    });
   }
-  $('chanceBox').addEventListener('pointerdown', ev => {
-    ev.preventDefault();
-    if (chance && chance.tryIt) return tryTap();
-    if (chance && !chance.done && isLocal(chance.seat)) act('chanceTap');
-  });
+  function finishChance() {
+    const e = chance && chance.done; if (!e || chance.closed) return;
+    chance.closed = true; closeBox();
+    if (e.hit) { scene.figs[e.seat].cards = 1; }
+    else if (e.exit) scene.startExit(e.seat, e.exit);
+    renderCards(); chance = null;
+  }
 
-  /* "Try the second chance" from the home screen: the same three mini-games, played on their own */
-  const CH_NAME = { darts: 'Darts', penalty: 'Penalty', snooker: 'Snooker' };
-  let tryRun = null, tryLast = 0;
-  function tryChance() {
+  /* "Try the second chance" from the home screen: all three games, as many goes as you like */
+  let tryRun = null;
+  function tryChance(kind) {
     audio.init();
-    tryRun = tryRun || { n: 0, hits: 0, goes: 0 };
-    const kind = ['darts', 'penalty', 'snooker'][tryRun.n++ % 3];
-    chance = { seat: -1, kind, period: 1.05 + Math.random() * 0.45, phase0: Math.random() * Math.PI * 2, centre: 0.25 + Math.random() * 0.5, width: 0.11, t: -0.6, done: null, tryIt: true };
-    const box = $('chanceBox');
-    document.body.appendChild(box); document.body.appendChild($('chanceDone'));
+    tryRun = tryRun || { kind: 'penalty', hits: { penalty: 0, darts: 0, snooker: 0 }, goes: { penalty: 0, darts: 0, snooker: 0 } };
+    if (typeof kind === 'string') tryRun.kind = kind;
+    const k = tryRun.kind;
+    chance = { seat: -1, kind: k, mine: true, tryIt: true };
     document.body.classList.add('trying');
-    box.hidden = false; box.disabled = false; box.className = ''; void box.offsetWidth; box.classList.add('pop');
-    $('chanceHead').textContent = 'Second chance: ' + CH_NAME[kind];
-    $('chanceMsg').textContent = 'Tap to ' + CH_VERB[kind] + ' when it\u2019s in the gold';
-    $('chanceDone').hidden = false;
-    tryLast = performance.now(); requestAnimationFrame(tryLoop);
+    $('tryBar').hidden = false;
+    document.querySelectorAll('#tryBar [data-game]').forEach(b => b.classList.toggle('on', b.dataset.game === k));
+    openBox();
+    $('chanceHead').textContent = 'Second chance';
+    tryScore();
+    const par = AT.minigames.setup(k, AT.schedule.rng((Math.random() * 4294967296) >>> 0));
+    swipeView().start(par, { mine: true, limit: AT.minigames.LIMIT, t: -0.3 });
   }
-  function tryLoop(now) {
-    if (!chance || !chance.tryIt) return;
-    if (!chance.done) chance.t += Math.min(0.1, (now - tryLast) / 1000);
-    tryLast = now; drawChance(); requestAnimationFrame(tryLoop);
+  function tryScore(extra) {
+    const k = tryRun.kind, g = tryRun.goes[k];
+    $('chanceMsg').textContent = (extra ? extra + ' ' : '') + (g ? tryRun.hits[k] + ' in from ' + g + '.' : '');
   }
-  function tryTap() {
-    if (chance.done) return tryChance();
-    if (chance.t < 0) return;
-    const at = chancePos(), hit = Math.abs(at - chance.centre) <= chance.width;
-    chance.done = { hit }; chance.at = at;
-    tryRun.goes++; if (hit) tryRun.hits++;
-    $('chanceBox').classList.add(hit ? 'hit' : 'miss');
-    $('chanceMsg').textContent = (hit ? (chance.kind === 'penalty' ? 'Goal!' : chance.kind === 'darts' ? 'Bang on!' : 'Potted!') + ' You\u2019d stay on.' : 'Missed. You\u2019d be off.') + ' ' + tryRun.hits + '/' + tryRun.goes + ' \u00b7 tap for the next';
-    hit ? audio.cheer() : audio.groan();
+  function tryShot(pts) {
+    if (!chance || !chance.tryIt || chance.shot) return;
+    chance.shot = true;
+    const k = tryRun.kind;
+    if (pts) audio[k === 'snooker' ? 'clack' : 'knock'](0.8);
+    swipeView().play(pts, {
+      onImpact: res => {
+        tryRun.goes[k]++; if (res.hit) tryRun.hits[k]++;
+        tryScore(pts ? res.why : 'Too slow.');
+        if (k === 'darts' && res.land) audio.thud();
+        if (res.outcome === 'post' || res.outcome === 'bar' || res.outcome === 'postin') audio.clank();
+        res.hit ? audio.cheer() : audio.groan();
+      },
+      onDone: () => setTimeout(() => { if (chance && chance.tryIt) tryChance(); }, 250)
+    });
   }
   function tryClose() {
-    chance = null; tryRun = null;
-    $('chanceBox').hidden = true; $('chanceDone').hidden = true;
+    chance = null;
+    closeBox(); $('tryBar').hidden = true;
     document.body.classList.remove('trying');
-    $('stage').appendChild($('chanceBox'));
   }
-  $('tryBtn').addEventListener('click', tryChance);
+  $('tryBtn').addEventListener('click', () => tryChance());
+  document.querySelectorAll('#tryBar [data-game]').forEach(b => b.addEventListener('click', () => tryChance(b.dataset.game)));
   $('chanceDone').addEventListener('click', tryClose);
-  document.addEventListener('keydown', ev => {
-    if (!chance || !chance.tryIt) return;
-    if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); tryTap(); }
-    else if (ev.key === 'Escape') tryClose();
-  });
-  root.__chancePos = () => chance && chancePos();
-  function chancePos() { const c = chance; const t = c.t == null ? 0 : Math.max(0, c.t); return c.done ? c.at : 0.5 + 0.5 * Math.sin(2 * Math.PI * t / c.period + c.phase0); }
-  function drawChance() {
-    if (!chance) return;
-    const cv = $('chanceCv'), c = cv.getContext('2d'), W = cv.width, H = cv.height, ch = chance;
-    const x0 = 40, x1 = W - 40, X = u => x0 + u * (x1 - x0), pos = chancePos();
-    const lo = X(ch.centre - ch.width), hi = X(ch.centre + ch.width);
-    c.clearRect(0, 0, W, H);
-    c.lineWidth = 4; c.strokeStyle = '#2a2118';
-    if (ch.kind === 'darts') {
-      // the board, a gold window across it, and a dart that sways side to side
-      const cx = W / 2, cy = H / 2 + 6, R = 104;
-      const rings = ['#2a2118', '#efe3c6', '#2f4a3c', '#efe3c6', '#a8342b', '#2a2118'];
-      rings.forEach((col, k) => { c.fillStyle = col; c.beginPath(); c.arc(cx, cy, R * (1 - k * 0.16), 0, Math.PI * 2); c.fill(); });
-      c.fillStyle = '#2f4a3c'; c.beginPath(); c.arc(cx, cy, 10, 0, Math.PI * 2); c.fill(); c.fillStyle = '#a8342b'; c.beginPath(); c.arc(cx, cy, 5, 0, Math.PI * 2); c.fill();
-      c.fillStyle = 'rgba(214,169,58,.55)'; c.fillRect(lo, cy - 14, hi - lo, 28); c.strokeRect(lo, cy - 14, hi - lo, 28);
-      const px = X(pos);
-      c.fillStyle = '#d6a93a'; c.beginPath(); c.moveTo(px, cy); c.lineTo(px - 7, cy - 26); c.lineTo(px + 7, cy - 26); c.closePath(); c.fill(); c.stroke();
-      c.fillStyle = '#a8342b'; c.fillRect(px - 9, cy - 44, 18, 14); c.strokeRect(px - 9, cy - 44, 18, 14);
-    } else if (ch.kind === 'penalty') {
-      // a goal, the keeper planted on the far side of the gap, and the aim sweeping across
-      c.fillStyle = '#4f7a4a'; c.fillRect(0, 0, W, H);
-      c.strokeStyle = 'rgba(239,227,198,.35)'; c.lineWidth = 1; for (let gx = x0; gx <= x1; gx += 14) { c.beginPath(); c.moveTo(gx, 40); c.lineTo(gx, H - 30); c.stroke(); } for (let gy = 40; gy <= H - 30; gy += 14) { c.beginPath(); c.moveTo(x0, gy); c.lineTo(x1, gy); c.stroke(); }
-      c.strokeStyle = '#efe3c6'; c.lineWidth = 8; c.beginPath(); c.moveTo(x0, H - 30); c.lineTo(x0, 40); c.lineTo(x1, 40); c.lineTo(x1, H - 30); c.stroke();
-      c.fillStyle = 'rgba(214,169,58,.6)'; c.fillRect(lo, 46, hi - lo, H - 82);
-      const kx = ch.centre < 0.5 ? X(Math.min(1, ch.centre + ch.width + 0.2)) : X(Math.max(0, ch.centre - ch.width - 0.2));
-      c.fillStyle = '#2a2118'; c.fillRect(kx - 16, 70, 32, 90); c.fillStyle = '#d6a93a'; c.fillRect(kx - 30, 82, 60, 12); c.fillStyle = '#e2b48f'; c.beginPath(); c.arc(kx, 58, 14, 0, Math.PI * 2); c.fill();
-      const px = X(pos); c.strokeStyle = '#a8342b'; c.lineWidth = 5; c.beginPath(); c.arc(px, H / 2 + 10, 16, 0, Math.PI * 2); c.moveTo(px - 26, H / 2 + 10); c.lineTo(px + 26, H / 2 + 10); c.moveTo(px, H / 2 - 16); c.lineTo(px, H / 2 + 36); c.stroke();
-    } else {
-      // snooker: the cloth, a power bar with a gold band, and the cue's needle
-      c.fillStyle = '#2f5e3e'; c.fillRect(0, 0, W, H);
-      c.fillStyle = '#efe3c6'; c.beginPath(); c.arc(W - 60, 70, 14, 0, Math.PI * 2); c.fill(); c.fillStyle = '#a8342b'; c.beginPath(); c.arc(W - 100, 76, 14, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#1b130d'; c.beginPath(); c.arc(W - 26, 34, 18, 0, Math.PI * 2); c.fill();
-      c.fillStyle = '#7a4527'; c.fillRect(x0, H - 90, x1 - x0, 40); c.strokeRect(x0, H - 90, x1 - x0, 40);
-      c.fillStyle = 'rgba(214,169,58,.85)'; c.fillRect(lo, H - 90, hi - lo, 40); c.strokeRect(lo, H - 90, hi - lo, 40);
-      const px = X(pos); c.fillStyle = '#efe3c6'; c.fillRect(px - 4, H - 104, 8, 68); c.strokeRect(px - 4, H - 104, 8, 68);
-    }
-  }
+  document.addEventListener('keydown', ev => { if (chance && chance.tryIt && ev.key === 'Escape') tryClose(); });
+  root.__swipe = () => sv;
 
   function showAmbiguous(text, options) {
     choices.innerHTML = options.length === 1 ? '<p>Did you mean&hellip;</p>' : '<p>Which ' + esc(text.trim() || 'one') + '?</p>';
@@ -505,7 +515,7 @@
   $('form').addEventListener('submit', ev => {
     ev.preventDefault();
     if (!st || st.phase === 'ambiguous' || st.phase === 'pick') return;
-    if (st.phase === 'chance') { act('chanceTap'); return; }
+    if (st.phase === 'chance') return;
     const v = input.value;
     if (!v.trim()) return;
     const r = act('submit', v);
@@ -875,7 +885,6 @@
       shownT += (tension - shownT) * Math.min(1, dt * 6);       // the room sends tension in steps of 0.1; smooth it
       if (!st || (st.phase !== 'live' && st.phase !== 'ambiguous')) shownT = Math.min(shownT, tension);
       scene.frame(dt, shownT);
-      if (chance && !chance.done && !chance.tryIt) { chance.t += dt; drawChance(); }
       audio.crowd(shownT);
       // clockwork ticking that hurries as the end approaches (never a visible countdown)
       if (st && (st.phase === 'live' || st.phase === 'ambiguous')) {

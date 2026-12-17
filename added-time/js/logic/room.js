@@ -13,12 +13,12 @@
 
   const STEP = 1 / 30;
   const ACTIONS = {                       // action -> number of arguments after the seat
-    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceTap: 0, usePower: 1, choosePick: 1
+    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceSwipe: 1, usePower: 1, choosePick: 1
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
     'score', 'bonus', 'streak', 'dir', 'stage', 'leg', 'legs', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
-    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at', 'pickedBy', 'close'];
+    'chance', 'kind', 'par', 'swipe', 'outcome', 'limit', 'lead', 'hit', 'pickedBy', 'close'];
 
   /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
      env holds what the server has loaded: {data, characters, sub}. */
@@ -57,6 +57,12 @@
       if (action === 'submit' && typeof args[0] !== 'string') return { ok: false, why: 'empty' };
       if (action === 'usePower' && args[0] !== 'hint' && args[0] !== 'pick') return { ok: false, why: 'bad' };
       if ((action === 'chooseAmbiguous' || action === 'chooseNutmeg' || action === 'choosePick') && args[0] != null && !Number.isInteger(args[0])) return { ok: false, why: 'bad' };
+      if (action === 'chanceSwipe') {
+        // a swipe is at most 80 points of three whole numbers; anything else is turned away before it is logged
+        const pts = args[0];
+        if (!Array.isArray(pts) || pts.length < 2 || pts.length > 400) return { ok: false, why: 'bad' };
+        args = [pts.slice(0, 80).map(p => Array.isArray(p) ? p.slice(0, 3).map(v => Math.round(+v) || 0) : [0, 0, 0])];
+      }
       if (this.game.phase === 'over') return { ok: false, why: 'over' };
       // An action that arrives while the clock is mid-step waits for the step to finish, so a replay sees it in the same place.
       if (this.inTick) { this.queued.push([seat, action, args]); return { ok: true, queued: true }; }
@@ -135,7 +141,7 @@
           said: [...rd.used].map(i => rd.index.entries[i].name)          // answers already given aloud
         } : null,
         seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', custom: x.custom, status: x.status, cards: x.cards, out: x.out, score: x.score, legs: x.legs, passes: x.passes, chance: x.chance, power: x.power })),
-        chanceGame: g.chanceGame ? (({ seat, kind, period, phase0, centre, width, limit, t }) => ({ seat, kind, period, phase0, centre, width, limit, t }))(g.chanceGame) : null,
+        chanceGame: g.chanceGame ? (({ seat, kind, par, limit, t }) => ({ seat, kind, par, limit, t }))(g.chanceGame) : null,
         mine: s ? {
           dummies: s.dummies, varUsed: s.varUsed, power: s.power, canPick: g.mode !== 'daily',
           hint: s.hint && rd && s.hint.round === rd.n ? s.hint.text : null,

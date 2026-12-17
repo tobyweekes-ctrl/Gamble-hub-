@@ -94,11 +94,21 @@ same categories for everyone.
 - START WITH POWER-UPS (set-up screen, practice and party only): every person starts with a power-up and a second
   chance. A house rule, and the quick way to try both without playing for them.
 - SECOND CHANCE: a person's first rare answer earns one (once a game; computer players never get it). When that person
-  would be sent off, they get one tap at a quick mini-game picked from the sport: darts (throw when the dart is over the
-  gold band), penalty (shoot into the gap) or snooker (stop the power bar in the gold). About 4.5 s. Hit it and they stay
-  on with one yellow; miss and they're off as normal. The server judges the tap by its own clock. A saved card shows as
-  a target in the share text. "Try the second chance" on the home screen lets you play the three mini-games on their
-  own, with no game needed.
+  would be sent off, they get one swipe at a mini-game picked from the sport (football → penalty, darts → darts,
+  snooker → snooker, anything else at random). About 6 s with a lit fuse and no countdown. Hit it and they stay on with
+  one yellow; miss and they're off. The whole table watches the same shot, with slow motion on close ones and a short
+  replay. "Try the second chance" on the home screen has all three, with a running score.
+  - PENALTY: swipe up from the ball. Direction aims, speed sets power (soft = low, hard = high, too hard = over),
+    a curved swipe bends it. The keeper starts somewhere different each time, guesses a side, then reads the strike
+    and dives. Post, bar, in off the post, over, wide, scuffed and saved are all possible.
+  - DARTS: flick up. The dart flies a real arc: too soft drops low, too hard goes high, sideways aims. The target is
+    three neighbouring segments or the bull ring, different each time. It thuds in and wobbles.
+  - SNOOKER: drag back from the white (sideways aims, further = harder) and let go. Ball-to-ball collisions, cushions,
+    jaws and pockets; the red can rattle in the jaws and stay out. It has to go in the lit pocket, and the white must
+    stay up. Layouts are random but always have a pot on.
+  - The result is worked out in `js/logic/minigames.js`, not the drawing: the swipe is sent as whole-number points on a
+    1000 × 1333 pad and simulated with fixed time steps using only + − × ÷ and square roots, so the same swipe gives the
+    same frames on every phone. The server logs the swipe and replays it.
 - Spelling: accents, punctuation, spaces and case are ignored; small typos are forgiven (more for longer names);
   nicknames and aliases are listed per answer; surnames work for people. If a surname fits more than one unused answer
   ("Hill", "Higgins", "Anderson", "Williams", "Barcelona", "Los Angeles"), you are asked which.
@@ -246,9 +256,12 @@ golf club list.
   and not repeating, the slow-pick default, no pick in the daily, a pick replaying the same, and the start-with
   rule. Scripted people used 49 picks in 20 six-seat games with no leaks.
 
-- Second chance: room tests cover a good tap (stays on a yellow), a bad tap (off), once a game, earned by a rare
-  answer, and scripted people using it in real games (16 taken, 5 saved in 20 six-seat games). In a browser, tapping
-  while the drawn marker is in the gold saved 4 of 4; the drawing runs at most a frame or two ahead of the server.
+- Second chance: `node tests/minigames.test.js` checks determinism, varied set-ups, junk/tap/empty swipes missing, and
+  hit rates for a simulated first-timer and a practised player (aim: about 1 in 3 and 2 in 3). Measured with a swipe
+  model that adds human-sized wobble to direction, speed and curl (not real people): penalty 30% / 68%, darts 26% / 73%,
+  snooker 40% / 65%; computer stand-ins at skill 0 / 1: 31/68, 30/68, 25/70. Room tests cover a good shot (stays on),
+  a bad shot (off), only the sent-off seat can shoot, junk swipes refused, and replay giving the same result. In a phone-
+  size browser: touch swipes on all three games played without the page scrolling; doing nothing burns the fuse out.
 
 - `node tests/logic.test.js`: 6,600+ checks: every answer in all 145 categories resolves to itself, no decoy leaks into a
   real answer, typo and accent cases, surname ambiguity, number words, 120 days of schedule rules, determinism.

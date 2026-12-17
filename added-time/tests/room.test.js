@@ -151,10 +151,11 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
   ok(counts.every(c => c.count >= 8), 'every sport has at least 8 categories');
 }
 
-/* ---- second chance: earned by the first rare answer, one tap to stay in ---- */
+/* ---- second chance: earned by the first rare answer, one swipe to stay in ---- */
 {
-  const { chanceAt } = require('../js/logic/engine.js');
-  const run = tapWell => {
+  const MG = require('../js/logic/minigames.js');
+  const SR = S.rng(4242);
+  const run = shootWell => {
     const room = makeTable('HHB', 31).start();
     const G = room.game, evs = [];
     G.on(e => evs.push(e));
@@ -162,22 +163,36 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     const i = G.holder; G.seats[i].chance = true; G.seats[i].cards = 1;
     if (G.seats[i].kind !== 'human') return null;
     G.timeLeft = 0.01; room.tickOnce();                       // the whistle goes on them
-    ok(G.phase === 'chance', 'a red card with a second chance starts the mini-game');
-    while (G.chanceGame.t < 0.2) room.tickOnce();
-    // wait for the marker to be in (or well out of) the target, then tap
-    for (let k = 0; k < 200 && G.phase === 'chance'; k++) {
-      const c = G.chanceGame, d = Math.abs(chanceAt(c, c.t) - c.centre);
-      if (tapWell ? d < c.width * 0.5 : d > c.width * 2) { room.act(i, 'chanceTap', []); break; }
-      room.tickOnce();
-    }
+    ok(G.phase === 'chance', 'a red card with a second chance starts the swipe game');
+    ok(G.chanceGame.par && MG.KINDS.includes(G.chanceGame.kind), 'the game is set up in the rules');
+    ok(room.act(i, 'chanceSwipe', [[[500, 1200, 0], [500, 800, 120]]]).ok === false, 'no shot before the whistle has gone');
+    while (G.chanceGame.t < 0.3) room.tickOnce();
+    // a good one: try swipes until one goes in; a bad one: straight down the screen
+    let pts = [[500, 900, 0], [500, 1200, 150]];
+    if (shootWell) for (let k = 0; k < 400; k++) { const p = MG.botSwipe(G.chanceGame.par, SR, 1); if (MG.simulate(G.chanceGame.par, p).hit) { pts = p; break; } }
+    ok(room.act(i === 0 ? 1 : 0, 'chanceSwipe', [pts]).ok === false, 'only the person sent off can shoot');
+    room.act(i, 'chanceSwipe', [pts]);
     const res = evs.find(e => e.type === 'chanceResult');
-    return { res, seat: G.seats[i] };
+    // every screen can play the same shot back from what it was sent
+    if (res) ok(MG.simulate(res.par, res.swipe).hit === res.hit, 'the shot replays the same from the event');
+    return { res, seat: G.seats[i], room };
   };
   const good = run(true), bad = run(false);
   if (good) {
-    ok(good.res && good.res.hit && !good.seat.out && good.seat.cards === 1, 'a good tap keeps you in on a yellow');
-    ok(bad.res && !bad.res.hit && bad.seat.out, 'a bad tap and you are off');
+    ok(good.res && good.res.hit && !good.seat.out && good.seat.cards === 1, 'a good shot keeps you in on a yellow');
+    ok(bad.res && !bad.res.hit && bad.seat.out, 'a bad shot and you are off');
     ok(good.seat.chanceUsed && !good.seat.chance, 'one second chance per game');
+    // a whole game where everyone starts with a second chance: replaying its log gives the same shots and results
+    let shotGames = 0;
+    for (const seed of [41, 42, 43, 44]) {
+      const g = playTable('HHHB', seed, { cfg: { boost: true } });
+      const shots = g.room.log.filter(a => a.action === 'chanceSwipe').length;
+      if (shots) shotGames++;
+      const back = Room.restore(JSON.parse(JSON.stringify(g.room.save())), ENV);
+      ok(JSON.stringify(back.game.result.standings) === JSON.stringify(g.result.standings), 'replay with swipes matches (seed ' + seed + ', ' + shots + ' swipes)');
+    }
+    ok(shotGames > 0, 'swipes happened in the replayed games');
+    ok(good.room.act(0, 'chanceSwipe', ['nonsense']).ok === false, 'a swipe that is not a list of points is turned away');
   }
   // earned by a rare answer
   const room = makeTable('HHB', 32).start(); const G = room.game;

@@ -5,6 +5,7 @@ const CH = require('../data/characters.js');
 const S = require('../js/logic/schedule.js');
 const { Room, localLink, SECRET_KEYS } = require('../js/logic/room.js');
 const { hintPattern } = require('../js/logic/engine.js');
+const MG = require('../js/logic/minigames.js');
 
 const ENV = { data, characters: CH.CHARACTERS, sub: CH.SUB };
 const byId = {}; data.CATEGORIES.forEach(c => { byId[c.id] = c; });
@@ -45,11 +46,9 @@ class Person {
     if (e.type === 'reject' && e.seat === this.seat && e.why !== 'cancel') this.planTurn(0.6);
     if (e.type === 'ambiguous' && e.seat === this.seat) this.link.act('chooseAmbiguous', 0);
     if (e.type === 'chance' && e.seat === this.seat) {
-      // aim for a moment the marker passes the target, with a reaction error that shrinks with skill
-      const th = Math.asin(2 * e.centre - 1), P = e.period, two = 2 * Math.PI;
-      const ts = [th, Math.PI - th].map(a => (((a - e.phase0) % two) + two) % two / two * P).sort((a, b) => a - b);
-      const aim = e.lead + ts[0] + (this.r() - 0.5) * (1.1 - this.skill) * 0.5;
-      this.chancePlan = this.room.step + Math.max(1, Math.round(aim * 30));
+      // a swipe like a person's: right idea, some wobble; it takes them a second or three
+      this.chanceShot = MG.botSwipe(e.par, this.r, this.skill);
+      this.chancePlan = this.room.step + Math.round((e.lead + 0.8 + this.r() * 2.5) * 30);
       this.chances = (this.chances || 0) + 1;
     }
     if (e.type === 'chanceResult' && e.seat === this.seat) { this.chancePlan = null; if (e.hit) this.saves = (this.saves || 0) + 1; }
@@ -84,7 +83,7 @@ class Person {
   }
   update() {
     const st = this.state;
-    if (this.chancePlan && this.room.step >= this.chancePlan) { this.chancePlan = null; this.link.act('chanceTap'); }
+    if (this.chancePlan && this.room.step >= this.chancePlan) { this.chancePlan = null; this.link.act('chanceSwipe', this.chanceShot); }
     if (!this.plan || this.room.step < this.plan.at) return;
     if (st.holder !== this.seat || st.phase !== 'live') { this.plan = null; return; }
     const [a, ...args] = this.plan.act; this.plan = null;

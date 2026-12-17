@@ -10,6 +10,7 @@
   const M = isNode ? require('./matcher.js') : root.AT.matcher;
   const AI = isNode ? require('./ai.js') : root.AT.ai;
   const S = isNode ? require('./schedule.js') : root.AT.schedule;
+  const MG = isNode ? require('./minigames.js') : root.AT.minigames;
 
   const T = {
     intro: 1.6,      // category card on screen
@@ -20,15 +21,13 @@
     stageWon: 2.6,
     legWon: 3.2,
     nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
-    chance: 4.5,     // the second-chance mini-game: one tap within this long
-    chanceShow: 1.2, // a beat to see whether it went in
+    chance: 6,       // the second-chance swipe game: one shot within this long
+    chanceShow: 4.6, // the shot, a slow-motion finish if it's close, and a short replay, watched by everyone
     pick: 8          // power-up: this long to choose the next category (the clock is stopped), then the first is taken
   };
   /* A hint shows the first letter of each word and a dot for every other letter: "Kevin Durant" -> "K···· D·····". */
   function hintPattern(name) { return String(name).replace(/[A-Za-z\u00C0-\u024F]+/g, w => w[0] + '\u00b7'.repeat(w.length - 1)); }
-  // Second chance: a one-tap mini-game. A marker swings across a track (0..1); tap while it is in the target.
-  const CHANCE_GAMES = ['darts', 'penalty', 'snooker'];
-  function chanceAt(c, t) { return 0.5 + 0.5 * Math.sin(2 * Math.PI * t / c.period + c.phase0); }
+  const CHANCE_GAMES = MG.KINDS;
   const TIMER = {
     classic: { min: 8, max: 22, floor: 7, minFloor: 4 },
     nobig:   { min: 8, max: 22, floor: 7, minFloor: 4 },
@@ -202,7 +201,7 @@
       }
       if (this.phase === 'chance') {
         const c = this.chanceGame; c.t += dt;
-        if (c.botAt != null && c.t >= c.botAt) { this.resolveChance(Math.abs(chanceAt(c, c.t) - c.centre) <= c.width); return; }
+        if (c.botAt != null && c.t >= c.botAt) { const b = this.brain(c.seat); this.resolveChance(MG.botSwipe(c.par, this.r, b && b.skill != null ? b.skill : 0.5)); return; }
       }
       this.wait -= dt;
       if (this.wait > 0) return;
@@ -214,7 +213,7 @@
         case 'stagewon': this.nextStage(); break;
         case 'legwon': this.nextLeg(); break;
         case 'nutmeg': this.chooseNutmeg(this.pending.seat, null); break;   // too slow: it picks itself
-        case 'chance': this.resolveChance(false); break;                    // didn't tap in time
+        case 'chance': this.resolveChance(null); break;                     // no shot in time
         case 'pick': this.choosePick(this.pending.seat, null); break;       // too slow: the first option
       }
     }
@@ -440,16 +439,16 @@
       s.cardsLog.push(red ? 'red' : 'yellow');
       this.round.whistles++;
       if (red && s.chance) {
-        // Second chance: one tap to stay in on a yellow.
+        // Second chance: one swipe at a penalty, a dart or a pot to stay in on a yellow.
         s.chance = false; s.chanceUsed = true;
         const sp = this.round.cat.sport;
         const kind = sp === 'darts' ? 'darts' : sp === 'football' ? 'penalty' : sp === 'snooker' ? 'snooker' : CHANCE_GAMES[Math.floor(this.r() * 3)];
-        const c = { seat: i, kind, period: 1.05 + this.r() * 0.45, phase0: this.r() * Math.PI * 2, centre: 0.25 + this.r() * 0.5, width: 0.11, limit: T.chance, t: -T.whistle, botAt: null };
-        if (!this.controlledByPerson(i)) c.botAt = 0.4 + this.r() * 3.5;   // the Sub just has a go
+        const c = { seat: i, kind, par: MG.setup(kind, this.r), limit: T.chance, t: -T.whistle, botAt: null };
+        if (!this.controlledByPerson(i)) c.botAt = 1.2 + this.r() * 2.5;   // the Sub (or a computer player) has a go
         this.chanceGame = c;
         this.phase = 'chance'; this.wait = T.whistle + T.chance;
         this.emit('whistle', { seat: i, card: 'red', red: true, exit: null, chance: true });
-        this.emit('chance', { seat: i, kind, period: c.period, phase0: c.phase0, centre: c.centre, width: c.width, limit: c.limit, lead: T.whistle });
+        this.emit('chance', { seat: i, kind, par: c.par, limit: c.limit, lead: T.whistle });
         return;
       }
       let exit = null;
@@ -470,20 +469,25 @@
       return exit;
     }
 
-    /* The person sent off taps once. In the target: back on a yellow. */
-    chanceTap(seat) {
+    /* The person sent off swipes once. The rules work out where it went; in, and they're back on a yellow. */
+    chanceSwipe(seat, pts) {
       const c = this.chanceGame;
       if (this.phase !== 'chance' || !c || c.seat !== seat || !this.controlledByPerson(seat) || c.t < 0) return false;
-      this.resolveChance(Math.abs(chanceAt(c, c.t) - c.centre) <= c.width);
+      const sw = MG.cleanSwipe(pts);
+      if (!sw) return false;
+      this.resolveChance(sw);
       return true;
     }
 
-    resolveChance(hit) {
+    resolveChance(sw) {
       const c = this.chanceGame, s = this.seats[c.seat];
+      const res = sw ? MG.simulate(c.par, sw) : { hit: false, outcome: 'timeout', close: false, why: 'Ran out of time.' };
+      const hit = !!res.hit;
       let exit = null;
       if (hit) { s.cards = 1; s.cardsLog[s.cardsLog.length - 1] = 'saved'; }
       else exit = this.sendOff(c.seat);
-      this.emit('chanceResult', { seat: c.seat, hit, at: chanceAt(c, Math.max(0, c.t)), exit, kind: c.kind });
+      // everyone gets the same shot: the set-up and the swipe, so each screen can play it back exactly
+      this.emit('chanceResult', { seat: c.seat, hit, kind: c.kind, par: c.par, swipe: sw, outcome: res.outcome, close: !!res.close, why: res.why, exit });
       this.chanceGame = null;
       this.phase = 'whistle'; this.wait = T.chanceShow + (hit ? 0 : T.exit);
     }
@@ -577,7 +581,7 @@
     }
   }
 
-  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded, chanceAt, hintPattern };
+  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded, hintPattern };
   if (isNode) module.exports = api;
   else { root.AT = root.AT || {}; root.AT.engine = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

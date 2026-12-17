@@ -7,7 +7,7 @@
 <title>Added Time</title>
 <meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table and a pass-the-phone party table for 2 to 10 players with a sports picker, ten computer opponents and eighteen sports.">
 <link rel="preload" href="fonts/alfa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=17">
+<link rel="stylesheet" href="css/style.css?v=18">
 </head>
 <body>
 <div id="app">
@@ -30,13 +30,15 @@
     <canvas id="cv" aria-label="The table"></canvas>
     <ol id="order" aria-label="Order of play"></ol>
     <div id="log" aria-live="polite"></div>
-    <button id="chanceBox" type="button" hidden aria-label="Second chance: tap when the marker is in the target">
-      <span id="chanceHead">Second chance</span>
-      <canvas id="chanceCv" width="560" height="260"></canvas>
-      <span id="chanceMsg">Tap when it's in the gold</span>
-    </button>
   </main>
-  <button id="chanceDone" type="button" hidden>Done</button>
+  <div id="chanceBox" hidden role="dialog" aria-label="Second chance">
+    <span id="chanceHead">Second chance</span>
+    <canvas id="chanceCv" aria-label="Swipe to take the shot"></canvas>
+    <span id="chanceMsg" aria-live="polite"></span>
+    <div id="tryBar" hidden>
+      <button type="button" data-game="penalty">Penalty</button><button type="button" data-game="darts">Darts</button><button type="button" data-game="snooker">Snooker</button><button id="chanceDone" type="button">Done</button>
+    </div>
+  </div>
 
   <footer id="dock">
     <div id="choices" hidden></div>
@@ -119,7 +121,7 @@
         <li>Last one standing wins. Two or three at the table play best of three legs. On your own against the computer, win and they wind the others up tighter.</li>
         <li><b>Nutmeg:</b> a rare answer lets you pick who gets it next.</li>
         <li><b>Power-up:</b> the first rare answer in each round earns one (hold one). On your ball, use it for a <b>hint</b> (the first letters of an answer still to be had, just for you) or to <b>pick the next category</b> from three, any sport. The clock stops while you pick. No picking in the daily game, so it stays the same for everyone.</li>
-        <li><b>Second chance:</b> your first rare answer earns one. Get a red card and you get one tap at a quick game of darts, a penalty or a snooker pot. Hit it and you stay on with a yellow.</li>
+        <li><b>Second chance:</b> your first rare answer earns one. Get a red card and you get one shot: a penalty, a dart or a snooker pot, about six seconds to take it. Swipe to shoot or throw; for snooker, drag back and let go. Score and you stay on with a yellow.</li>
         <li><b>VAR:</b> once a game, overturn a rejected answer. It goes on a list for checking.</li>
         <li>Rounds: <b>Classic</b>. <b>No Big Ones</b> (the obvious answers are banned). <b>Switch</b> (direction can flip). <b>Quick Feet</b> (less time, easier list).</li>
       </ol>
@@ -148,21 +150,23 @@
   </section>
 </div>
 
-<script src="data/categories.js?v=17"></script>
-<script src="data/categories2.js?v=17"></script>
-<script src="data/categories3.js?v=17"></script>
-<script src="data/categories4.js?v=17"></script>
-<script src="data/characters.js?v=17"></script>
-<script src="js/logic/matcher.js?v=17"></script>
-<script src="js/logic/schedule.js?v=17"></script>
-<script src="js/logic/ai.js?v=17"></script>
-<script src="js/logic/engine.js?v=17"></script>
-<script src="js/logic/room.js?v=17"></script>
-<script src="js/view/store.js?v=17"></script>
-<script src="js/view/audio.js?v=17"></script>
-<script src="js/view/themes.js?v=17"></script>
-<script src="js/view/figures.js?v=17"></script>
-<script src="js/view/render.js?v=17"></script>
-<script src="js/view/ui.js?v=17"></script>
+<script src="data/categories.js?v=18"></script>
+<script src="data/categories2.js?v=18"></script>
+<script src="data/categories3.js?v=18"></script>
+<script src="data/categories4.js?v=18"></script>
+<script src="data/characters.js?v=18"></script>
+<script src="js/logic/matcher.js?v=18"></script>
+<script src="js/logic/schedule.js?v=18"></script>
+<script src="js/logic/minigames.js?v=18"></script>
+<script src="js/logic/ai.js?v=18"></script>
+<script src="js/logic/engine.js?v=18"></script>
+<script src="js/logic/room.js?v=18"></script>
+<script src="js/view/store.js?v=18"></script>
+<script src="js/view/audio.js?v=18"></script>
+<script src="js/view/themes.js?v=18"></script>
+<script src="js/view/figures.js?v=18"></script>
+<script src="js/view/render.js?v=18"></script>
+<script src="js/view/swipe.js?v=18"></script>
+<script src="js/view/ui.js?v=18"></script>
 </body>
 </html>
