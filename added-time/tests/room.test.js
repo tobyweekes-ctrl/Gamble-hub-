@@ -160,6 +160,103 @@ ok(categoriesNeeded(2) === 5 && categoriesNeeded(10) === 21, 'categories needed'
   console.log('second chances in 20 six-seat games:', chances, 'taken,', saves, 'saved');
 }
 
+/* ---- power-up: the round's first rare find by a person; a hint, or pick the next category ---- */
+{
+  const setup = (kinds, seed, extra) => {
+    const room = makeTable(kinds, seed, extra); const msgs = {};
+    kinds.split('').forEach((k, i) => { msgs[i] = []; localLink(room, i, m => msgs[i].push(m)); });
+    room.start(); const G = room.game;
+    while (G.phase !== 'live' || G.seats[G.holder].kind !== 'human') room.tickOnce();
+    return { room, G, msgs, h: G.holder };
+  };
+  // earned by a rare answer, once a round
+  {
+    const { room, G, h } = setup('HHH', 41);
+    const rare = G.round.index.entries.find(e => e.rare && !G.round.banned.has(e.idx));
+    if (rare) {
+      room.act(h, 'submit', [rare.name]); if (G.phase === 'ambiguous') room.act(h, 'chooseAmbiguous', [0]);
+      ok(G.seats[h].power === 1, 'a rare find earns a power-up');
+      ok(G.round.powerGiven, 'one power-up a round');
+    }
+  }
+  // hint: only the person who used it sees it, and it fits an answer still to be had
+  {
+    const { room, G, msgs, h } = setup('HHB', 42);
+    G.seats[h].power = 1;
+    const other = h === 0 ? 1 : 0;
+    ok(room.act(other, 'usePower', ['hint']).ok === false, 'not on someone else\'s ball');
+    ok(room.act(h, 'usePower', ['nonsense']).why === 'bad', 'unknown power refused');
+    ok(room.act(h, 'usePower', ['hint']).ok, 'hint used');
+    const mine = msgs[h].filter(m => m.kind === 'ev' && m.ev.type === 'hint').pop();
+    const theirs = msgs[other].filter(m => m.kind === 'ev' && m.ev.type === 'hint').pop();
+    ok(mine && typeof mine.ev.hint === 'string' && mine.state.mine.hint === mine.ev.hint, 'the user gets the hint');
+    ok(theirs && theirs.ev.hint === undefined && theirs.state.mine.hint == null, 'nobody else does');
+    const free = G.round.index.entries.filter(e => !G.round.used.has(e.idx)).map(e => e.name);
+    const { hintPattern } = require('../js/logic/engine.js');
+    ok(mine && free.some(n => hintPattern(n) === mine.ev.hint), 'the hint fits an answer still to be had');
+    ok(G.seats[h].power === 0 && room.act(h, 'usePower', ['hint']).ok === false, 'used up');
+  }
+  // pick: the clock stops, three options from different sports, the choice is the next round
+  {
+    const { room, G, msgs, h } = setup('HHB', 43);
+    G.seats[h].power = 1;
+    const t0 = G.timeLeft;
+    ok(room.act(h, 'usePower', ['pick']).ok && G.phase === 'pick', 'pick opens');
+    for (let k = 0; k < 60; k++) room.tickOnce();
+    ok(G.timeLeft === t0, 'the clock stops while choosing');
+    const ev = msgs[h].filter(m => m.kind === 'ev' && m.ev.type === 'pick').pop().ev;
+    const other = h === 0 ? 1 : 0, seenByOther = msgs[other].filter(m => m.kind === 'ev' && m.ev.type === 'pick').pop().ev;
+    ok(ev.options.length === 3 && new Set(ev.options.map(o => o.sport)).size === 3, 'three options, three sports');
+    ok(!seenByOther.options, 'the options are private');
+    ok(room.act(h, 'choosePick', [2]).ok && G.phase === 'live', 'chosen, play on');
+    ok(G.queue[G.qi + 1].cat.id === ev.options[2].id, 'it is the next round');
+    ok(G.queue.filter(q => q.cat.id === ev.options[2].id).length === 1, 'and it does not come up again');
+    const n = G.round.n;
+    while (G.round.n === n && G.phase !== 'over') room.tickOnce();
+    ok(G.phase === 'over' || (G.round.cat.id === ev.options[2].id && G.round.pickedBy === h), 'the next round is the pick');
+    // too slow takes the first
+    const b = setup('HHB', 44); b.G.seats[b.h].power = 1; b.room.act(b.h, 'usePower', ['pick']);
+    const first = b.G.pending.options[0].id;
+    for (let k = 0; k < 30 * 9; k++) b.room.tickOnce();
+    ok(b.G.queue.some((q, k) => k > b.G.qi - 1 && q.cat.id === first), 'too slow: the first option');
+  }
+  // not in the daily (it stays the same for everyone); the hint still works there
+  {
+    const { room, G, h } = setup('HB', 45, { mode: 'daily' });
+    G.seats[h].power = 1;
+    ok(room.act(h, 'usePower', ['pick']).ok === false, 'no pick in the daily');
+    ok(room.act(h, 'usePower', ['hint']).ok, 'hint in the daily');
+  }
+  // replays the same
+  {
+    const { room, G, h } = setup('HHB', 46);
+    // earn it for real, so a replay of the log gets it too
+    const rare = G.round.index.entries.find(e => e.rare && !G.round.banned.has(e.idx));
+    if (rare) {
+      room.act(h, 'submit', [rare.name]); if (G.phase === 'ambiguous') room.act(h, 'chooseAmbiguous', [0]);
+      for (let k = 0; k < 30 * 120 && !(G.phase === 'live' && G.holder === h); k++) room.tickOnce();
+      if (G.phase === 'live' && G.holder === h && G.seats[h].power) {
+        room.act(h, 'usePower', ['pick']); room.act(h, 'choosePick', [1]);
+        for (let k = 0; k < 90; k++) room.tickOnce();
+        const R2 = Room.restore(JSON.parse(JSON.stringify(room.save())), require('./people.js').ENV);
+        ok(R2.game.queue.slice(0, R2.game.qi + 3).map(q => q.cat.id).join() === G.queue.slice(0, G.qi + 3).map(q => q.cat.id).join(), 'a pick replays the same');
+      }
+    }
+  }
+  // the start-with-power-ups house rule: people only, never the daily
+  {
+    const G1 = makeTable('HBH', 47, { boost: true }).game;
+    ok(G1.seats[0].power === 1 && G1.seats[0].chance && G1.seats[1].power === 0 && !G1.seats[1].chance, 'boost: people start with both, computer players do not');
+    const G2 = makeTable('HB', 47, { boost: true, mode: 'daily' }).game;
+    ok(G2.seats[0].power === 0 && !G2.seats[0].chance, 'boost: not in the daily');
+  }
+  // in whole games
+  let picks = 0, hints = 0;
+  for (let k = 0; k < 20; k++) { const g = playTable('HHHBBB', 800 + k); ok(g.result && !g.leaks.length, 'power game ' + k + ' finishes clean'); g.people.forEach(p => { picks += p.picks || 0; hints += p.hints || 0; }); }
+  ok(picks > 0 && hints > 0, 'power-ups get used in real games');
+  console.log('power-ups in 20 six-seat games:', picks, 'picks,', hints, 'hints');
+}
+
 /* ---- full games at 2, 6 and 10 seats ---- */
 const tables = { 'HH': 2, 'HHHBBB': 6, 'HHHHBBBBBB': 10, 'HHHHHHHHHH': 10 };
 for (const kinds of Object.keys(tables)) {

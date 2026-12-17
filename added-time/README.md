@@ -85,6 +85,14 @@ same categories for everyone.
   next player, scores nothing, and the clock is NOT topped up, so they inherit whatever time is left.
 - VAR: once a game, after a rejected answer (not a repeat or a ban), press VAR. It counts, and goes on a check list
   saved on the device. Export it from the end screen as JSON.
+- POWER-UP: the first rare answer in each round by a person earns one (hold one; computer players never get it). On
+  your ball, press Power: a HINT shows the first letter of each word of an answer still to be had, a dot for every
+  other letter ("K···· D·····"), only to you, for that round; or PICK THE NEXT CATEGORY from three, each from a
+  different sport, any sport at all (not just the ones picked for the game). The clock stops while you choose (8 s,
+  then the first is taken), and the pick won't come up again later. No picking in the daily, so it stays the same
+  for everyone; the hint works there.
+- START WITH POWER-UPS (set-up screen, practice and party only): every person starts with a power-up and a second
+  chance. A house rule, and the quick way to try both without playing for them.
 - SECOND CHANCE: a person's first rare answer earns one (once a game; computer players never get it). When that person
   would be sent off, they get one tap at a quick mini-game picked from the sport: darts (throw when the dart is over the
   gold band), penalty (shoot into the gap) or snooker (stop the power bar in the gold). About 4.5 s. Hit it and they stay
@@ -187,6 +195,11 @@ the last eight sumo stables, and the Super Bowl LX MVP and quarterback.
 golf club list.
 
 ## Testing done
+
+- Power-ups: room tests cover earning (once a round), the hint going only to its user and fitting a real answer,
+  the clock stopping during a pick, three options from three sports kept private, the pick becoming the next round
+  and not repeating, the slow-pick default, no pick in the daily, a pick replaying the same, and the start-with
+  rule. Scripted people used 49 picks in 20 six-seat games with no leaks.
 
 - Second chance: room tests cover a good tap (stays on a yellow), a bad tap (off), once a game, earned by a rare
   answer, and scripted people using it in real games (16 taken, 5 saved in 20 six-seat games). In a browser, tapping

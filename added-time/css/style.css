@@ -91,11 +91,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #answer.shake { animation: shake .3s; }
 #answer.waiting { background: var(--card2); }
 @keyframes shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
-#goBtn, #varBtn, #dmyBtn {
+#goBtn, #varBtn, #dmyBtn, #powBtn {
   height: 48px; padding: 0 16px; border: 2px solid var(--ink); font: 400 17px var(--display);
   background: var(--red); color: var(--card); box-shadow: 0 3px 0 var(--ink); transform: translateY(-1px);
 }
-#goBtn:active, #varBtn:active, #dmyBtn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
+#goBtn:active, #varBtn:active, #dmyBtn:active, #powBtn:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ink); }
 #goBtn.idle { background: #6f5a46; color: #d8c8a5; }
 #varBtn { background: var(--mustard); color: var(--ink); padding: 0 10px; }
 #dmyBtn { background: var(--green); color: var(--card); padding: 0 10px; font-size: 15px; }
@@ -204,3 +204,14 @@ body.trying #chanceBox { position: fixed; top: 44%; z-index: 61; }
 #chanceDone { position: fixed; left: 50%; bottom: 9%; transform: translateX(-50%); z-index: 61; padding: 10px 34px; border: 2px solid var(--ink); background: var(--card2); color: var(--ink); font: 400 18px var(--display); box-shadow: 0 4px 0 var(--ink); }
 #chanceDone:active { transform: translate(-50%, 3px); box-shadow: 0 1px 0 var(--ink); }
 #chanceDone[hidden] { display: none; }
+
+/* power-up: a hint, or pick the next category */
+#powBtn { background: var(--mustard); color: var(--ink); padding: 0 10px; font-size: 15px; }
+#powBtn.idle { background: #6f5a46; color: #d8c8a5; }
+.powChip { display: inline-block; margin-left: 4px; padding: 1px 4px; background: var(--green); color: var(--card); border: 1px solid var(--ink); font: 700 11px/1.3 var(--body); text-transform: uppercase; vertical-align: middle; }
+#choices button.pickCat { display: flex; flex-direction: column; align-items: flex-start; text-align: left; flex: 1 1 100%; }
+#choices button.pickCat small { font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .06em; opacity: .75; }
+#hintLine { margin-top: 3px; font: 700 15px var(--body); letter-spacing: .08em; color: var(--green); }
+#hintLine[hidden] { display: none; }
+.boostRow { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; font-weight: 700; line-height: 1.3; }
+.boostRow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); }

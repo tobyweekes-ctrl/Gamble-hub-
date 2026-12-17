@@ -4,6 +4,7 @@ const data = require('../data/categories.js');
 const CH = require('../data/characters.js');
 const S = require('../js/logic/schedule.js');
 const { Room, localLink, SECRET_KEYS } = require('../js/logic/room.js');
+const { hintPattern } = require('../js/logic/engine.js');
 
 const ENV = { data, characters: CH.CHARACTERS, sub: CH.SUB };
 const byId = {}; data.CATEGORIES.forEach(c => { byId[c.id] = c; });
@@ -52,6 +53,14 @@ class Person {
       this.chances = (this.chances || 0) + 1;
     }
     if (e.type === 'chanceResult' && e.seat === this.seat) { this.chancePlan = null; if (e.hit) this.saves = (this.saves || 0) + 1; }
+    // power-ups: pick a category at random; a hint jogs the memory (they still have to know it)
+    if (e.type === 'pick' && e.seat === this.seat) { this.picks = (this.picks || 0) + 1; if (this.r() < 0.9) this.link.act('choosePick', Math.floor(this.r() * e.options.length)); }
+    if (e.type === 'hint' && e.seat === this.seat) {
+      this.hints = (this.hints || 0) + 1;
+      const hit = byId[this.state.round.cat.id].answers.map(nameOf).find(n => hintPattern(n) === e.hint);
+      if (hit && this.r() < 0.5 + this.skill / 2) this.known.push(hit);
+      this.planTurn(0.5);
+    }
     if (e.type === 'nutmeg' && e.seat === this.seat) {
       if (this.r() < 0.8) this.link.act('chooseNutmeg', e.options[Math.floor(this.r() * e.options.length)]);  // otherwise let it time out
     }
@@ -62,6 +71,10 @@ class Person {
     const avail = this.known.filter(n => !taken.has(n));
     const t = (scale || 1) * this.think * Math.exp((this.r() - 0.5) * 0.8) * (1 + rd.said.length / 20);
     let act = null;
+    if (st.mine.power && st.phase === 'live' && st.holder === this.seat) {
+      if (!avail.length) { this.plan = { at: this.room.step + Math.round(t * 15), act: ['usePower', 'hint'] }; return; }
+      if (st.mine.canPick && this.r() < 0.5) this.link.act('usePower', 'pick');
+    }
     if (avail.length) act = ['submit', avail[Math.floor(this.r() * avail.length)]];
     else if (st.mine.dummies) act = ['useDummy'];
     else if (this.r() < 0.5) act = ['submit', 'no idea'];

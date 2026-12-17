@@ -13,12 +13,12 @@
 
   const STEP = 1 / 30;
   const ACTIONS = {                       // action -> number of arguments after the seat
-    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceTap: 0
+    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, useDummy: 0, setStatus: 1, chanceTap: 0, usePower: 1, choosePick: 1
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
     'score', 'bonus', 'streak', 'dir', 'stage', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
-    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at'];
+    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at', 'pickedBy'];
 
   /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
      env holds what the server has loaded: {data, characters, sub}. */
@@ -31,7 +31,7 @@
         ? { kind: 'bot', name: s.name || (byId[s.chId] && byId[s.chId].name), ch: byId[s.chId] }
         : { kind: 'human', name: s.name });
       this.game = new E.Game({ data: env.data, seats, sub: env.sub, mode: this.cfg.mode, day: this.cfg.day, seed: this.cfg.seed,
-        sports: this.cfg.sports, date: this.cfg.date });
+        sports: this.cfg.sports, date: this.cfg.date, boost: !!this.cfg.boost });
       this.step = 0; this.acc = 0; this.log = []; this.queued = []; this.inTick = false;
       this.clients = new Map();
       this.silent = false;
@@ -55,7 +55,8 @@
       if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) return { ok: false, why: 'unknown' };
       args = args.slice(0, ACTIONS[action]);
       if (action === 'submit' && typeof args[0] !== 'string') return { ok: false, why: 'empty' };
-      if ((action === 'chooseAmbiguous' || action === 'chooseNutmeg') && args[0] != null && !Number.isInteger(args[0])) return { ok: false, why: 'bad' };
+      if (action === 'usePower' && args[0] !== 'hint' && args[0] !== 'pick') return { ok: false, why: 'bad' };
+      if ((action === 'chooseAmbiguous' || action === 'chooseNutmeg' || action === 'choosePick') && args[0] != null && !Number.isInteger(args[0])) return { ok: false, why: 'bad' };
       if (this.game.phase === 'over') return { ok: false, why: 'over' };
       // An action that arrives while the clock is mid-step waits for the step to finish, so a replay sees it in the same place.
       if (this.inTick) { this.queued.push([seat, action, args]); return { ok: true, queued: true }; }
@@ -113,6 +114,8 @@
         case 'reject': if (mine) out.canVar = !!ev.canVar; break;
         case 'ambiguous': if (mine) out.options = ev.options.slice(); else delete out.text; break;
         case 'nutmeg': if (mine) out.options = ev.options.slice(); break;
+        case 'hint': if (mine) out.hint = ev.hint; break;                   // a hint is for the person who used it
+        case 'pick': if (mine) out.options = ev.options.map(catView); break;
         case 'var': if (mine) out.record = Object.assign({}, ev.record); break;
         case 'dummyEarned': case 'dummy': if (mine) out.dummies = ev.dummies; break;
         case 'over': out.result = g.resultFor(me); break;
@@ -131,12 +134,13 @@
           bannedNames: [...rd.banned].map(i => rd.index.entries[i].name),
           said: [...rd.used].map(i => rd.index.entries[i].name)          // answers already given aloud
         } : null,
-        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance })),
+        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance, power: x.power })),
         chanceGame: g.chanceGame ? (({ seat, kind, period, phase0, centre, width, limit, t }) => ({ seat, kind, period, phase0, centre, width, limit, t }))(g.chanceGame) : null,
         mine: s ? {
-          dummies: s.dummies, varUsed: s.varUsed,
+          dummies: s.dummies, varUsed: s.varUsed, power: s.power, canPick: g.mode !== 'daily',
+          hint: s.hint && rd && s.hint.round === rd.n ? s.hint.text : null,
           canVar: !s.varUsed && !!s.lastRejected && g.holder === me && g.phase === 'live',
-          pending: pend ? { kind: pend.kind, options: pend.kind === 'ambiguous' ? pend.options.map(e => e.name) : pend.options.slice() } : null
+          pending: pend ? { kind: pend.kind, options: pend.kind === 'ambiguous' ? pend.options.map(e => e.name) : pend.kind === 'pick' ? pend.options.map(catView) : pend.options.slice() } : null
         } : null,
         result: g.phase === 'over' ? g.resultFor(me) : null
       };

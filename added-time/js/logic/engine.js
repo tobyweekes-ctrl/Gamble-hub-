@@ -20,8 +20,11 @@
     stageWon: 2.6,
     nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
     chance: 4.5,     // the second-chance mini-game: one tap within this long
-    chanceShow: 1.2  // a beat to see whether it went in
+    chanceShow: 1.2, // a beat to see whether it went in
+    pick: 8          // power-up: this long to choose the next category (the clock is stopped), then the first is taken
   };
+  /* A hint shows the first letter of each word and a dot for every other letter: "Kevin Durant" -> "K···· D·····". */
+  function hintPattern(name) { return String(name).replace(/[A-Za-z\u00C0-\u024F]+/g, w => w[0] + '\u00b7'.repeat(w.length - 1)); }
   // Second chance: a one-tap mini-game. A marker swings across a track (0..1); tap while it is in the target.
   const CHANCE_GAMES = ['darts', 'penalty', 'snooker'];
   function chanceAt(c, t) { return 0.5 + 0.5 * Math.sin(2 * Math.PI * t / c.period + c.phase0); }
@@ -54,8 +57,10 @@
         i, kind: s.kind === 'bot' ? 'bot' : 'human', name: s.name || (s.ch && s.ch.name) || 'Player ' + (i + 1),
         ch: s.kind === 'bot' ? s.ch : null, status: 'here',
         cards: 0, out: false, score: 0, passes: 0, rare: 0, rareStreak: 0, bestStreak: 0, rareCharge: 0,
-        dummies: 0, dummiesUsed: 0, chance: false, chanceUsed: false, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
+        dummies: 0, dummiesUsed: 0, power: 0, powersUsed: 0, hint: null, picked: [], chance: false, chanceUsed: false, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
       }));
+      // a house rule for practice and party (and for trying things out): every person starts with both
+      if (opts.boost && this.mode !== 'daily') for (const s of this.seats) if (s.kind === 'human') { s.power = 1; s.chance = true; }
       if (this.seats.some(s => s.kind === 'bot' && !s.ch)) throw new Error('A computer seat needs a character');
       const humans = this.seats.filter(s => s.kind === 'human').length;
       // One person against the computer: clear the table and a tougher one is set up. Otherwise one table, last one standing.
@@ -106,7 +111,8 @@
       const banned = new Set(q.type === 'nobig' ? index.entries.filter(e => e.big).map(e => e.idx) : []);
       this.round = {
         n: this.qi + 1, cat: q.cat, type: q.type, index, banned, used: new Set(), custom: new Set(), said: new Set(),
-        whistles: 0, maxWhistles: 1, known: {}   // a new topic after every card
+        whistles: 0, maxWhistles: 1, known: {},  // a new topic after every card
+        powerGiven: false, pickedBy: q.pickedBy != null ? q.pickedBy : null
       };
       for (const s of this.seats) if (!s.out && this.brain(s.i)) this.knownFor(s.i);
       this.dir = 1;
@@ -115,7 +121,7 @@
       this.holder = this.seats[st].out ? this.nextFrom(st, 1) : st;
       this.emit('round', {
         seat: this.holder, n: this.round.n, cat: q.cat, rtype: q.type, typeName: TYPE_NAMES[q.type],
-        bannedNames: [...banned].map(i => index.entries[i].name), sport: q.cat.sport
+        bannedNames: [...banned].map(i => index.entries[i].name), sport: q.cat.sport, pickedBy: this.round.pickedBy
       });
     }
 
@@ -186,6 +192,7 @@
         case 'stagewon': this.nextStage(); break;
         case 'nutmeg': this.chooseNutmeg(this.pending.seat, null); break;   // too slow: it picks itself
         case 'chance': this.resolveChance(false); break;                    // didn't tap in time
+        case 'pick': this.choosePick(this.pending.seat, null); break;       // too slow: the first option
       }
     }
 
@@ -273,6 +280,8 @@
         if (s.kind === 'human' && s.dummies < 1 && ++s.rareCharge >= 2) { s.dummies = 1; s.rareCharge = 0; earned = true; }
         // The first rare answer of the game earns a second chance (one per person per game).
         if (s.kind === 'human' && !s.chance && !s.chanceUsed) { s.chance = true; this.emit('chanceEarned', { seat: i }); }
+        // The round's first rare find by a person earns a power-up (hold one): a hint, or pick the next category.
+        if (s.kind === 'human' && !rd.powerGiven && s.power < 1) { s.power = 1; rd.powerGiven = true; this.emit('powerEarned', { seat: i }); }
       } else if (entry) s.rareStreak = 0;
       s.score += 1 + bonus;
       s.bySport[rd.cat.sport] = (s.bySport[rd.cat.sport] || 0) + 1;
@@ -315,6 +324,52 @@
       return true;
     }
 
+    /* Power-up, on your own ball. 'hint': the first letters of one answer still to be had, for you only.
+       'pick': choose the next category from three, any sport (not in the daily, which stays the same for everyone). */
+    usePower(seat, kind) {
+      const me = this.seats[seat], rd = this.round;
+      if (!me || me.power < 1 || this.phase !== 'live' || !this.mayAct(seat)) return false;
+      if (kind === 'hint') {
+        const free = rd.index.entries.filter(e => !rd.used.has(e.idx) && !rd.banned.has(e.idx));
+        if (!free.length) return false;
+        const easy = free.filter(e => e.big), pool = easy.length ? easy : free.filter(e => !e.rare).length ? free.filter(e => !e.rare) : free;
+        const e = pool[Math.floor(this.r() * pool.length)];
+        me.power--; me.powersUsed++;
+        me.hint = { round: rd.n, text: hintPattern(e.name) };
+        this.emit('hint', { seat, hint: me.hint.text });
+        return true;
+      }
+      if (kind === 'pick') {
+        if (this.mode === 'daily') return false;
+        const played = new Set(this.queue.slice(0, this.qi + 1).map(q => q.cat.id));
+        const pool = this.data.CATEGORIES.filter(c => !played.has(c.id));
+        const opts = [], sports = new Set();
+        while (pool.length && opts.length < 3) {
+          const c = pool.splice(Math.floor(this.r() * pool.length), 1)[0];
+          if (sports.has(c.sport) && pool.some(x => !sports.has(x.sport))) continue;
+          sports.add(c.sport); opts.push(c);
+        }
+        if (!opts.length) return false;
+        me.power--; me.powersUsed++;
+        this.phase = 'pick'; this.wait = T.pick;
+        this.pending = { kind: 'pick', seat, options: opts };
+        this.emit('pick', { seat, options: opts });
+        return true;
+      }
+      return false;
+    }
+
+    /* k is the option's position; null (or too slow) takes the first. Play carries on with the clock where it was. */
+    choosePick(seat, k) {
+      if (this.phase !== 'pick' || !this.pending || this.pending.seat !== seat) return false;
+      const opts = this.pending.options, c = opts[Number.isInteger(k) && opts[k] ? k : 0];
+      this.queue = this.queue.slice(0, this.qi + 1).concat([{ cat: c, type: 'classic', pickedBy: seat }], this.queue.slice(this.qi + 1).filter(q => q.cat.id !== c.id));
+      this.seats[seat].picked.push(c.id);
+      this.pending = null; this.phase = 'live';
+      this.emit('picked', { seat, name: c.title, sport: c.sport });
+      return true;
+    }
+
     /* A person drops out or comes back. While away, the Sub plays their turns. */
     setStatus(seat, status) {
       const s = this.seats[seat];
@@ -325,6 +380,7 @@
         if (status === 'away') {
           if (this.phase === 'ambiguous') { this.phase = 'live'; this.pending = null; }
           if (this.phase === 'nutmeg') { this.chooseNutmeg(seat, null); return true; }
+          if (this.phase === 'pick') this.choosePick(seat, null);
           if (this.phase === 'chance' && this.chanceGame && this.chanceGame.seat === seat) this.chanceGame.botAt = Math.max(0, this.chanceGame.t) + 0.5 + this.r() * 2;
           if (this.phase === 'live') this.makePlan();
         } else if (this.phase === 'live') this.plan = [];
@@ -462,13 +518,13 @@
       return {
         mode: R.mode, day: R.day, seat: i, seats: this.seats.length, solo: this.solo, place: st ? st.place : null, winner: R.winner,
         passes: s.passes, score: s.score, rare: s.rare, stage: R.stage, tablesWon: R.tablesWon, cards: s.cardsLog.slice(),
-        bestSport: this.bestSport(s), varLog: s.varLog.slice(), bestStreak: s.bestStreak, dummiesUsed: s.dummiesUsed, out: s.out,
+        bestSport: this.bestSport(s), varLog: s.varLog.slice(), bestStreak: s.bestStreak, dummiesUsed: s.dummiesUsed, powersUsed: s.powersUsed, out: s.out,
         standings: R.standings
       };
     }
   }
 
-  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded, chanceAt };
+  const api = { Game, T, TIMER, TYPE_NAMES, MIN_SEATS, MAX_SEATS, categoriesNeeded, chanceAt, hintPattern };
   if (isNode) module.exports = api;
   else { root.AT = root.AT || {}; root.AT.engine = api; }
 })(typeof window !== 'undefined' ? window : globalThis);

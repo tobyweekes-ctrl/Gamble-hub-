@@ -8,7 +8,7 @@
   const AT = root.AT, DATA = root.AT_DATA, CH = root.AT_CHARACTERS;
   const store = AT.store, audio = AT.audio, S = AT.schedule, R = AT.room;
   const $ = id => document.getElementById(id);
-  const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), dmyBtn = $('dmyBtn'), choices = $('choices'), logEl = $('log');
+  const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), dmyBtn = $('dmyBtn'), powBtn = $('powBtn'), choices = $('choices'), logEl = $('log');
 
   const today = new Date();
   const DAY = Math.max(1, S.dayNumber(today));
@@ -93,13 +93,18 @@
   function setHolderLine(text, you) { const el = $('holderLine'); el.textContent = text; el.classList.toggle('you', !!you); }
   function renderCards() {
     const sx = st.seats[actor()], c = sx.cards;
-    $('myCards').innerHTML = (c ? '<i class="yellow"></i>' + (c > 1 ? '<i class="red"></i>' : '') : '') + (sx.chance ? '<b class="chanceChip" title="Second chance">2nd chance</b>' : '');
+    $('myCards').innerHTML = (c ? '<i class="yellow"></i>' + (c > 1 ? '<i class="red"></i>' : '') : '') + (sx.chance ? '<b class="chanceChip" title="Second chance">2nd chance</b>' : '') + (sx.power ? '<b class="powChip" title="Power-up">Power</b>' : '');
   }
   function setInputState() {
     const mine = st && st.phase === 'live' && isLocal(st.holder);
     goBtn.classList.toggle('idle', !mine);
     dmyBtn.hidden = !st || !mineOf(actor()).dummies || st.phase === 'over';
     dmyBtn.classList.toggle('idle', !mine);
+    const mo = st ? mineOf(actor()) : {};
+    powBtn.hidden = !st || !mo.power || st.phase === 'over';
+    powBtn.classList.toggle('idle', !mine);
+    // the hint is for whoever holds the phone, and only for this round
+    const hl = $('hintLine'); hl.hidden = !mo.hint; hl.textContent = mo.hint ? 'Hint: ' + mo.hint : '';
     input.classList.toggle('waiting', !mine);
     input.placeholder = mine ? yourBall(st.holder) + '. Name one.' : st && st.phase === 'live' ? possessive(st.holder) + ' ball...' : 'Type ahead if you like';
   }
@@ -133,6 +138,7 @@
     renderCards(); setInputState();
     if (st.mine.pending && st.mine.pending.kind === 'nutmeg') showNutmeg(st.mine.pending.options);
     if (st.mine.pending && st.mine.pending.kind === 'ambiguous') showAmbiguous('', st.mine.pending.options);
+    if (st.mine.pending && st.mine.pending.kind === 'pick') showPick(st.mine.pending.options);
     if (st.chanceGame) startChance(st.chanceGame, st.chanceGame.t);
     if (st.result) showEnd(st.result);
   }
@@ -162,7 +168,7 @@
         scene.setHolder(-1);
         scene.setDir(1);
         audio.ratchet(); setTimeout(() => audio.wind(5), 500);
-        log('Round ' + e.n + ': ' + e.typeName, 'sys');
+        log('Round ' + e.n + ': ' + e.typeName + (e.pickedBy != null ? ' \u00b7 picked by ' + (e.pickedBy === me && !party ? 'you' : st.seats[e.pickedBy].name) : ''), 'sys');
         setHolderLine('Winding up...');
         break;
       }
@@ -203,6 +209,20 @@
         if (!isLocal(i) && Math.random() < 0.3) { const l = quip(i, 'pass'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.2), 1300); }
         break;
       }
+      case 'powerEarned': {
+        if (isLocal(i)) { log((i === me && !party ? 'Rare find: you\u2019ve' : nameOf(i) + ' has') + ' earned a power-up.', 'rare'); audio.ratchet(); }
+        else log(nameOf(i) + ' earns a power-up.', 'sys');
+        renderCards(); setInputState(); break;
+      }
+      case 'hint': if (i === me) gotHint(e.hint); else log(nameOf(i) + ' used a hint.', 'sys'); break;
+      case 'pick': if (i === me) showPick(e.options); else { setHolderLine(nameOf(i) + ' is picking the next category'); log(nameOf(i) + ' is picking the next category.', 'sys'); } break;
+      case 'picked': {
+        clearChoices();
+        log(nameOf(i) + ' picked the next category: ' + e.name + ' (' + DATA.SPORTS[e.sport].name + ')', 'rare');
+        scene.say(i, 'Next: ' + e.name, 'rare', 1.8); audio.ratchet();
+        setHolderLine(isLocal(st.holder) ? yourBall(st.holder) : nameOf(st.holder) + ' has it', isLocal(st.holder));
+        renderCards(); setInputState(); break;
+      }
       case 'dummyEarned': if (i === me) { log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); } break;
       case 'dummy': scene.say(i, 'Dummy!', 'rare', 1.2); scene.react(i, 'cheer'); log(nameOf(i) + ': dummy. It runs on to ' + nameOf(e.to) + '.', 'sys'); break;
       case 'var': log((i === me ? 'VAR' : nameOf(i) + '\u2019s VAR') + ': overturned.' + (i === me ? ' Added to the check list.' : ''), 'sys'); if (i === me && e.record) saveVar(e.record); break;
@@ -214,6 +234,7 @@
         break;
       }
       case 'pass': {
+        if (choices.dataset.kind === 'power') clearChoices();
         clearChoices(); scene.highlight = null;
         scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
         setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + nameOf(e.to), isLocal(e.to));
@@ -266,6 +287,8 @@
     else if (e.type === 'nutmeg') { audio.rare(); showNutmeg(e.options); }
     else if (e.type === 'reject') varBtn.hidden = !e.canVar;
     else if (e.type === 'dummyEarned') { log(nameOf(seat) + ' has earned a Dummy.', 'sys'); audio.ratchet(); }
+    else if (e.type === 'hint') gotHint(e.hint);
+    else if (e.type === 'pick') showPick(e.options);
     else if (e.type === 'var' && e.record) saveVar(e.record);
     setInputState();
   }
@@ -397,8 +420,33 @@
     scene.highlight = options;
     setHolderLine((party ? nameOf(actor()) + ': nutmeg' : 'Nutmeg') + '. Pick a victim', true);
   }
+  /* power-up */
+  function showPowers() {
+    const mo = mineOf(actor());
+    choices.innerHTML = '<p>Power-up</p>'; choices.dataset.kind = 'power';
+    choices.appendChild(mkBtn('Hint', () => { clearChoices(); act('usePower', 'hint'); }));
+    if (mo.canPick) choices.appendChild(mkBtn('Pick the next category', () => { clearChoices(); act('usePower', 'pick'); }));
+    choices.appendChild(mkBtn('Not now', clearChoices));
+    choices.hidden = false;
+  }
+  function gotHint(h) {
+    audio.rare();
+    log('Hint: ' + h, 'rare');
+    setInputState();
+  }
+  function showPick(options) {
+    choices.innerHTML = '<p>Pick the next category. The clock\u2019s stopped.</p>';
+    options.forEach((c, k) => {
+      const b = mkBtn('', () => { clearChoices(); act('choosePick', k); });
+      b.classList.add('pickCat');
+      b.innerHTML = '<small>' + esc(DATA.SPORTS[c.sport].name) + '</small>' + esc(c.title);
+      choices.appendChild(b);
+    });
+    choices.hidden = false;
+    setHolderLine((party ? nameOf(actor()) + ': p' : 'P') + 'ick the next category', true);
+  }
   function pickNutmeg(j) { clearChoices(); scene.highlight = null; act('chooseNutmeg', j); }
-  function clearChoices() { choices.hidden = true; choices.innerHTML = ''; }
+  function clearChoices() { choices.hidden = true; choices.innerHTML = ''; delete choices.dataset.kind; }
   function mkBtn(text, fn) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
     b.addEventListener('pointerdown', ev => ev.preventDefault()); // keep the keyboard open
@@ -407,16 +455,20 @@
   function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 
   /* ---------------- input ---------------- */
-  [goBtn, varBtn, dmyBtn].forEach(b => b.addEventListener('pointerdown', ev => ev.preventDefault()));
+  [goBtn, varBtn, dmyBtn, powBtn].forEach(b => b.addEventListener('pointerdown', ev => ev.preventDefault()));
   $('form').addEventListener('submit', ev => {
     ev.preventDefault();
-    if (!st || st.phase === 'ambiguous') return;
+    if (!st || st.phase === 'ambiguous' || st.phase === 'pick') return;
     if (st.phase === 'chance') { act('chanceTap'); return; }
     const v = input.value;
     if (!v.trim()) return;
     const r = act('submit', v);
     if (r.why === 'notyours') { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); }
     else if (!r.ok && r.why !== 'ambiguous') input.select();
+  });
+  powBtn.addEventListener('click', () => {
+    if (!st || st.phase !== 'live' || !isLocal(st.holder)) { log('Use it on your ball.', 'sys'); return; }
+    showPowers();
   });
   dmyBtn.addEventListener('click', () => { if (act('useDummy').ok) { input.value = ''; setInputState(); } });
   varBtn.addEventListener('click', () => { if (act('useVar').ok) { varBtn.hidden = true; input.value = ''; } });
@@ -500,14 +552,14 @@
     let h = 0, b = 0;
     const seats = [];
     for (let i = 0; i < n; i++) seats.push(humanAt.has(i) ? { kind: 'human', name: k > 1 ? (pick.names[h++] || 'Player ' + h) : 'You' } : { kind: 'bot', chId: pool[b++].id });
-    openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today) });
+    openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today), boost: !!pick.boost });
   }
 
   function openTable(cfg, saved) {
     audio.init(); audio.startCrowd();
     show(null);
     home = null;
-    logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true;
+    logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true; powBtn.hidden = true; $('hintLine').hidden = true;
     if (link) link.close();
     const room = host.open(cfg, saved);
     mode = room.cfg.mode; me = 0; tension = 0; shownT = 0;
@@ -518,7 +570,7 @@
       for (const i in locals) locals[i].link = R.localLink(room, +i, m => onLocal(+i, m));
     }
     locals[me] = { st: null };
-    link = R.localLink(room, me, m => { onMessage(m); if (m.state) locals[me].st = m.state; });     // sends a sync first, which sets up the table
+    link = R.localLink(room, me, m => { if (m.state) locals[me].st = m.state; onMessage(m); });   // store first, so buttons read the new state     // sends a sync first, which sets up the table
     locals[me].link = link;
     host.begin();
     if (saved) log('Carrying on where you left off.', 'sys');
@@ -597,7 +649,7 @@
     const seats = Math.min(MAX_P, Math.max(MIN_P, +p.seats || 6));
     const people = Math.min(seats, Math.max(1, +p.people || 1));
     const names = Array.isArray(p.names) ? p.names.slice(0, MAX_P).map(x => String(x).slice(0, 14)) : [];
-    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names };
+    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names, boost: !!p.boost };
   }
   let pick = null;
   function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
@@ -605,6 +657,7 @@
     pick = loadPick();
     if (asParty === true && pick.people < 2) { pick.people = 2; pick.seats = Math.max(pick.seats, 2); }
     if (asParty === false) pick.people = 1;
+    $('boostBox').checked = !!pick.boost;
     buildToybox(); refreshSetup(); show('setupScreen');
   }
   function buildNames() {
@@ -659,7 +712,8 @@
     $('needLine').classList.toggle('short', !enough);
     $('windBtn').disabled = !enough;
   }
-  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats, people: pick.people, names: pick.names.slice() }); }
+  $('boostBox').addEventListener('change', () => { pick.boost = $('boostBox').checked; savePick(); });
+  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats, people: pick.people, names: pick.names.slice(), boost: !!pick.boost }); }
   $('peopleMinus').addEventListener('click', () => { pick.people = Math.max(1, pick.people - 1); refreshSetup(); });
   $('peoplePlus').addEventListener('click', () => { pick.people = Math.min(pick.seats, pick.people + 1); refreshSetup(); });
   $('seatMinus').addEventListener('click', () => { pick.seats = Math.max(MIN_P, pick.seats - 1); refreshSetup(); });
