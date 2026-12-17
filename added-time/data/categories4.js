@@ -21,12 +21,12 @@
   {
     id: 'halftime', sport: 'nfl', kind: 'people', difficulty: 2, people: true,
     title: "Super Bowl halftime show headliners", hint: "Top billing, any year",
-    source: "Wikipedia: List of Super Bowl halftime shows (headliners)", checked: C,
+    source: "Wikipedia: List of Super Bowl halftime shows (headliners; guests left out; checked Dec 2026)", checked: C,
     answers: ["Michael Jackson|!big", "Beyonce|Beyoncé|!big", "Rihanna|!big", "Prince", "Madonna", "U2", "Paul McCartney", "The Rolling Stones|Rolling Stones",
       "Bruce Springsteen|The Boss", "The Who", "Tom Petty", "Bruno Mars", "Katy Perry", "Coldplay", "Lady Gaga", "Justin Timberlake", "Janet Jackson",
       "Shakira", "Jennifer Lopez|J.Lo", "The Weeknd", "Dr. Dre|Dr Dre", "Usher", "Kendrick Lamar", "Bad Bunny", "Black Eyed Peas", "Maroon 5", "Aerosmith",
-      "Diana Ross", "Gloria Estefan", "Stevie Wonder", "Shania Twain", "No Doubt", "Sting", "Christina Aguilera", "Britney Spears", "NSYNC|*NSYNC",
-      "Snoop Dogg", "Eminem", "Mary J. Blige", "Phil Collins", "Kid Rock", "Smokey Robinson", "Boyz II Men", "Missy Elliott"],
+      "Diana Ross", "Gloria Estefan", "Stevie Wonder", "Shania Twain", "No Doubt", "Christina Aguilera", "NSYNC|*NSYNC",
+      "Snoop Dogg", "Eminem", "Mary J. Blige", "Phil Collins", "Kid Rock", "Smokey Robinson", "Boyz II Men"],
     decoys: ["Taylor Swift|Never headlined.", "Adele|Never.", "Elton John|Never.", "Drake|Never."]
   },
   {
@@ -324,11 +324,11 @@
   {
     id: 'tag-teams', sport: 'wrestling', kind: 'teams', difficulty: 2,
     title: "Famous wrestling tag teams", hint: "Pairs, not stables",
-    source: "Wikipedia: List of professional wrestling tag teams (well-known teams)", checked: C,
+    source: "Wikipedia: each team's own article (described as a tag team), checked Dec 2026", checked: C,
     answers: ["The Hardy Boyz|Hardy Boyz|Hardys|!big", "The Dudley Boyz|Dudley Boyz|Dudleys|!big", "Legion of Doom|Road Warriors|LOD|!big", "Hart Foundation",
-      "The New Day|New Day", "The Usos|Usos", "Edge and Christian", "The Bushwhackers|Bushwhackers", "The Rockers|Rockers", "British Bulldogs", "Demolition",
+      "The Usos|Usos", "Edge and Christian", "The Bushwhackers|Bushwhackers", "The Rockers|Rockers", "British Bulldogs", "Demolition",
       "Natural Disasters", "Headshrinkers", "Nasty Boys", "Steiner Brothers|Steiners", "The Outsiders", "New Age Outlaws", "Brothers of Destruction",
-      "APA|Acolytes", "Too Cool", "Money Inc", "Strike Force", "Killer Bees", "Brain Busters", "Rated-RKO", "MNM", "Team Hell No", "The Bar", "FTR|The Revival",
+      "APA|Acolytes", "Too Cool", "Money Inc", "Strike Force", "Killer Bees", "Brain Busters", "Rated-RKO", "Team Hell No", "The Bar", "FTR|The Revival",
       "Young Bucks", "Lucha Brothers|Lucha Bros", "Street Profits", "American Alpha", "The Good Brothers|Gallows and Anderson", "Cryme Tyme", "The Wild Samoans|!rare",
       "Powers of Pain|!rare", "Islanders|!rare"],
     decoys: ["The Shield|A trio.", "nWo|A stable.", "Evolution|A stable.", "The Four Horsemen|A stable."]

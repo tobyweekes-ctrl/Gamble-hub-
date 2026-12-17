@@ -222,6 +222,8 @@ was taken out:
 - Confirmed in full, no change: 500 Test wickets, US Open women's champions, PGA and Open champions (every year), WWE
   Champions, British Olympic athletics champions (each athlete's own article), British Winter Olympic champions including
   both curling line-ups.
+- **Halftime headliners**: dropped Sting, Britney Spears and Missy Elliott (guests, not headliners). **Tag teams**: dropped
+  MNM (its article calls it a stable) and The New Day (a trio for most of its run).
 - Every sport still has at least 8 categories; none was removed whole.
 - Decoy reasons ("Lost the 1997 final" and so on) are still mine.
 
