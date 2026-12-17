@@ -42,7 +42,7 @@
   };
 
   /* ================= SCREEN ================= */
-  let link = null, st = null, me = 0, mode = 'daily', tension = 0, shownT = 0;
+  let link = null, st = null, me = 0, mode = 'daily', tension = 0, shownT = 0, heartAcc = 0;
   // Pass the phone: other people on this device, each with their own link and their own private messages.
   let locals = {}, party = false;
   const isLocal = i => !!locals[i];
@@ -226,6 +226,7 @@
           if (e.rare && e.streak > 1) { log('Deep cut \u00d7' + e.streak + ': +' + e.bonus, 'rare'); setTimeout(() => scene.say('ref', 'Deep cut \u00d7' + e.streak, 'line', 1.2), 300); }
         } else audio.knock(0.9 + Math.random() * 0.3);
         log(nameOf(i) + ': ' + e.name + (e.rare ? '  (rare)' : '') + (e.viaVar ? '  (VAR)' : ''), e.rare ? 'rare' : '');
+        if (e.rare) { scene.react(i, 'celebrate'); scene.crowdReact('rare', i); setTimeout(() => audio.cheer(), 150); }
         if (!isLocal(i) && Math.random() < 0.3) { const l = quip(i, 'pass'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.2), 1300); }
         break;
       }
@@ -257,6 +258,11 @@
         if (choices.dataset.kind === 'power') clearChoices();
         clearChoices(); scene.highlight = null;
         scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
+        if (e.close) {   // got rid of it with the whistle at the lips
+          scene.crowdReact('close', e.from); audio.gasp();
+          setTimeout(() => scene.say(e.from, ['Phew.', 'Close!', 'Too close.', 'Get in.'][Math.floor(Math.random() * 4)], 'line', 1.1), 250);
+          log('Close one from ' + (e.from === me && !party ? 'you' : st.seats[e.from].name) + '.', 'sys');
+        }
         setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + nameOf(e.to), isLocal(e.to));
         setInputState();
         break;
@@ -268,6 +274,7 @@
         const red = e.red;
         audio.whistle(); setTimeout(() => (red ? audio.groan() : audio.cheer()), 250);
         scene.whistle(i, red ? 'red' : 'yellow', e.exit, () => {});
+        if (red && !e.chance) { scene.crowdReact('red', i); setTimeout(() => audio.jeer(), 700); }
         if (e.chance) { setHolderLine('Red card: ' + nameOf(i) + '. Second chance!', isLocal(i)); log((i === me && !party ? 'You get' : nameOf(i) + ' gets') + ' a second chance.', 'sys'); scene.say('ref', 'One shot.', 'line', 1.2); renderCards(); setInputState(); break; }
         setHolderLine((red ? 'Red card: ' : 'Yellow card: ') + nameOf(i), isLocal(i));
         log('Whistle. ' + (i === me && !party ? 'You\u2019re' : nameOf(i) + '\u2019s') + (red ? ' sent off.' : ' booked.'), 'sys');
@@ -333,7 +340,7 @@
     $('chanceMsg').textContent = e.hit ? (e.kind === 'penalty' ? 'Goal!' : e.kind === 'darts' ? 'Bang on!' : 'Potted!') + ' ' + who + ' stay' + (who === 'You' ? '' : 's') + ' on, on a yellow.' : 'Missed. Off ' + (who === 'You' ? 'you go' : 'they go') + '.';
     log(who + (e.hit ? ' took the second chance. Back on a yellow.' : ' missed the second chance.'), e.hit ? 'rare' : 'no');
     if (e.hit) { audio.cheer(); scene.figs[e.seat].cards = 1; scene.react(e.seat, 'cheer'); }
-    else { audio.groan(); if (e.exit) scene.startExit(e.seat, e.exit); }
+    else { audio.groan(); if (e.exit) scene.startExit(e.seat, e.exit); scene.crowdReact('red', e.seat); setTimeout(() => audio.jeer(), 300); }
     drawChance();
     setTimeout(() => { $('chanceBox').hidden = true; chance = null; renderCards(); }, 1300);
   }
@@ -854,6 +861,8 @@
       if (st && (st.phase === 'live' || st.phase === 'ambiguous')) {
         tickAcc += dt; const iv = 0.55 - 0.4 * shownT;
         if (tickAcc >= iv) { tickAcc = 0; audio.tick(shownT); }
+        // and late on, a heartbeat under it
+        if (shownT > 0.55) { heartAcc += dt; if (heartAcc >= 1.0 - 0.45 * shownT) { heartAcc = 0; audio.heart(shownT); } } else heartAcc = 0;
       }
     }
     if (home && !$('titleScreen').hidden) {

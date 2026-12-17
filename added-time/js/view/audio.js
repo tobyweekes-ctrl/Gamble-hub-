@@ -67,6 +67,9 @@
     good() { tone(660, 0.07, 'triangle', 0.15); tone(990, 0.09, 'triangle', 0.12, now() + 0.06); },
     rare() { [660, 830, 990, 1320].forEach((f, i) => tone(f, 0.12, 'triangle', 0.14, now() + i * 0.06)); },
     cheer() { if (!ctx) return; const t = now(); noise(1.4, 'bandpass', 900, 0.6, 0.35, t); noise(1.0, 'bandpass', 1800, 0.8, 0.15, t + 0.1); },
+    gasp() { if (!ctx) return; const t = now(); noise(0.5, 'bandpass', 1400, 1.2, 0.28, t); noise(0.4, 'bandpass', 700, 1, 0.18, t + 0.05); },
+    heart(strength) { if (!ctx) return; const t = now(), v = 0.25 + 0.35 * (strength || 0); tone(55, 0.12, 'sine', v, t, 40); tone(52, 0.12, 'sine', v * 0.7, t + 0.17, 38); },
+    jeer() { if (!ctx) return; const t = now(); noise(1.1, 'lowpass', 380, 1, 0.32, t); for (let k = 0; k < 3; k++) noise(0.18, 'bandpass', 900, 2, 0.2, t + 0.25 + k * 0.32); },
     groan() { if (!ctx) return; noise(0.9, 'lowpass', 500, 1, 0.3); tone(180, 0.9, 'sawtooth', 0.03, null, 120); }
   };
   function knockLow() { tone(110, 0.1, 'sine', 0.3); noise(0.03, 'bandpass', 900, 3, 0.3); }

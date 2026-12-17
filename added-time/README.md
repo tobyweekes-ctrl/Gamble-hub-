@@ -106,6 +106,25 @@ same categories for everyone.
   They are never given the time left. Tension effects (rattle, sweat, the ref raising his whistle) are driven by the real clock
   but only the view sees them.
 
+## Polish round (before online)
+
+- Screens: home leads with Today's game and Party; Practice, the second chance and How it works sit in one row.
+  Set-up keeps the category count and Wind it up pinned at the bottom. Every sport icon sits on a dark wooden token.
+- Table: a running order strip across the top (who has it, who's next, then the rest in the order the ball goes),
+  extra rows of crowd fill a tall phone, and name plates never drop below about 10 px on screen (12.5 px for the
+  holder and whoever is next, who also gets a red "next" tab). Plates are drawn over the figures.
+- Looks: each person picks hair, hat, kit, colour and skin on the set-up screen (saved on the phone). The room keeps
+  a look as five small numbers and drops anything else.
+- Names: no two players at a table share a name. Set-up blocks a clash; a computer player never shares a person's
+  name; and the room numbers any clash that gets through ("Sam", "Sam 2").
+- Characters: each has their own panic (Reg paces, Dilys fans herself, Baz windmills, Yuki shrinks...), celebration
+  (Reg bows, Kev beats his chest, Gordon jigs...) and exit (Mo spins out, Pam and Gordon sulk off...).
+- Crowd and referee: a Mexican wave and a nod for a rare answer; a gasp and the whistle lowered for a near miss (a
+  pass with under a second left, never for a Dummy, which doesn't top the clock up); jeers, boards and a pointing
+  referee for a red card.
+- Tension now grows with how long the current period has run, not with the time left, so nothing on screen (rattle,
+  sweat, the lights going down around the holder, the heartbeat, the throbbing name plate) can give the clock away.
+
 ## Daily schedule
 
 `#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,

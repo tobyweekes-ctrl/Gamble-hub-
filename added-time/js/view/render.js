@@ -12,6 +12,8 @@
   // Seats go round the table clockwise from the viewer, who always sits at the front (90 degrees).
   function seatAngle(rel, n) { return (90 + rel * 360 / n) * Math.PI / 180; }
   // Painted colours for people at the table who aren't the viewer (bobble hat and scarf in their colour).
+  const HUMAN_STYLES = [{ panic: 'shake', celebrate: 'pump' }, { panic: 'clutch', celebrate: 'jump' }, { panic: 'wipe', celebrate: 'wave' },
+    { panic: 'pace', celebrate: 'chest' }, { panic: 'fan', celebrate: 'clap' }, { panic: 'bounce', celebrate: 'spin' }];
   const PUNTER_COLS = ['#3e5b7a', '#a8342b', '#2f4a3c', '#d6a93a', '#6a3b5c', '#7a4527', '#24384a', '#5d6b3a', '#b8862f', '#5a2f4a'];
   function useLayout(L) { H = L.H; CY = L.CY; RY = L.RY; SEAT_RY = L.SEAT_RY; FIG = L.FIG; REF_POS.y = L.REFY; }
 
@@ -66,6 +68,9 @@
           const col = PUNTER_COLS[i % PUNTER_COLS.length];
           spec = { id: 'punter' + i, name: p.name || 'Player ' + (i + 1), look: 'punter', paint: { body: '#d8c8a5', trim: col, skin: ['#e2b48f', '#c98f68', '#8d5a3b', '#f0c9a8'][i % 4], hair: '#3a2c20', base: col, accent: col } };
         }
+        // how they panic, celebrate and leave: a character's own, a person gets one by seat
+        const cs = p.ch ? p.ch.style : (p.look && CHARS[p.look] && !p.custom && i !== me ? CHARS[p.look].style : null);
+        spec.style = cs || HUMAN_STYLES[i % HUMAN_STYLES.length];
         const f = new Figure(spec); f.seat = i; f.away = p.status === 'away'; return f;
       });
       this.vacant = new Set();
@@ -144,7 +149,27 @@
 
     say(i, text, kind, life) { const f = i === 'ref' ? this.ref : this.figs[i]; if (f) f.say(text, kind, life); }
     think(i, on) { const f = this.figs[i]; if (f) f.think(on); }
-    react(i, what) { const f = this.figs[i]; if (!f) return; if (what === 'wrong') f.wrong(); else if (what === 'cheer') f.cheer(); else if (what === 'jolt') f.jolt(); }
+    react(i, what) { const f = this.figs[i]; if (!f) return; if (what === 'wrong') f.wrong(); else if (what === 'cheer') f.cheer(); else if (what === 'celebrate') f.celebrate(); else if (what === 'jolt') f.jolt(); }
+
+    /* ---------- the crowd and the referee ---------- */
+    crowdReact(kind, seat) {
+      if (this.reduced) return;
+      const ref = this.ref;
+      if (kind === 'rare') {             // a Mexican wave, and a nod from the man in black
+        this.wave = { t: 0, dir: Math.random() < 0.5 ? 1 : -1 };
+        ref.after(0.2, () => { ref.head.kick(9); ref.armL.t = 1.6; }); ref.after(0.45, () => ref.head.kick(9)); ref.after(1.1, () => { ref.armL.t = 0.35; });
+      } else if (kind === 'close') {     // a gasp, and the whistle comes back down
+        this.gasp = 0.7;
+        ref.armR.t = -0.35; ref.head.kick(-10); ref.setMood('sad', 0.9);
+        const f = this.figs[seat]; if (f && !f.out) { f.armR.t = -2.6; f.after(0.5, () => { f.armR.t = -0.35; }); }
+      } else if (kind === 'red') {       // jeers, boards up, and a long pointing arm
+        this.crowdJump = 1.6;
+        this.boards = { t: 0, text: ['OFF!', 'OFF!', 'TA-RA!', 'OFF!'][Math.floor(Math.random() * 4)], who: [0, 0, 0].map(() => Math.floor(Math.random() * 40)) };
+        const P = this.seatPos(seat);
+        ref.after(1.15, () => { ref.armR.t = -1.6; ref.armL.t = P.x < REF_POS.x ? 1.7 : 0.35; ref.setMood('shout', 0.8); });
+        ref.after(2.0, () => { ref.armR.t = -0.35; ref.armL.t = 0.35; });
+      }
+    }
 
     whistle(i, card, exit, onExitStart) {
       useLayout(this.L);
@@ -219,6 +244,9 @@
       this.figs.forEach((f, i) => { if (f.exit) this.updateExit(f, i, dt); });
       if (this.dirFlash > 0) this.dirFlash -= dt;
       if (this.crowdJump > 0) this.crowdJump -= dt;
+      if (this.wave) { this.wave.t += dt; if (this.wave.t > 1.8) this.wave = null; }
+      if (this.gasp > 0) this.gasp -= dt;
+      if (this.boards) { this.boards.t += dt; if (this.boards.t > 2.2) this.boards = null; }
       this.draw();
     }
 
@@ -254,6 +282,21 @@
           if (t > 0.5) { if (!e.s1) { e.s1 = 1; this.onSfx && this.onSfx('clank'); } const u = t - 0.5; e.dy = -Math.pow(u, 1.6) * 420; e.rot = Math.sin(t * 9) * 0.25; }
           if (t > 1.45) f.hidden = true;
           break;
+        case 'sulk': {                 // head down, trudges to the edge and steps off
+          const side = P.x < CX ? -1 : 1;
+          if (t < 0.3) { f.head.t = 6; f.setMood('sad', 3); }
+          else if (t < 1.05) { const u = t - 0.3; e.dx = side * u * 85; e.dy = -Math.abs(Math.sin(u * 14)) * 3; e.rot = side * 0.08 + Math.sin(u * 14) * 0.05; if (!e.s1) { e.s1 = 1; this.onSfx && this.onSfx('knock'); } }
+          else { const u = t - 1.05; e.dx = side * (64 + u * 60); e.drop = u * u * 900; e.rot = side * u * 3; }
+          if (t > 1.45) { f.hidden = true; f.head.t = 0; }
+          break;
+        }
+        case 'spinout': {              // spins like a top and skids off the table
+          const side = P.x < CX ? -1 : 1;
+          if (t < 0.25) { e.rot = Math.sin(t * 40) * 0.1; }
+          else { const u = t - 0.25; if (!e.s1) { e.s1 = 1; this.onSfx && this.onSfx('clank'); } e.rot = side * u * u * 40; e.dx = side * u * u * 380; e.dy = -Math.sin(Math.min(1, u * 1.4) * Math.PI) * 18; }
+          if (t > 1.35) f.hidden = true;
+          break;
+        }
         case 'topple': {
           const side = P.x < CX ? -1 : 1;
           if (t < 0.5) { e.rot = Math.sin(t * 26) * 0.18 * t * 2; }
@@ -298,6 +341,7 @@
       // draw figures far to near
       const order = this.figs.map((f, i) => i).sort((a, b) => this.seatPos(a).y - this.seatPos(b).y);
       for (const i of order) this.drawFigure(c, i);
+      this.drawSpotlight(c);
       for (const i of order) this.drawNamePlate(c, i);   // plates on top, so a crowded table can still be read
 
       this.drawBall(c);
@@ -463,12 +507,28 @@
       for (const p of this.crowd) {
         if (p.row < -extra) continue;
         const y = top + p.row * rowH * (p.row < 0 ? 0.85 : 1) + rowH - 6;
-        const bob = this.reduced ? 0 : Math.abs(Math.sin(t * (p.sp + ten * 6) + p.ph)) * (1 + ten * 3) + jump * 10 * Math.abs(Math.sin(p.ph + t * 9));
+        let bob = this.reduced ? 0 : Math.abs(Math.sin(t * (p.sp + ten * 6) + p.ph)) * (1 + ten * 3) + jump * 10 * Math.abs(Math.sin(p.ph + t * 9));
+        if (this.wave) { const at = this.wave.dir > 0 ? p.x / W : 1 - p.x / W, d = this.wave.t * 0.9 - at; if (d > 0 && d < 0.22) bob += Math.sin(d / 0.22 * Math.PI) * 12; }
+        if (this.gasp > 0) bob += Math.min(1, this.gasp * 3) * 4;   // everyone up off their seat
         const s = 0.62 + p.row * 0.06;
         const spr = this.spectator(p, s);
         c.drawImage(spr, p.x - 9 * s, y - bob - 31 * s, 18 * s, 32 * s);
       }
       c.fillStyle = 'rgba(30,20,12,.3)'; c.fillRect(0, top - 30 - extra * rowH * 0.85, W, bottom - top + 32 + extra * rowH * 0.85);
+      // boards held up in the front rows after a red card
+      if (this.boards) {
+        const b = this.boards, up = Math.min(1, b.t * 5) * (b.t > 1.8 ? Math.max(0, 1 - (b.t - 1.8) * 3) : 1);
+        const front = this.crowd.filter(q => q.row >= 1);
+        c.font = '12px "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        b.who.forEach((k, j) => {
+          const q = front[k % front.length]; if (!q) return;
+          const x = q.x, y = top + q.row * rowH - 18 * up - Math.abs(Math.sin(t * 8 + j)) * 3;
+          c.save(); c.translate(x, y); c.rotate((j - 1) * 0.12);
+          const bw = c.measureText(b.text).width / 2 + 6; c.fillStyle = '#efe3c6'; c.fillRect(-bw, -8, bw * 2, 16); c.strokeStyle = INK; c.lineWidth = 1.2; c.strokeRect(-bw, -8, bw * 2, 16);
+          c.fillStyle = '#a8342b'; c.fillText(b.text, 0, 1); c.fillStyle = '#7a4527'; c.fillRect(-1, 8, 2, 10);
+          c.restore();
+        });
+      }
       // the far rows sit in the gloom
       if (extra) { const gy = top - extra * rowH * 0.85 - 10, gr = c.createLinearGradient(0, gy, 0, top + 6); gr.addColorStop(0, 'rgba(26,18,12,.75)'); gr.addColorStop(1, 'rgba(26,18,12,0)'); c.fillStyle = gr; c.fillRect(0, gy, W, top + 6 - gy); }
     }
@@ -537,6 +597,16 @@
       for (const s of [-1, 1]) { c.beginPath(); c.moveTo(x + s * 4, y - 6); c.quadraticCurveTo(x + s * (14 - closed * 5), y + 2, x + s * (8 - closed * 3), y + 12); c.stroke(); }
     }
 
+    /* The lights go down on everyone but whoever's holding it, a little more the longer it goes on. */
+    drawSpotlight(c) {
+      const k = this.reduced ? 0.6 : 1, a = Math.max(0, (this.tension - 0.3) / 0.7) * 0.5 * k;
+      if (a < 0.01 || this.holder < 0) return;
+      const p = this.seatPos(this.holder), x0 = -this.ox / this.k, y0 = -this.oy / this.k, w = this.cw / this.k, h = this.ch / this.k;
+      const g = c.createRadialGradient(p.x, p.y - 30 * p.s, 22 * p.s, p.x, p.y - 30 * p.s, 150);
+      g.addColorStop(0, 'rgba(14,9,5,0)'); g.addColorStop(1, 'rgba(14,9,5,' + a.toFixed(3) + ')');
+      c.fillStyle = g; c.fillRect(x0, y0, w, h);
+    }
+
     drawNamePlate(c, i) {
       const f = this.figs[i]; if (f.hidden || f.exit) return;
       const p = this.seatPos(i);
@@ -545,7 +615,9 @@
       if (n > 6 && name.length > 9) name = name.slice(0, 8) + '\u2026';
       // never smaller than about 10 px on screen; the holder and whoever is next a size up
       const minPx = has || next ? 12.5 : 10;
-      const fs = Math.max(8.5 * p.s, minPx / this.k), hgt = fs * 1.3;
+      // the holder's plate throbs as it gets tense
+      const pulse = has && !this.reduced ? 1 + Math.max(0, this.tension - 0.4) * 0.12 * (0.5 + 0.5 * Math.sin(this.time * (5 + this.tension * 9))) : 1;
+      const fs = Math.max(8.5 * p.s, minPx / this.k) * pulse, hgt = fs * 1.3;
       c.font = `${Math.round(fs * 10) / 10}px "Alfa Slab One", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = c.measureText(name).width + fs;
       const y = p.y + 12 * p.s + (hgt - 11 * p.s) * 0.4;

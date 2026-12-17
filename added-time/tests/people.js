@@ -73,7 +73,9 @@ class Person {
     let act = null;
     if (st.mine.power && st.phase === 'live' && st.holder === this.seat) {
       if (!avail.length) { this.plan = { at: this.room.step + Math.round(t * 15), act: ['usePower', 'hint'] }; return; }
-      if (st.mine.canPick && this.r() < 0.5) this.link.act('usePower', 'pick');
+      const u = this.r();
+      if (st.mine.canPick && u < 0.45) this.link.act('usePower', 'pick');
+      else if (u < 0.75) { this.plan = { at: this.room.step + Math.round(t * 10), act: ['usePower', 'hint'] }; return; }
     }
     if (avail.length) act = ['submit', avail[Math.floor(this.r() * avail.length)]];
     else if (st.mine.dummies) act = ['useDummy'];

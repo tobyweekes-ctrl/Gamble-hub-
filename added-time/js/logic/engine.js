@@ -36,7 +36,7 @@
   };
   const TYPE_NAMES = { classic: 'Classic', nobig: 'No Big Ones', switch: 'Switch', quick: 'Quick Feet' };
   const MIN_SEATS = 2, MAX_SEATS = 10;
-  const EXITS = ['trapdoor', 'hook', 'spring', 'flip', 'claw', 'topple'];
+  const EXITS = ['trapdoor', 'hook', 'spring', 'flip', 'claw', 'topple', 'sulk', 'spinout'];
 
   /* Categories a full game needs without repeating one: every whistle ends a round, and a table of n
      can see up to 2(n-1)+1 whistles. Two spare for rounds that run dry without a whistle. */
@@ -148,7 +148,7 @@
     startPeriod() {
       const cfg = TIMER[this.round.type];
       this.timeLeft = cfg.min + this.r() * (cfg.max - cfg.min);
-      this.periodPasses = 0;
+      this.periodPasses = 0; this.periodT = 0;
       this.phase = 'live';
       this.emit('kickoff', { seat: this.holder });
       this.beginTurn();
@@ -179,15 +179,17 @@
     }
 
     /* Tension 0..1 for the view only (rattles, sweat, whistle rising). Never given to the AI. */
+    /* Tension 0..1 for the view only (rattles, sweat, the lights going down). It grows with how long this period
+       has run, never with the time left, so nothing on screen can tell anyone when the whistle will go. */
     tension() {
       if (this.phase !== 'live' && this.phase !== 'ambiguous') return 0;
-      return Math.max(0, Math.min(1, 1 - this.timeLeft / 6));
+      return Math.max(0, Math.min(1, 1 - Math.exp(-Math.max(0, (this.periodT || 0) - 2) / 8)));
     }
 
     tick(dt) {
       if (this.phase === 'idle' || this.phase === 'over') return;
       if (this.phase === 'live' || this.phase === 'ambiguous') {
-        this.timeLeft -= dt; this.turnTime += dt;
+        this.timeLeft -= dt; this.turnTime += dt; this.periodT = (this.periodT || 0) + dt;
         if (this.timeLeft <= 0) { this.whistle(); return; }
         while (this.phase === 'live' && this.plan.length && this.plan[0].t <= this.turnTime) this.aiStep(this.plan.shift());
         return;
@@ -407,10 +409,13 @@
       // passes can't hold the whistle off for ever.
       const cfg = TIMER[this.round.type];
       const floor = Math.max(cfg.minFloor, cfg.floor - this.periodPasses / 3);
-      if (!dummy && this.timeLeft < floor) this.timeLeft = floor;
       const from = this.holder;
+      // a near miss: passed with under a second on the clock. Said after the fact, and the clock has just been topped up.
+      // (never for a dummy: the clock isn't topped up, so it would tell the next person they're nearly out of time)
+      const close = !dummy && this.timeLeft < 1;
+      if (!dummy && this.timeLeft < floor) this.timeLeft = floor;
       this.phase = 'flight'; this.wait = T.flight; this.nextHolder = j; this.plan = [];
-      this.emit('pass', { seat: from, from, to: j, nutmeg: !!nutmeg, dummy: !!dummy, sport: this.round.cat.sport, duration: T.flight });
+      this.emit('pass', { seat: from, from, to: j, nutmeg: !!nutmeg, dummy: !!dummy, sport: this.round.cat.sport, duration: T.flight, close });
     }
 
     land() {
@@ -449,9 +454,11 @@
     sendOff(i) {
       const s = this.seats[i];
       s.out = true; this.outOrder.push(i);
+      // a computer player always leaves their own way; anyone else gets one not seen yet this game
+      const own = s.kind === 'bot' && s.ch && s.ch.style && EXITS.includes(s.ch.style.exit) ? s.ch.style.exit : null;
       const left = EXITS.filter(x => !this.exitsUsed.includes(x));
       const pool = left.length ? left : EXITS;
-      const exit = pool[Math.floor(this.r() * pool.length)];
+      const exit = own || pool[Math.floor(this.r() * pool.length)];
       this.exitsUsed.push(exit);
       return exit;
     }

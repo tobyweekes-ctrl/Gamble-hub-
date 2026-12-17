@@ -95,6 +95,45 @@
     wrong() { const m = REDUCED ? 0.3 : 1; this.head.kick(7 * m); this.after(0.12, () => this.head.kick(-12 * m)); this.after(0.26, () => this.head.kick(8 * m)); this.squash.kick(3 * m); this.setMood('sad', 1.2); }
     cheer() { const m = REDUCED ? 0.3 : 1; this.hop.kick(90 * m); this.squash.kick(-5 * m); this.armL.t = 2.6; this.armR.t = -2.6; this.after(0.7, () => { this.armL.t = 0.35; this.armR.t = -0.35; }); this.setMood('happy', 1.5); }
     jolt() { const m = REDUCED ? 0.3 : 1; this.hop.kick(70 * m); this.squash.kick(-6 * m); this.head.kick(9 * m); this.setMood('sad', 2.5); }
+    /* A deep cut: each character celebrates their own way. */
+    celebrate() {
+      const st = (this.spec.style && this.spec.style.celebrate) || 'jump', m = REDUCED ? 0.3 : 1;
+      this.setMood('happy', 1.9); this.panicking = false;
+      const rest = (d) => this.after(d, () => { this.armL.t = 0.35; this.armR.t = -0.35; this.lean.t = 0; this.squash.t = 0; });
+      switch (st) {
+        case 'bow': this.armR.t = -1.2; this.lean.t = 0.55 * m; this.after(0.55, () => { this.lean.t = 0; this.hop.kick(30 * m); this.armR.t = -2.4; }); rest(1.1); break;
+        case 'clap': for (let k = 0; k < 5; k++) { this.after(k * 0.17, () => { this.armL.t = 1.7; this.armR.t = -1.7; }); this.after(k * 0.17 + 0.08, () => { this.armL.t = 0.9; this.armR.t = -0.9; }); } rest(0.95); break;
+        case 'chest': for (let k = 0; k < 3; k++) this.after(k * 0.24, () => { this.armL.t = 1.25; this.armR.t = -1.25; this.squash.kick(-7 * m); this.hop.kick(24 * m); this.after(0.1, () => { this.armL.t = 0.4; this.armR.t = -0.4; }); }); this.after(0.75, () => { this.armL.t = 2.8; this.armR.t = -2.8; }); rest(1.3); break;
+        case 'pump': for (let k = 0; k < 3; k++) { this.after(k * 0.22, () => { this.armR.t = -2.9; this.hop.kick(30 * m); }); this.after(k * 0.22 + 0.11, () => { this.armR.t = -1.4; }); } rest(0.8); break;
+        case 'wave': this.armL.t = 2.7; this.armR.t = -2.7; for (let k = 0; k < 5; k++) this.after(k * 0.18, () => this.lean.kick((k % 2 ? 4 : -4) * m)); rest(1.0); break;
+        case 'spin': for (let k = 0; k < 6; k++) this.after(k * 0.09, () => { this.head.kick((k % 2 ? 12 : -12) * m); this.lean.kick((k % 2 ? 3 : -3) * m); this.hop.kick(14 * m); }); this.armL.t = 1.8; this.armR.t = -1.8; rest(0.8); break;
+        default: for (let k = 0; k < 3; k++) this.after(k * 0.26, () => { this.hop.kick(75 * m); this.squash.kick(-5 * m); }); this.armL.t = 2.6; this.armR.t = -2.6; rest(0.85);
+      }
+    }
+
+    /* Holding it late: each character panics their own way. p is 0..1 how bad it's got. */
+    panic(p) {
+      const st = (this.spec.style && this.spec.style.panic) || 'shake', t = this.time;
+      this.panicking = true;
+      switch (st) {
+        case 'pace': this.lean.t = Math.sin(t * 5) * 0.16 * p; break;
+        case 'fan': this.armR.t = -2.5 + Math.sin(t * 18) * 0.45; break;
+        case 'bounce': this.nextHopIn = Math.min(this.nextHopIn, 0.22); break;
+        case 'freeze': this.nextHopIn = 1; if (this.r() < 0.02 + p * 0.03) { this.head.kick((this.r() - 0.5) * 30); this.squash.kick(4); } break;
+        case 'clutch': this.armL.t = 2.9; this.armR.t = -2.9; this.lean.t = Math.sin(t * 3) * 0.06 * p; break;
+        case 'shake': this.head.kick((this.r() - 0.5) * 14 * p); this.lean.kick((this.r() - 0.5) * 1.2 * p); break;
+        case 'pearls': this.armL.t = 1.85; this.head.kick((this.r() - 0.5) * 5 * p); break;
+        case 'windmill': this.armL.t = Math.sin(t * 11) * 2.6; this.armR.t = Math.cos(t * 11) * -2.6; break;
+        case 'shrink': this.squash.t = 0.2 * p; this.head.t = 0; break;
+        case 'wipe': this.armR.t = -2.65 + Math.sin(t * 7) * 0.3; break;
+      }
+    }
+    calm() {
+      if (!this.panicking) return;
+      this.panicking = false;
+      this.lean.t = 0; this.squash.t = 0; if (this.mood !== 'think') { this.armL.t = 0.35; this.armR.t = -0.35; }
+    }
+
     nudge(strength) { if (REDUCED) return; this.hop.kick(strength * (20 + this.r() * 25)); this.lean.kick((this.r() - 0.5) * strength * 3); this.head.kick((this.r() - 0.5) * strength * 3); }
     think(on) { if (on) { this.armR.t = -2.2; this.setMood('think', 99); } else { if (this.armR.t < -1.5) this.armR.t = -0.35; if (this.mood === 'think') this.setMood('idle', 0); } }
     setMood(m, dur) { this.mood = m; this.moodT = dur; }
@@ -114,6 +153,9 @@
       }
       if (this.moodT > 0) { this.moodT -= dt; if (this.moodT <= 0 && this.mood !== 'think') this.mood = 'idle'; }
       this.blink -= dt; if (this.blink < -0.12) { this.nextBlink -= dt; if (this.nextBlink < 0) { this.blink = 0.12; this.nextBlink = 1.5 + this.r() * 3.5; } }
+      // panic, each to their own
+      if (this.holding && tension > 0.45 && !REDUCED && !this.out && this.mood !== 'happy') this.panic((tension - 0.45) / 0.55);
+      else this.calm();
       // sweat
       if (this.holding && tension > 0.35 && !REDUCED && this.r() < dt * (2 + tension * 10)) {
         const s = this.r() < 0.5 ? -1 : 1;

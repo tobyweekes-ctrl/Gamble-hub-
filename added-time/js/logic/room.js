@@ -18,7 +18,7 @@
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',
     'score', 'bonus', 'streak', 'dir', 'stage', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
-    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at', 'pickedBy'];
+    'chance', 'kind', 'period', 'phase0', 'centre', 'width', 'limit', 'lead', 'hit', 'at', 'pickedBy', 'close'];
 
   /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
      env holds what the server has loaded: {data, characters, sub}. */

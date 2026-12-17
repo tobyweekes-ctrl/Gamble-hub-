@@ -14,7 +14,9 @@
         f1: 0.5, winter: 0.35, sumo: 0.2, strongman: 0.45, wrestling: 0.5, nfl: 0.15, nba: 0.12, ufc: 0.12, _: 0.4 },
       speed: 3.6, nerves: 0.15, blunder: 0.07, memory: 0.8,
       paint: { body: '#5d6b3a', trim: '#8a5a2b', skin: '#e2b48f', hair: '#e8e4d8', base: '#6b2f23', accent: '#c9a13b' },
-      look: 'grandad'
+      look: 'grandad',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'pace', celebrate: 'bow', exit: 'topple' }
     },
     {
       id: 'dilys', name: 'Dilys', full: 'Dr Dilys Marsh',
@@ -24,7 +26,9 @@
         sumo: 0.6, boxing: 0.6, oddball: 0.7, nba: 0.5, ufc: 0.4, nfl: 0.3, strongman: 0.3, wrestling: 0.2, _: 0.6 },
       speed: 2.2, nerves: 1.0, blunder: 0.06, memory: 0.95,
       paint: { body: '#7b2d2a', trim: '#d9c9a3', skin: '#f0c9a8', hair: '#3b2a1e', base: '#24384a', accent: '#d9c9a3' },
-      look: 'prof'
+      look: 'prof',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'fan', celebrate: 'clap', exit: 'hook' }
     },
     {
       id: 'kev', name: 'Kev', full: 'Kev "Tank" Doyle',
@@ -34,7 +38,9 @@
         cricket: 0.3, snooker: 0.3, athletics: 0.45, oddball: 0.5, tennis: 0.2, golf: 0.15, winter: 0.15, _: 0.4 },
       speed: 1.85, nerves: 0.3, blunder: 0.22, memory: 0.6,
       paint: { body: '#b8862f', trim: '#2b2b2b', skin: '#c98f68', hair: '#2b1d14', base: '#3e4a2e', accent: '#a3302b' },
-      look: 'kev'
+      look: 'kev',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'bounce', celebrate: 'chest', exit: 'spring' }
     },
     {
       id: 'nadia', name: 'Nadia', full: 'Nadia "Lag" Kowal',
@@ -44,7 +50,9 @@
         boxing: 0.5, sumo: 0.45, strongman: 0.35, rugby: 0.3, oddball: 0.35, golf: 0.15, darts: 0.2, snooker: 0.12, cricket: 0.08, _: 0.4 },
       speed: 1.9, nerves: 0.45, blunder: 0.12, memory: 0.85,
       paint: { body: '#2f5e4e', trim: '#e3d3b0', skin: '#e9c4a0', hair: '#b3462e', base: '#5a2f4a', accent: '#e3d3b0' },
-      look: 'nadia'
+      look: 'nadia',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'freeze', celebrate: 'pump', exit: 'flip' }
     },
     {
       id: 'thelma', name: 'Thelma', full: 'Thelma from the Feathers',
@@ -54,7 +62,9 @@
         winter: 0.45, sumo: 0.3, wrestling: 0.45, ufc: 0.3, nba: 0.2, f1: 0.25, nfl: 0.15, _: 0.45 },
       speed: 2.8, nerves: 0.35, blunder: 0.08, memory: 0.55,
       paint: { body: '#6a3b5c', trim: '#e8dcc0', skin: '#efc2a4', hair: '#c7b07a', base: '#2f4a3c', accent: '#d8b44a' },
-      look: 'thelma'
+      look: 'thelma',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'clutch', celebrate: 'wave', exit: 'claw' }
     },
     {
       id: 'mo', name: 'Mo', full: 'Mo from the cab rank',
@@ -64,7 +74,9 @@
         ufc: 0.55, wrestling: 0.45, oddball: 0.6, strongman: 0.4, nba: 0.3, nfl: 0.2, winter: 0.15, sumo: 0.15, _: 0.45 },
       speed: 2.0, nerves: 0.25, blunder: 0.14, memory: 0.7,
       paint: { body: '#3e5b7a', trim: '#d6a93a', skin: '#b67a52', hair: '#1f1813', base: '#7a4527', accent: '#d6a93a' },
-      look: 'mo'
+      look: 'mo',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'shake', celebrate: 'pump', exit: 'spinout' }
     },
     {
       id: 'pam', name: 'Pam', full: 'Auntie Pam, club secretary',
@@ -74,7 +86,9 @@
         darts: 0.45, boxing: 0.35, strongman: 0.3, sumo: 0.35, nfl: 0.25, nba: 0.2, wrestling: 0.12, ufc: 0.12, _: 0.5 },
       speed: 2.9, nerves: 0.6, blunder: 0.05, memory: 0.95,
       paint: { body: '#2f4a3c', trim: '#efe3c6', skin: '#efc6a8', hair: '#d8d2c4', base: '#a8342b', accent: '#efe3c6' },
-      look: 'pam'
+      look: 'pam',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'pearls', celebrate: 'clap', exit: 'sulk' }
     },
     {
       id: 'baz', name: 'Baz', full: 'Baz "The Bulldozer" Pike',
@@ -84,7 +98,9 @@
         oddball: 0.5, darts: 0.4, cricket: 0.3, f1: 0.35, winter: 0.3, snooker: 0.2, golf: 0.2, tennis: 0.2, _: 0.4 },
       speed: 2.3, nerves: 0.5, blunder: 0.16, memory: 0.65,
       paint: { body: '#a8342b', trim: '#efe3c6', skin: '#d9a47e', hair: '#5a3b22', base: '#25211d', accent: '#d6a93a' },
-      look: 'baz'
+      look: 'baz',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'windmill', celebrate: 'chest', exit: 'trapdoor' }
     },
     {
       id: 'yuki', name: 'Yuki', full: 'Yuki, on exchange',
@@ -94,7 +110,9 @@
         boxing: 0.45, nfl: 0.4, snooker: 0.35, strongman: 0.4, cricket: 0.25, rugby: 0.35, darts: 0.2, oddball: 0.12, _: 0.45 },
       speed: 2.4, nerves: 0.7, blunder: 0.04, memory: 0.98,
       paint: { body: '#efe3c6', trim: '#3e5b7a', skin: '#efcfae', hair: '#1f1813', base: '#3e5b7a', accent: '#a8342b' },
-      look: 'yuki'
+      look: 'yuki',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'shrink', celebrate: 'jump', exit: 'flip' }
     },
     {
       id: 'gordon', name: 'Gordon', full: 'Gordon "The Stats" Bell',
@@ -104,13 +122,15 @@
         rugby: 0.55, boxing: 0.5, ufc: 0.45, winter: 0.55, strongman: 0.3, oddball: 0.3, sumo: 0.25, wrestling: 0.2, _: 0.5 },
       speed: 3.1, nerves: 0.4, blunder: 0.06, memory: 0.99,
       paint: { body: '#7a4527', trim: '#e8dcc0', skin: '#e9bf9c', hair: '#8a8478', base: '#2f4a3c', accent: '#d6a93a' },
-      look: 'gordon'
+      look: 'gordon',
+      // how they panic holding it late, celebrate a deep cut, and leave when sent off
+      style: { panic: 'wipe', celebrate: 'spin', exit: 'sulk' }
     }
   ];
 
   /* Plays for a person who has dropped out, until they come back. Average at everything, on purpose. */
   const SUB = {
-    id: 'sub', name: 'Sub', full: 'The Sub', blurb: 'Warming up on the touchline since 1974.',
+    id: 'sub', name: 'Sub', full: 'The Sub', style: { panic: 'shake', celebrate: 'jump', exit: 'sulk' }, blurb: 'Warming up on the touchline since 1974.',
     knowledge: { _: 0.45 }, speed: 2.8, nerves: 0.4, blunder: 0.1, memory: 0.8,
     paint: { body: '#5a5248', trim: '#efe3c6', skin: '#e2b48f', hair: '#3a2c20', base: '#5a5248', accent: '#efe3c6' },
     look: 'punter'
