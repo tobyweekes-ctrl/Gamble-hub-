@@ -43,6 +43,11 @@
 
   /* ================= SCREEN ================= */
   let link = null, st = null, me = 0, mode = 'daily', tension = 0, shownT = 0;
+  // Pass the phone: other people on this device, each with their own link and their own private messages.
+  let locals = {}, party = false;
+  const isLocal = i => !!locals[i];
+  const actor = () => st && isLocal(st.holder) ? st.holder : me;       // whose hands the phone is in
+  const mineOf = i => (locals[i] && locals[i].st && locals[i].st.mine) || (st && st.mine) || {};
 
   /* ---------------- layout that survives the on-screen keyboard ---------------- */
   function fit() {
@@ -81,21 +86,22 @@
     [...logEl.children].forEach((el, i) => { if (i > 0) el.classList.add('old'); if (i > 1) el.remove(); });
   }
 
-  const nameOf = i => i === me ? 'You' : st.seats[i].name;
-  const possessive = i => i === me ? 'Your' : st.seats[i].name + '\u2019s';
+  const nameOf = i => i === me && !party ? 'You' : st.seats[i].name;
+  const possessive = i => i === me && !party ? 'Your' : st.seats[i].name + '\u2019s';
+  const yourBall = i => party ? st.seats[i].name + '\u2019s ball' : 'Your ball';
 
   function setHolderLine(text, you) { const el = $('holderLine'); el.textContent = text; el.classList.toggle('you', !!you); }
   function renderCards() {
-    const c = st.seats[me].cards;
+    const c = st.seats[actor()].cards;
     $('myCards').innerHTML = c ? '<i class="yellow"></i>' + (c > 1 ? '<i class="red"></i>' : '') : '';
   }
   function setInputState() {
-    const mine = st && st.phase === 'live' && st.holder === me;
+    const mine = st && st.phase === 'live' && isLocal(st.holder);
     goBtn.classList.toggle('idle', !mine);
-    dmyBtn.hidden = !st || !st.mine.dummies || st.phase === 'over';
+    dmyBtn.hidden = !st || !mineOf(actor()).dummies || st.phase === 'over';
     dmyBtn.classList.toggle('idle', !mine);
     input.classList.toggle('waiting', !mine);
-    input.placeholder = mine ? 'Your ball. Name one.' : st && st.phase === 'live' ? possessive(st.holder) + ' ball...' : 'Type ahead if you like';
+    input.placeholder = mine ? yourBall(st.holder) + '. Name one.' : st && st.phase === 'live' ? possessive(st.holder) + ' ball...' : 'Type ahead if you like';
   }
   function setLabel(rd, animate) {
     const cat = rd.cat;
@@ -115,12 +121,13 @@
 
   /* Put the table back exactly as the state says (after a refresh, or on joining). */
   function applySync() {
-    scene.setPlayers(st.seats.map(s => ({ name: s.name, look: s.look, kind: s.kind, status: s.status })), me);
+    scene.setPlayers(st.seats.map((s, i) => ({ name: s.name, look: s.look, kind: s.kind, status: s.status, local: isLocal(i) && i !== me })), me);
+    scene.meName = party ? st.seats[me].name : null;
     scene.reset();
     st.seats.forEach((s, i) => { const f = scene.figs[i]; f.cards = s.cards; if (s.out) { f.out = true; f.hidden = true; scene.vacant.add(i); } });
     if (st.round) { setLabel(st.round, false); scene.changeSport(st.round.cat.sport, true); }
     scene.setHolder(st.phase === 'live' || st.phase === 'ambiguous' ? st.holder : -1);
-    if (st.phase === 'live' || st.phase === 'ambiguous') setHolderLine(st.holder === me ? 'Your ball' : nameOf(st.holder) + ' has it', st.holder === me);
+    if (st.phase === 'live' || st.phase === 'ambiguous') setHolderLine(isLocal(st.holder) ? yourBall(st.holder) : nameOf(st.holder) + ' has it', isLocal(st.holder));
     scene.setDir(st.dir);
     $('score').textContent = st.seats[me].score;
     renderCards(); setInputState();
@@ -137,8 +144,9 @@
   }
 
   function act(action, ...args) {
-    if (!link) return { ok: false };
-    const r = link.act(action, ...args);
+    const l = locals[actor()] ? locals[actor()].link : link;
+    if (!l) return { ok: false };
+    const r = l.act(action, ...args);
     host.save();
     return r;
   }
@@ -161,7 +169,7 @@
       case 'restart': setHolderLine('Play on'); break;
       case 'turn': {
         scene.setHolder(i);
-        if (i === me) { setHolderLine('Your ball', true); if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) input.focus(); }
+        if (isLocal(i)) { setHolderLine(yourBall(i), true); renderCards(); $('score').textContent = st.seats[i].score; if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) input.focus(); }
         else setHolderLine(nameOf(i) + ' has it');
         varBtn.hidden = true;
         setInputState();
@@ -178,20 +186,20 @@
         scene.say(i, e.text, 'no', 1.8); scene.react(i, 'wrong'); audio.wrong();
         const reasonText = e.why === 'used' ? 'already had' : e.why === 'banned' ? 'banned this round' : (e.reason || 'not on the list');
         log(nameOf(i) + ': ' + e.text + ' \u2014 ' + reasonText, 'no');
-        if (i === me) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); varBtn.hidden = !e.canVar; }
+        if (isLocal(i)) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); if (i === me) varBtn.hidden = !e.canVar; }
         else if (Math.random() < 0.5) { const l = quip(i, 'wrong'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.4), 900); }
         break;
       }
-      case 'ambiguous': if (i === me) showAmbiguous(e.text, e.options); else scene.say(i, '?', 'think', 1.5); break;
+      case 'ambiguous': if (i === me) showAmbiguous(e.text, e.options); else if (!isLocal(i)) scene.say(i, '?', 'think', 1.5); break;
       case 'accept': {
         scene.think(i, false);
         scene.say(i, e.name, e.rare ? 'rare' : e.viaVar ? 'var' : 'ok', 1.9);
-        if (i === me) {
+        if (isLocal(i)) {
           input.value = ''; varBtn.hidden = true; $('score').textContent = e.score; audio[e.rare ? 'rare' : 'good']();
           if (e.rare && e.streak > 1) { log('Deep cut \u00d7' + e.streak + ': +' + e.bonus, 'rare'); setTimeout(() => scene.say('ref', 'Deep cut \u00d7' + e.streak, 'line', 1.2), 300); }
         } else audio.knock(0.9 + Math.random() * 0.3);
         log(nameOf(i) + ': ' + e.name + (e.rare ? '  (rare)' : '') + (e.viaVar ? '  (VAR)' : ''), e.rare ? 'rare' : '');
-        if (i !== me && Math.random() < 0.3) { const l = quip(i, 'pass'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.2), 1300); }
+        if (!isLocal(i) && Math.random() < 0.3) { const l = quip(i, 'pass'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.2), 1300); }
         break;
       }
       case 'dummyEarned': if (i === me) { log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); } break;
@@ -207,7 +215,7 @@
       case 'pass': {
         clearChoices(); scene.highlight = null;
         scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
-        setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + nameOf(e.to), e.to === me);
+        setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + nameOf(e.to), isLocal(e.to));
         setInputState();
         break;
       }
@@ -218,16 +226,16 @@
         const red = e.red;
         audio.whistle(); setTimeout(() => (red ? audio.groan() : audio.cheer()), 250);
         scene.whistle(i, red ? 'red' : 'yellow', e.exit, () => {});
-        setHolderLine((red ? 'Red card: ' : 'Yellow card: ') + nameOf(i), i === me);
-        log('Whistle. ' + (i === me ? 'You\u2019re' : nameOf(i) + '\u2019s') + (red ? ' sent off.' : ' booked.'), 'sys');
-        if (i !== me) {
+        setHolderLine((red ? 'Red card: ' : 'Yellow card: ') + nameOf(i), isLocal(i));
+        log('Whistle. ' + (i === me && !party ? 'You\u2019re' : nameOf(i) + '\u2019s') + (red ? ' sent off.' : ' booked.'), 'sys');
+        if (!isLocal(i)) {
           const l = quip(i, red ? 'red' : 'yellow');
           if (l) setTimeout(() => scene.say(i, l, 'line', 1.6), 500);
           if (red) {
             const others = st.seats.map((s, j) => j).filter(j => j !== me && j !== i && !st.seats[j].out && voice(j));
             if (others.length) { const g = others[Math.floor(Math.random() * others.length)]; const gl = quip(g, 'gloat'); if (gl) setTimeout(() => scene.say(g, gl, 'line', 1.3), 1700); }
           }
-        } else renderCards();
+        } else { renderCards(); $('score').textContent = st.seats[i].score; }
         scene.say('ref', red ? 'Off!' : 'Booked.', 'line', 1.2);
         setInputState();
         break;
@@ -244,6 +252,19 @@
     }
   }
 
+  /* Private messages for the other people on this phone: their choices, VAR and Dummies. */
+  function onLocal(seat, m) {
+    if (m.state) locals[seat].st = m.state;
+    if (m.kind !== 'ev' || m.ev.seat !== seat) return;
+    const e = m.ev;
+    if (e.type === 'ambiguous') showAmbiguous(e.text, e.options);
+    else if (e.type === 'nutmeg') { audio.rare(); showNutmeg(e.options); }
+    else if (e.type === 'reject') varBtn.hidden = !e.canVar;
+    else if (e.type === 'dummyEarned') { log(nameOf(seat) + ' has earned a Dummy.', 'sys'); audio.ratchet(); }
+    else if (e.type === 'var' && e.record) saveVar(e.record);
+    setInputState();
+  }
+
   function showAmbiguous(text, options) {
     choices.innerHTML = '<p>Which ' + esc(text.trim() || 'one') + '?</p>';
     options.forEach((name, k) => choices.appendChild(mkBtn(name, () => { clearChoices(); act('chooseAmbiguous', k); })));
@@ -255,7 +276,7 @@
     options.forEach(j => { const b = mkBtn(st.seats[j].name, () => pickNutmeg(j)); b.classList.add('nut'); choices.appendChild(b); });
     choices.hidden = false;
     scene.highlight = options;
-    setHolderLine('Nutmeg: pick a victim', true);
+    setHolderLine((party ? nameOf(actor()) + ': nutmeg' : 'Nutmeg') + '. Pick a victim', true);
   }
   function pickNutmeg(j) { clearChoices(); scene.highlight = null; act('chooseNutmeg', j); }
   function clearChoices() { choices.hidden = true; choices.innerHTML = ''; }
@@ -351,11 +372,15 @@
   /* Practice: your choice of sports and table size, you plus computer players. */
   function startPractice() {
     const pick = loadPick();
-    const n = pick.seats;
+    const n = pick.seats, k = Math.min(n, pick.people);
     const pool = CH.CHARACTERS.slice();
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
-    const seats = [{ kind: 'human', name: 'You' }].concat(pool.slice(0, n - 1).map(c => ({ kind: 'bot', chId: c.id })));
-    openTable({ seats, mode: 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today) });
+    // people spread round the table, computer players in the gaps
+    const humanAt = new Set(); for (let j = 0; j < k; j++) humanAt.add(Math.round(j * n / k));
+    let h = 0, b = 0;
+    const seats = [];
+    for (let i = 0; i < n; i++) seats.push(humanAt.has(i) ? { kind: 'human', name: k > 1 ? (pick.names[h++] || 'Player ' + h) : 'You' } : { kind: 'bot', chId: pool[b++].id });
+    openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today) });
   }
 
   function openTable(cfg, saved) {
@@ -366,7 +391,15 @@
     if (link) link.close();
     const room = host.open(cfg, saved);
     mode = room.cfg.mode; me = 0; tension = 0; shownT = 0;
-    link = R.localLink(room, me, onMessage);     // sends a sync first, which sets up the table
+    locals = {}; party = false;
+    if (mode === 'party') {
+      party = true;
+      room.cfg.seats.forEach((s, i) => { if (s.kind === 'human' && i !== me) locals[i] = { st: null }; });
+      for (const i in locals) locals[i].link = R.localLink(room, +i, m => onLocal(+i, m));
+    }
+    locals[me] = { st: null };
+    link = R.localLink(room, me, m => { onMessage(m); if (m.state) locals[me].st = m.state; });     // sends a sync first, which sets up the table
+    locals[me].link = link;
     host.begin();
     if (saved) log('Carrying on where you left off.', 'sys');
     setInputState();
@@ -375,7 +408,12 @@
   }
 
   function cardsLine(r) { return r.cards.map(c => c === 'red' ? '\uD83D\uDFE5' : '\uD83D\uDFE8').join(''); }
+  function partyShare(r) {
+    const lines = r.standings.map(x => x.place + '. ' + x.name + (x.kind === 'bot' ? ' (computer)' : '') + ': ' + x.score + ' pts');
+    return 'Added Time party \u00b7 ' + r.seats + ' players\n' + lines.join('\n') + '\nBeat that.';
+  }
   function shareText(r) {
+    if (r.mode === 'party') return partyShare(r);
     const head = r.mode === 'daily' ? 'Added Time #' + r.day : 'Added Time (practice)';
     const end = r.out ? 'Sent off after ' + r.passes + (r.passes === 1 ? ' pass' : ' passes') : 'Still standing after ' + r.passes + (r.passes === 1 ? ' pass' : ' passes');
     const mid = (r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon === 1 ? ' table. ' : ' tables. ') : '') + end;
@@ -385,7 +423,7 @@
 
   function showEnd(r, revisit) {
     running = false;
-    host.close(); if (link) { link.close(); link = null; }
+    host.close(); for (const i in locals) if (locals[i].link) locals[i].link.close(); locals = {}; link = null;
     if (!revisit && r.mode === 'daily') {
       if (!store.get('daily-' + r.day, null)) {
         store.set('daily-' + r.day, r);
@@ -395,9 +433,11 @@
       }
       store.del('run-' + r.day);
     } else if (!revisit) { const pb = store.get('practiceBest', 0); if (r.score > pb) store.set('practiceBest', r.score); }
-    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : 'Practice \u00b7 ' + r.seats + ' players';
-    $('endTitle').textContent = r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
-    $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
+    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : (r.mode === 'party' ? 'Party' : 'Practice') + ' \u00b7 ' + r.seats + ' players';
+    const champ = r.standings && r.standings[0];
+    $('endTitle').textContent = r.mode === 'party' ? (champ ? champ.name + (champ.kind === 'bot' ? ' wins it' : ' wins') : 'Full time') : r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
+    if (r.mode === 'party') $('endLine').textContent = 'Last one standing wins. Everyone\u2019s points are below.';
+    else $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);
     $('varBlock').hidden = !cl.length; $('varCount').textContent = cl.length;
@@ -418,7 +458,8 @@
     $('shareBtn').textContent = ok ? 'Copied' : 'Select and copy it';
   });
   $('playBtn').addEventListener('click', startDaily);
-  $('practiceBtn').addEventListener('click', openSetup);
+  $('practiceBtn').addEventListener('click', () => openSetup(false));
+  $('partyBtn').addEventListener('click', () => openSetup(true));
   $('againBtn').addEventListener('click', startPractice);
   $('homeBtn').addEventListener('click', goHome);
   $('setupBack').addEventListener('click', goHome);
@@ -433,11 +474,28 @@
     const valid = new Set(COUNTS.map(c => c.id));
     const sports = Array.isArray(p.sports) ? p.sports.filter(id => valid.has(id)) : COUNTS.map(c => c.id);
     const seats = Math.min(MAX_P, Math.max(MIN_P, +p.seats || 6));
-    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats };
+    const people = Math.min(seats, Math.max(1, +p.people || 1));
+    const names = Array.isArray(p.names) ? p.names.slice(0, MAX_P).map(x => String(x).slice(0, 14)) : [];
+    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names };
   }
   let pick = null;
   function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
-  function openSetup() { pick = loadPick(); buildToybox(); refreshSetup(); show('setupScreen'); }
+  function openSetup(asParty) {
+    pick = loadPick();
+    if (asParty === true && pick.people < 2) { pick.people = 2; pick.seats = Math.max(pick.seats, 2); }
+    if (asParty === false) pick.people = 1;
+    buildToybox(); refreshSetup(); show('setupScreen');
+  }
+  function buildNames() {
+    const box = $('nameBox'); box.innerHTML = '';
+    box.hidden = pick.people < 2;
+    for (let j = 0; j < pick.people && pick.people > 1; j++) {
+      const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'pname';
+      inp.value = pick.names[j] || 'Player ' + (j + 1); inp.setAttribute('aria-label', 'Name of player ' + (j + 1));
+      inp.addEventListener('input', () => { pick.names[j] = inp.value.trim() || 'Player ' + (j + 1); });
+      box.appendChild(inp);
+    }
+  }
   function buildToybox() {
     const box = $('toybox'); box.innerHTML = '';
     COUNTS.forEach(c => {
@@ -462,8 +520,15 @@
   }
   function refreshSetup() {
     $('seatN').textContent = pick.seats;
-    $('seatNote').textContent = 'You and ' + (pick.seats - 1) + ' computer player' + (pick.seats > 2 ? 's' : '');
+    pick.people = Math.min(pick.people, pick.seats);
+    const bots = pick.seats - pick.people;
+    $('seatNote').textContent = pick.people === 1 ? 'You and ' + bots + ' computer player' + (bots === 1 ? '' : 's')
+      : pick.people + ' people passing the phone' + (bots ? ' and ' + bots + ' computer player' + (bots === 1 ? '' : 's') : '');
     $('seatMinus').disabled = pick.seats <= MIN_P; $('seatPlus').disabled = pick.seats >= MAX_P;
+    $('peopleN').textContent = pick.people;
+    $('peopleMinus').disabled = pick.people <= 1; $('peoplePlus').disabled = pick.people >= pick.seats;
+    $('setupKicker').textContent = pick.people > 1 ? 'Party table \u00b7 pass the phone' : 'Practice table';
+    if ($('nameBox').children.length !== (pick.people > 1 ? pick.people : 0)) buildNames();
     document.querySelectorAll('#toybox .tile').forEach(t => t.setAttribute('aria-pressed', pick.sports.includes(t.dataset.id) ? 'true' : 'false'));
     const need = AT.engine.categoriesNeeded(pick.seats), have = picked();
     const enough = have >= need && pick.sports.length > 0;
@@ -473,7 +538,9 @@
     $('needLine').classList.toggle('short', !enough);
     $('windBtn').disabled = !enough;
   }
-  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats }); }
+  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats, people: pick.people, names: pick.names.slice() }); }
+  $('peopleMinus').addEventListener('click', () => { pick.people = Math.max(1, pick.people - 1); refreshSetup(); });
+  $('peoplePlus').addEventListener('click', () => { pick.people = Math.min(pick.seats, pick.people + 1); refreshSetup(); });
   $('seatMinus').addEventListener('click', () => { pick.seats = Math.max(MIN_P, pick.seats - 1); refreshSetup(); });
   $('seatPlus').addEventListener('click', () => { pick.seats = Math.min(MAX_P, pick.seats + 1); refreshSetup(); });
   $('pickAll').addEventListener('click', () => { pick.sports = COUNTS.map(c => c.id); refreshSetup(); });

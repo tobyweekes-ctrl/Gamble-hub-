@@ -526,7 +526,7 @@
     drawNamePlate(c, i) {
       const f = this.figs[i]; if (f.hidden || f.exit) return;
       const p = this.seatPos(i);
-      const name = f.spec.human ? 'YOU' : f.away ? 'SUB' : f.spec.name.toUpperCase();
+      const name = f.spec.human ? (this.meName || 'You').toUpperCase() : f.away ? 'SUB' : f.spec.name.toUpperCase();
       c.font = `${Math.round(8.5 * p.s * 10) / 10}px "Alfa Slab One", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = c.measureText(name).width + 8;
       const y = p.y + 12 * p.s;

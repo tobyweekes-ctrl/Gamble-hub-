@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#231a14">
 <title>Added Time</title>
-<meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table for 2 to 10 players with a sports picker, ten computer opponents and eighteen sports.">
+<meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table and a pass-the-phone party table for 2 to 10 players with a sports picker, ten computer opponents and eighteen sports.">
 <link rel="preload" href="fonts/alfa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <div id="app">
@@ -49,7 +49,8 @@
         <p class="tag">Name one. Pass it on. Don't be holding it when he blows.</p>
         <div class="buttons">
           <button id="playBtn" class="big">Today's game</button>
-          <button id="practiceBtn">Practice</button>
+          <button id="partyBtn">Party: pass the phone</button>
+          <button id="practiceBtn">Practice: pick sports</button>
           <button id="howBtn" class="plain">How it works</button>
           <button id="lidExport" class="plain" hidden>Export VAR check list</button>
         </div>
@@ -60,15 +61,22 @@
 
   <section id="setupScreen" class="screen" hidden>
     <div class="sheet setup">
-      <p class="maker">Practice table</p>
+      <p class="maker" id="setupKicker">Practice table</p>
       <h2>Set up the table</h2>
       <div class="row">
         <span class="lab">Players</span>
         <button id="seatMinus" type="button" class="step" aria-label="One fewer player">&minus;</button>
         <b id="seatN" aria-live="polite">6</b>
         <button id="seatPlus" type="button" class="step" aria-label="One more player">+</button>
+      </div>
+      <div class="row">
+        <span class="lab">People on this phone</span>
+        <button id="peopleMinus" type="button" class="step" aria-label="One fewer person">&minus;</button>
+        <b id="peopleN" class="num" aria-live="polite">1</b>
+        <button id="peoplePlus" type="button" class="step" aria-label="One more person">+</button>
         <span id="seatNote" class="small"></span>
       </div>
+      <div id="nameBox" class="names" hidden></div>
       <div class="row">
         <span class="lab">Sports</span>
         <button id="pickSurprise" type="button" class="chip">Surprise me</button>
@@ -82,7 +90,7 @@
         <button id="windBtn" class="big" type="button">Wind it up</button>
         <button id="setupBack" class="plain" type="button">Home</button>
       </div>
-      <p class="small">The daily game doesn't change: same sports and same table for everyone.</p>
+      <p class="small">Pass the phone to whoever has the ball; the answer box is theirs. The daily game doesn't change: same sports and same table for everyone.</p>
     </div>
   </section>
 
@@ -123,21 +131,21 @@
   </section>
 </div>
 
-<script src="data/categories.js"></script>
-<script src="data/categories2.js"></script>
-<script src="data/categories3.js"></script>
-<script src="data/categories4.js"></script>
-<script src="data/characters.js"></script>
-<script src="js/logic/matcher.js"></script>
-<script src="js/logic/schedule.js"></script>
-<script src="js/logic/ai.js"></script>
-<script src="js/logic/engine.js"></script>
-<script src="js/logic/room.js"></script>
-<script src="js/view/store.js"></script>
-<script src="js/view/audio.js"></script>
-<script src="js/view/themes.js"></script>
-<script src="js/view/figures.js"></script>
-<script src="js/view/render.js"></script>
-<script src="js/view/ui.js"></script>
+<script src="data/categories.js?v=8"></script>
+<script src="data/categories2.js?v=8"></script>
+<script src="data/categories3.js?v=8"></script>
+<script src="data/categories4.js?v=8"></script>
+<script src="data/characters.js?v=8"></script>
+<script src="js/logic/matcher.js?v=8"></script>
+<script src="js/logic/schedule.js?v=8"></script>
+<script src="js/logic/ai.js?v=8"></script>
+<script src="js/logic/engine.js?v=8"></script>
+<script src="js/logic/room.js?v=8"></script>
+<script src="js/view/store.js?v=8"></script>
+<script src="js/view/audio.js?v=8"></script>
+<script src="js/view/themes.js?v=8"></script>
+<script src="js/view/figures.js?v=8"></script>
+<script src="js/view/render.js?v=8"></script>
+<script src="js/view/ui.js?v=8"></script>
 </body>
 </html>

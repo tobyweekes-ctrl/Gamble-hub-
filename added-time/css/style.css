@@ -177,3 +177,6 @@ h1 {
 #windBtn:disabled { opacity: .45; box-shadow: none; }
 @media (min-width: 420px) { .toybox { grid-template-columns: repeat(4, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .tile { transition: none; } }
+#peopleN { font: 400 30px/1 var(--display); min-width: 1.6em; text-align: center; }
+.names { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 0 0 8px; }
+.names .pname { border: 2px solid var(--ink); background: #fff8e6; padding: 6px 8px; font: 600 16px var(--body); min-width: 0; }
