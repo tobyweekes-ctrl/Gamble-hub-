@@ -193,6 +193,7 @@
         scene.setHolder(-1);
         scene.setDir(1);
         audio.ratchet(); setTimeout(() => audio.wind(5), 500);
+        rememberTopic(e.cat, e.n);
         log('Round ' + e.n + ': ' + e.typeName + (e.pickedBy != null ? ' \u00b7 picked by ' + (e.pickedBy === me && !party ? 'you' : st.seats[e.pickedBy].name) : ''), 'sys');
         setHolderLine('Winding up...');
         break;
@@ -598,6 +599,17 @@
     openTable({ seats, mode: 'daily', day: DAY, seed: seedFrom('daily/' + DAY + '/' + attempt), sports: null, date: S.dateKey(today) });
   }
 
+  /* What this phone has played, so practice and party serve fresh topics first and the oldest after.
+     Every round counts, whichever game it was in. */
+  function rememberTopic(cat, n) {
+    if (!cat || !cat.id) return;
+    const order = store.get('played', []).filter(id => id !== cat.id);
+    order.push(cat.id);
+    store.set('played', order.slice(-600));
+    if (n === 1 && mode !== 'daily') store.set('lastOpen', { id: cat.id, sport: cat.sport });
+  }
+  function topicMemory() { return { order: store.get('played', []), open: store.get('lastOpen', null) }; }
+
   /* Practice: your choice of sports and table size, you plus computer players. */
   function startPractice() {
     const pick = loadPick();
@@ -610,7 +622,7 @@
     let h = 0, b = 0;
     const seats = [];
     for (let i = 0; i < n; i++) seats.push(humanAt.has(i) ? { kind: 'human', name: k > 1 ? (pick.names[h] || 'Player ' + (h + 1)) : 'You', look: pick.looks[h++] || null } : { kind: 'bot', chId: pool[b++].id });
-    openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today), boost: !!pick.boost });
+    openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today), boost: !!pick.boost, memory: topicMemory() });
   }
 
   function openTable(cfg, saved) {

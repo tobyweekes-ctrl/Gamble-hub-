@@ -8,7 +8,7 @@ added-time/
   index.html            page shell
   css/style.css         toy-box print styling
   fonts/                Alfa Slab One + Archivo Narrow (OFL), self-hosted
-  data/categories*.js   ALL category data (4 files): answers, aliases, flags, decoys, sources
+  data/categories*.js   ALL category data (7 files): answers, aliases, flags, decoys, sources
   data/characters.js    ten computer players, the Sub, and their lines
   js/logic/             SERVER SIDE: rules, timer, answer lists, answer checking. No DOM, runs in Node
     matcher.js          forgiving answer matching
@@ -142,16 +142,29 @@ same categories for everyone.
 ## Daily schedule
 
 `#1` is 1 December 2026. Each day: 6 categories from 6 different sports, at most one sudden-death list, starting with an
-approachable one. Days 1 to 17 (up to 17 December 2026) keep the picks they were played with, so a saved run still matches.
+approachable one (not a hard list).
 
-From day 18, the six headline rounds never repeat a category within 21 days (checked over 400 days in the tests; the
-smallest gap is exactly 21). That costs a little niche coverage: the niche sports have about 8 lists each, and a 21-day gap
-only leaves room for 8 niche lists every 3 days, so a day now has 2 or 3 niche sports (2.65 on average) rather than always 3,
-and over 400 days 5 days drop below 2, mostly just after the switch.
+**Days already played are frozen.** `data/daily-played.js` holds the exact picks for days 1 to 19 (the six rounds and the
+next 30), written by `node tools/freeze-daily.js <last day> <git ref>` from the version that served them. Adding
+categories never changes those days. Before adding more categories, run it again with the published commit so every day
+that has already started anywhere in the world (UTC+14 is a day ahead) stays as it was.
 
-A bigger table can outlast the six. Rounds 7 to 10 are picked to sit as far as possible from any recent or coming use; with
-145 categories they come back after 10 to 13 days, not 21 (a strict 21 days for 10 rounds a day needs about 210 categories).
+**From day 20** each day:
+- opens with a different sport from the day before (the sport that opened longest ago, among those with an easy list free);
+- has at least 2 of football, NBA and NFL, and at least 2 niche sports;
+- never repeats a headline category within 21 days. The only exception is the first week after the frozen days: those days
+  used up to 3 niche lists a day, so 14 repeats in days 20 to 26 come back after 14 to 20 days instead.
+
+A bigger table can outlast the six. Rounds 7 to 10 are picked to sit as far as possible from any recent or coming use.
 Beyond round 10 the rest of the pool follows in a fixed order, the same for everyone.
+
+## Topic memory (Practice and Party)
+
+Each phone remembers the order it played topics in (`played` in local storage, last 600). A new Practice or Party game
+takes topics it has never seen first, in a random order, then the ones seen longest ago. A topic only comes back once
+every other topic of the chosen sports has been used. The opening topic is never the same topic or the same sport as the
+last game's opener, and is never a hard list. The memory goes into the game's config, so a replay still rebuilds the game
+exactly.
 
 Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
 direction flips), Quick Feet (only on easy lists). Never the same type twice in a row, including into the overflow.
@@ -249,6 +262,29 @@ the last eight sumo stables, and the Super Bowl LX MVP and quarterback.
 **Left out because they couldn't be checked:** Ryder Cup venues, Challenge Cup winners, F1 one-win drivers and the
 golf club list.
 
+### Added 17 December 2026, third batch (30 categories, now 175)
+
+Football, NBA and NFL from 8 categories each to 18. Every list was read in full from the Wikipedia page named in the
+category's `source` line on 17 December 2026 (raw page text, not a summary); nothing was filled in from memory. Aliases
+are common short names and spellings. Lists marked "selection" are a chosen part of the page, every entry still on it.
+
+Football (`data/categories5.js`): World Cup Golden Boot winners, Premier League title-winning managers, PFA Players'
+Player of the Year, clubs Ronaldo, Beckham or Ibrahimović played for, 100 Premier League goals, Women's Super League clubs,
+World Cup-winning managers, football slang (selection of the glossary), named British derbies (league clubs only),
+grounds that have hosted Premier League football.
+
+NBA (`data/categories6.js`): Finals MVPs, Rookies of the Year, All-Star Game MVPs, Three-Point Contest winners, the 1992
+Dream Team, title-winning coaches, Celtics in the Hall of Fame, old names of relocated teams, players by nickname
+(selection), 60-point games.
+
+NFL (`data/categories7.js`): AP MVPs, No. 1 draft picks since 1990, Heisman winners, Super Bowl host cities, Super
+Bowl-winning coaches, top 32 career rushers, team mascots, nicknamed games and plays, Big Ten and SEC schools, teams that
+have never won a Super Bowl.
+
+Decoy notes in this batch were kept only when the same page confirms them; the rest are plain wrong answers.
+Left out: the Golden Ball and Golden Glove (fewer than 12 winners), old NFL team names and NFL player nicknames (no page
+found).
+
 ## Testing done
 
 - Power-ups: room tests cover earning (once a round), the hint going only to its user and fitting a real answer,
@@ -263,7 +299,7 @@ golf club list.
   a bad shot (off), only the sent-off seat can shoot, junk swipes refused, and replay giving the same result. In a phone-
   size browser: touch swipes on all three games played without the page scrolling; doing nothing burns the fuse out.
 
-- `node tests/logic.test.js`: 6,600+ checks: every answer in all 145 categories resolves to itself, no decoy leaks into a
+- `node tests/logic.test.js`: 14,000+ checks: every answer in all 175 categories resolves to itself, no decoy leaks into a
   real answer, typo and accent cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
 - `node tests/room.test.js`: seat limits, actions from the wrong seat refused, no secret keys in any message at any seat,
   private options only to their seat, replay rebuilding a game exactly (same hidden clock), a daily restored mid-game,

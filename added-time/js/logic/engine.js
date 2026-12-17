@@ -90,7 +90,7 @@
       this.sports = opts.sports && opts.sports.length ? opts.sports.slice() : null;
       this.queue = this.mode === 'daily'
         ? (() => { const p = S.dailyPlan(this.data, this.day); return p.rounds.concat(p.extra); })()
-        : S.gameQueue(this.data, this.sports, this.r);
+        : S.gameQueue(this.data, this.sports, this.r, opts.memory);
       this.qi = -1;
       this.round = null;
       this.holder = 0; this.dir = 1; this.starter = null;
@@ -124,7 +124,7 @@
 
     nextRound() {
       this.qi++;
-      if (this.qi >= this.queue.length) this.queue = this.queue.concat(S.gameQueue(this.data, this.sports, this.r)); // marathon games only
+      if (this.qi >= this.queue.length) this.queue = this.queue.concat(S.gameQueue(this.data, this.sports, this.r, { order: this.queue.map(q => q.cat.id) })); // marathon games only: everything's been played, oldest first
       const q = this.queue[this.qi];
       const index = M.buildIndex(q.cat);
       const banned = new Set(q.type === 'nobig' ? index.entries.filter(e => e.big).map(e => e.idx) : []);

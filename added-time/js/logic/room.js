@@ -20,8 +20,17 @@
     'score', 'bonus', 'streak', 'dir', 'stage', 'leg', 'legs', 'status', 'person', 'text', 'why', 'reason', 'n', 'typeName', 'bannedNames', 'seats',
     'chance', 'kind', 'par', 'swipe', 'outcome', 'limit', 'lead', 'hit', 'pickedBy', 'close'];
 
-  /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date}.
+  /* cfg is plain data, so it can be saved: {seats:[{kind, name, chId}], mode, day, seed, sports, date, memory}.
      env holds what the server has loaded: {data, characters, sub}. */
+  /* What this phone has played (practice and party only): plain ids, kept short. */
+  function cleanMemory(m) {
+    if (!m || typeof m !== 'object') return null;
+    const id = x => (typeof x === 'string' && x.length < 60 ? x : null);
+    const order = Array.isArray(m.order) ? m.order.map(id).filter(Boolean).slice(-600) : [];
+    const open = m.open && id(m.open.id) ? { id: m.open.id, sport: id(m.open.sport) } : null;
+    return { order, open };
+  }
+
   class Room {
     constructor(cfg, env) {
       this.cfg = JSON.parse(JSON.stringify(cfg));
@@ -31,7 +40,7 @@
         ? { kind: 'bot', name: s.name || (byId[s.chId] && byId[s.chId].name), ch: byId[s.chId] }
         : { kind: 'human', name: s.name, custom: s.look });
       this.game = new E.Game({ data: env.data, seats, sub: env.sub, mode: this.cfg.mode, day: this.cfg.day, seed: this.cfg.seed,
-        sports: this.cfg.sports, date: this.cfg.date, boost: !!this.cfg.boost });
+        sports: this.cfg.sports, date: this.cfg.date, boost: !!this.cfg.boost, memory: cleanMemory(this.cfg.memory) });
       this.step = 0; this.acc = 0; this.log = []; this.queued = []; this.inTick = false;
       this.clients = new Map();
       this.silent = false;

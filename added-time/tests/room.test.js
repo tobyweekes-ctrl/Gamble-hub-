@@ -98,7 +98,8 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
   ok(a.phase === b.phase && a.holder === b.holder && a.qi === b.qi, 'same phase, holder and round');
   ok(Math.abs(a.timeLeft - b.timeLeft) < 1e-9, 'same hidden clock');
   ok(JSON.stringify(a.seats.map(s => [s.score, s.cards, s.out])) === JSON.stringify(b.seats.map(s => [s.score, s.cards, s.out])), 'same scores and cards');
-  // carry on both for a while with no input: they must stay identical
+  // carry on both for a while with no input: they must stay identical (drop anything sent but not yet applied, which a save doesn't hold)
+  g.room.queued = []; g.room.act = () => ({ ok: false }); // and the scripted people in the first copy go quiet too
   for (let i = 0; i < 30 * 60; i++) { g.room.tickOnce(); back.tickOnce(); }
   ok(a.phase === b.phase && a.holder === b.holder && a.qi === b.qi && Math.abs(a.timeLeft - b.timeLeft) < 1e-9, 'still identical a minute later');
 }
@@ -160,8 +161,9 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     const G = room.game, evs = [];
     G.on(e => evs.push(e));
     while (G.phase !== 'live') room.tickOnce();
+    // give the bomb to a person, whoever the order of topics happened to start with
+    if (G.seats[G.holder].kind !== 'human') G.holder = G.seats.findIndex(s => s.kind === 'human');
     const i = G.holder; G.seats[i].chance = true; G.seats[i].cards = 1;
-    if (G.seats[i].kind !== 'human') return null;
     G.timeLeft = 0.01; room.tickOnce();                       // the whistle goes on them
     ok(G.phase === 'chance', 'a red card with a second chance starts the swipe game');
     ok(G.chanceGame.par && MG.KINDS.includes(G.chanceGame.kind), 'the game is set up in the rules');
