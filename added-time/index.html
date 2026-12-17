@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#231a14">
 <title>Added Time</title>
-<meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a practice mode, five computer opponents and eighteen sports.">
+<meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table for 2 to 10 players with a sports picker, ten computer opponents and eighteen sports.">
 <link rel="preload" href="fonts/alfa.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -58,6 +58,34 @@
     </div>
   </section>
 
+  <section id="setupScreen" class="screen" hidden>
+    <div class="sheet setup">
+      <p class="maker">Practice table</p>
+      <h2>Set up the table</h2>
+      <div class="row">
+        <span class="lab">Players</span>
+        <button id="seatMinus" type="button" class="step" aria-label="One fewer player">&minus;</button>
+        <b id="seatN" aria-live="polite">6</b>
+        <button id="seatPlus" type="button" class="step" aria-label="One more player">+</button>
+        <span id="seatNote" class="small"></span>
+      </div>
+      <div class="row">
+        <span class="lab">Sports</span>
+        <button id="pickSurprise" type="button" class="chip">Surprise me</button>
+        <button id="pickNiche" type="button" class="chip">Niche only</button>
+        <button id="pickAll" type="button" class="chip">All</button>
+        <button id="pickNone" type="button" class="chip">Clear</button>
+      </div>
+      <div id="toybox" class="toybox"></div>
+      <p id="needLine" class="needLine" aria-live="polite"></p>
+      <div class="buttons">
+        <button id="windBtn" class="big" type="button">Wind it up</button>
+        <button id="setupBack" class="plain" type="button">Home</button>
+      </div>
+      <p class="small">The daily game doesn't change: same sports and same table for everyone.</p>
+    </div>
+  </section>
+
   <section id="howScreen" class="screen" hidden>
     <div class="sheet">
       <h2>How it works</h2>
@@ -65,12 +93,12 @@
         <li>A category goes up. Name a right answer to pass the ball on.</li>
         <li>Rare answers score extra, and more for each one in a row. Every two earn a <b>Dummy</b>: step over the ball and it runs on to the next player with no time added.</li>
         <li>No repeats. A hidden timer runs. When the ref blows, whoever's holding it gets a yellow. Two and you're off.</li>
-        <li>Last one standing wins. Win, and they wind the others up tighter.</li>
+        <li>Last one standing wins. On your own against the computer, win and they wind the others up tighter.</li>
         <li><b>Nutmeg:</b> a rare answer lets you pick who gets it next.</li>
         <li><b>VAR:</b> once a game, overturn a rejected answer. It goes on a list for checking.</li>
         <li>Rounds: <b>Classic</b>. <b>No Big Ones</b> (the obvious answers are banned). <b>Switch</b> (direction can flip). <b>Quick Feet</b> (less time, easier list).</li>
       </ol>
-      <p>Score: one point a pass, two extra for a rare answer. Spelling needn't be perfect. Surnames are fine.</p>
+      <p>Practice lets you pick the sports and seat 2 to 10 players. Score: one point a pass, two extra for a rare answer. Spelling needn't be perfect. Surnames are fine.</p>
       <button class="closeBtn">Right</button>
     </div>
   </section>
@@ -83,8 +111,8 @@
       <pre id="shareText"></pre>
       <div class="buttons">
         <button id="shareBtn" class="big">Copy result</button>
-        <button id="againBtn">Practice</button>
-        <button id="homeBtn" class="plain">Lid</button>
+        <button id="againBtn">Play again</button>
+        <button id="homeBtn" class="plain">Home</button>
       </div>
       <div id="varBlock" hidden>
         <p class="small">Answers you overturned with VAR, waiting to be checked: <b id="varCount">0</b></p>
@@ -104,6 +132,7 @@
 <script src="js/logic/schedule.js"></script>
 <script src="js/logic/ai.js"></script>
 <script src="js/logic/engine.js"></script>
+<script src="js/logic/room.js"></script>
 <script src="js/view/store.js"></script>
 <script src="js/view/audio.js"></script>
 <script src="js/view/themes.js"></script>

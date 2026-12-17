@@ -8,22 +8,63 @@ added-time/
   index.html            page shell
   css/style.css         toy-box print styling
   fonts/                Alfa Slab One + Archivo Narrow (OFL), self-hosted
-  data/categories.js    ALL category data: answers, aliases, flags, decoys, sources
-  data/characters.js    the five opponents and their lines
-  js/logic/             pure game logic, no DOM (runs in Node too)
+  data/categories*.js   ALL category data (4 files): answers, aliases, flags, decoys, sources
+  data/characters.js    ten computer players, the Sub, and their lines
+  js/logic/             SERVER SIDE: rules, timer, answer lists, answer checking. No DOM, runs in Node
     matcher.js          forgiving answer matching
-    schedule.js         daily categories / round types from the date
-    ai.js               opponents' thinking
-    engine.js           rules, timer, cards, scoring; emits events
-  js/view/              everything you see and hear
-    render.js figures.js themes.js audio.js ui.js store.js
-  tests/logic.test.js   matcher, schedule, data and engine checks  (node tests/logic.test.js)
-  tests/sim.js          balance simulation                         (node tests/sim.js 300)
+    schedule.js         daily categories, game queues for chosen sports, round types
+    ai.js               computer players' thinking
+    engine.js           rules, hidden timer, cards, scoring, 2 to 10 seats; emits events
+    room.js             one game: fixed-step clock, action log, replay, per-seat filtered messages
+  js/view/              SCREEN SIDE: everything you see and hear
+    ui.js               a small local "host" that runs the room, and the screen, which only reads its own messages
+    render.js figures.js themes.js audio.js store.js
+  tests/logic.test.js   matcher, schedule, data and engine checks      (node tests/logic.test.js)
+  tests/room.test.js    seats, leaks, replay, whole games at 2/6/10    (node tests/room.test.js)
+  tests/party.js        how long games last at 2, 6 and 10 seats       (node tests/party.js 40)
+  tests/sim.js          solo balance                                   (node tests/sim.js 200)
+  tests/people.js       scripted people who only see their seat's messages (used by the tests)
 ```
 
-The engine never touches the page. Each seat is either the human, the AI, or (later) a network player:
-the view calls `tick(dt)`, `submit(text)`, `chooseAmbiguous`, `chooseNutmeg`, `useVar`, and listens to events.
-A server could run the same engine and broadcast the events.
+## Ready for online (not built yet)
+
+The online part isn't built, but the game is split so it can be.
+
+- **Seats.** A table has 2 to 10 seats. Each is a person (`human`) or a computer player (`bot`). A person can drop out
+  (`away`): the Sub plays their turns until they come back. Nobody is assumed to be seat 0.
+- **Every action names its seat:** `submit(seat, text)`, `chooseAmbiguous(seat, k)`, `chooseNutmeg(seat, target)`,
+  `useVar(seat)`, `useDummy(seat)`, `setStatus(seat, 'away'|'here')`. Only the seat holding the ball can answer,
+  and only a person who is present. Every event carries the seat it is about.
+- **The split.** `js/logic/` plus `data/` is the server: the rules, the hidden timer, the answer lists and the checking.
+  `room.js` runs one game at a fixed 30 steps a second and logs every action as `{step, seat, action, args}`.
+  The same config and log rebuild the game exactly (`Room.restore`), which is also how a refreshed daily carries on.
+- **What a screen gets.** Each seat gets its own JSON messages: `sync` (full state), `ev` (an event and the new state)
+  and `tension` (0 to 1 in steps of 0.1, for the rattles and ticking). There are no answers, no decoys, no time left,
+  nothing the computer players know or plan, and no seed. Ambiguity choices, nutmeg targets, VAR and Dummies go
+  only to the seat concerned. Answers already given are shown, because everyone at the table heard them.
+  `tests/room.test.js` checks every message at every seat for those keys.
+- **On this page** the room runs locally (`host` in ui.js), and the screen talks to it through a link that turns every
+  message into JSON text and back, as a network would. To go online: run `room.js` on a server, swap the local link for
+  a socket, and send `setStatus(seat, 'away')` when a socket closes.
+- **Endings.** One person against the computer: clear the table and a tougher one is set up (as before). Two or more
+  people: one table, last one standing; the game also ends once every person is out.
+- **Lengths** (scripted people, a mix of casual, fan and expert; `node tests/party.js 40`):
+
+  | Table | Typical length | Middle half | Rounds |
+  |---|---|---|---|
+  | 2 seats, 2 people | 1 min 15 s | 1:05 to 1:40 | 2 |
+  | 6 seats, 3 people + 3 computer | 5 min | 4:45 to 5:30 | 10 |
+  | 6 seats, 6 people | 6 min 20 s | 6:00 to 6:35 | 11 |
+  | 10 seats, 4 people + 6 computer | 9 min 25 s | 9:00 to 10:00 | 19 |
+  | 10 seats, 10 people | 11 min 10 s | 10:45 to 11:40 | 19 |
+
+## Practice table and sports picker
+
+Practice opens a set-up screen: 2 to 10 players (you and computer players) and a toy box of sports, each block showing
+how many categories it has and whether it's niche. "Surprise me" picks three to five sports, "Niche only" picks the
+seven niche ones. A full game needs 2 × (players − 1) + 3 categories without repeating; the button stays off until the
+picked sports have that many. The last choice is remembered. The daily game is unchanged: you and the same five, the
+same categories for everyone.
 
 ## Rules as built
 
@@ -31,12 +72,15 @@ A server could run the same engine and broadcast the events.
   floor that starts at 7 s and drops by a second every three passes, down to 4 s, so long runs of quick passing still
   end. Quick Feet uses 6–12 s with a floor of 5 down to 3. The clock pauses while the ball is in the air (0.6 s) and
   while you pick a nutmeg target. Opponents also slow down as a period drags on.
-- Holding the ball at the whistle: yellow. Second yellow: off. Last one standing clears the table; the five come back wound up
-  tighter (faster, know more, fewer slips) until you're sent off.
+- Holding the ball at the whistle: yellow. Second yellow: off. Last one standing clears the table; on your own against the
+  computer, they come back wound up tighter (faster, know more, fewer slips) until you're sent off.
+- The daily is saved as it goes (config plus every action). Refreshing or closing the page carries on from the same point;
+  it can't be restarted for a better draw.
 - A new category after every card, or sooner if fewer than three answers are left.
   If nothing is left, the whistle goes almost at once.
 - Score: 1 per successful pass, plus a bonus for a rare answer. Rare answers in a row are "deep cuts": +2, +3, +4,
-  then +5 each. A common answer or a card ends the run. Rare answers also give you a NUTMEG: choose who gets it.
+  then +5 each. A common answer or a card ends the run. Rare answers also give a NUTMEG: choose who gets it (a person has
+  8 seconds to pick; computer players pick at random).
 - DUMMY: every two rare answers earn one (you can hold one). On your ball, press Dummy to step over it: it runs on to the
   next player, scores nothing, and the clock is NOT topped up, so they inherit whatever time is left.
 - VAR: once a game, after a rejected answer (not a repeat or a ban), press VAR. It counts, and goes on a check list
@@ -52,9 +96,9 @@ A server could run the same engine and broadcast the events.
 
 `#1` is 1 December 2026. Each day: 6 categories, from 6 different sports, at least 3 niche, at most one sudden-death list,
 starting with an approachable one. Categories are chosen least-recently-used, with a 30-day cooldown that only applies once
-there are enough categories to honour it. With 43 categories and 6 a day, a category comes back after about 6 days
-(4 at the least). The 30-day rule needs about 180 categories, and about 90 niche ones, because three niche sports a
-day takes priority over the cooldown. If a game outlasts the 6, it carries on with the rest of the pool
+there are enough categories to honour it. With 145 categories and 6 a day, a category comes back after 17 days at
+the least. The full 30-day rule needs about 180 categories, and about 90 niche ones (there are 56), because three
+niche sports a day takes priority over the cooldown. If a game outlasts the 6, it carries on with the rest of the pool
 in a fixed order, so everyone still gets the same sequence.
 
 Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
@@ -106,16 +150,50 @@ so parts were read from a summary of the page rather than its text:
   so it doesn't depend on 2026.
 - **Rugby World Cup nations.** The page contradicts itself on the count (25 or 26); the 26 here match its results table.
 
+### Added 17 December 2026, second batch (102 categories, now 145)
+
+Every sport now has at least 8 categories (UFC has 9). The thinnest went first: UFC, NBA, strongman, boxing and odd British
+(`data/categories2.js`), then everything else (`categories3.js`, `categories4.js`). Lists were read from Wikipedia on
+17 December 2026. Each category's `source` line says where any part came from a page summary or from memory.
+
+**Not verified against a page (from memory, kept because I'm confident, but treat as unchecked):**
+- **Snooker nicknames** (the nicknames page doesn't exist), **F1 nicknames**, **golf nicknames**: all from memory.
+- **Snowboarding tricks**: the trick list page doesn't exist and the main page names few tricks; most are from memory.
+- **British Olympic athletics champions**, 1968 on (the page read stopped part-way through 1920).
+- **US Open women's champions** 2019 on (Andreescu, Osaka, Raducanu, Swiatek, Gauff, Sabalenka); Rybakina 2026 is from the page.
+- **500 Test wickets**: McGrath, Lyon, Ashwin and Walsh. **Ozeki since 2000**: most names. **Sumo countries**: USA, Russia, Ukraine.
+- **PGA champions** 2000 to 2023 and **Open champions** for 1981, 1984 to 1989, 1991, 1994 to 1998 and 2001.
+- **WWE Champions**, **WrestleMania cities**, **tag teams**, **stables** and **halftime headliners**: written from memory
+  and checked only against the parts of each page that were read.
+- **GB Winter Olympic curling team-mates** (2002 and 2022).
+- Decoy reasons ("Lost the 1997 final" and so on) are mine throughout.
+
+**Read only from a summary of the page, not its text:** later UFC champions (after Cormier at heavyweight; lightweight and
+welterweight lists), NBA MVPs and Slam Dunk winners after 2013, first draft picks from 1990, later Britain's and Europe's
+Strongest Man winners, World's Strongest Man hosts, heavyweight champions, Olympic 100 m champions after 1932, decathlon
+champions after 1976, World final losers after 1980, England Test captains Root, Stokes and Pope, Ryder Cup captains,
+the last eight sumo stables, and the Super Bowl LX MVP and quarterback.
+
+**Pages that contradicted themselves:** the televised nine-darters page says 49 players, but its table lists 54 names
+(all 54 are in). The Champions Cup page says 13 winners in one place and lists 14 clubs.
+
+**Left out because they couldn't be checked:** Ryder Cup venues, Challenge Cup winners, F1 one-win drivers and the
+golf club list.
+
 ## Testing done
 
-- `node tests/logic.test.js`: 2,789 checks: every answer resolves to itself, no decoy leaks into a real answer, typo and accent
-  cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
-- `node tests/sim.js 300`: simulated players (casual / fan / expert) clear the first table about 14% / 60% / 93% of the time. Whistles come about every 26 s; the first table takes about 5 minutes.
-- Performance: with the CPU throttled 4× (Chrome devtools), the page is ready in about 0.35 s. Drawing the table, crowd
-  and background from cached images, and dropping the pixel ratio automatically when frames run slow, keeps it at
-  60 fps.
-- Browser: 10 full games played by a bot through the real input box on a phone viewport (typos, surnames, repeats,
-  bans, nonsense, VAR, nutmeg, ambiguity), plus targeted checks for keyboard focus, storage blocked, reduced motion,
-  and frame-by-frame captures of all six exits.
+- `node tests/logic.test.js`: 6,600+ checks: every answer in all 145 categories resolves to itself, no decoy leaks into a
+  real answer, typo and accent cases, surname ambiguity, number words, 120 days of schedule rules, determinism.
+- `node tests/room.test.js`: seat limits, actions from the wrong seat refused, no secret keys in any message at any seat,
+  private options only to their seat, replay rebuilding a game exactly (same hidden clock), a daily restored mid-game,
+  someone dropping out and coming back, and 16 full games at 2, 6 and 10 seats with 2 to 10 people.
+- A fuzz run of 1,500 random tables (2 to 10 seats, random people and computers, random sports, random drop-outs):
+  no errors, none stuck, nothing leaked.
+- `node tests/sim.js 200`: on your own against five, scripted players (casual / fan / expert) clear the first table
+  about 20% / 63% / 94% of the time.
+- Browser, phone-sized: the set-up rules (nothing picked, too few, niche only, 10 players, surprise), tables at 2, 6 and 10
+  seats, a 10-seat game with three people (two on their own JSON links) and one dropping out, and a daily refreshed
+  mid-game that carried on with the same category, cards and score. No page errors.
+- Earlier: performance with the CPU throttled 4×, keyboard focus, storage blocked, reduced motion, all six exits.
 
 `?speed=4` on the URL speeds the clock up. It's for testing.

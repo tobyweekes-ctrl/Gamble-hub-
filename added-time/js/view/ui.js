@@ -1,18 +1,48 @@
-/* Wires the engine to the table, the sound and the page. */
+/* Wires a room to the table, the sound and the page.
+
+   Two halves, kept apart on purpose:
+   - HOST: owns the Room (rules, timer, answers). In an online game this half moves to a server.
+   - SCREEN: everything else. It only ever sees the messages for its own seat (state + events), sent through a
+     link that turns them into JSON text and back, exactly as a network would. It never touches the game itself. */
 (function (root) {
   const AT = root.AT, DATA = root.AT_DATA, CH = root.AT_CHARACTERS;
-  const store = AT.store, audio = AT.audio, S = AT.schedule;
+  const store = AT.store, audio = AT.audio, S = AT.schedule, R = AT.room;
   const $ = id => document.getElementById(id);
   const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), dmyBtn = $('dmyBtn'), choices = $('choices'), logEl = $('log');
 
   const today = new Date();
   const DAY = Math.max(1, S.dayNumber(today));
   $('dayNo').textContent = DAY;
+  const ENV = { data: DATA, characters: CH.CHARACTERS, sub: CH.SUB };
+  const CHAR = {}; CH.CHARACTERS.concat([CH.SUB]).forEach(c => { CHAR[c.id] = c; });
+  const COUNTS = S.sportCounts(DATA);
 
-  let game = null, scene = null, lid = null, mode = 'daily';
-  let last = performance.now(), tickAcc = 0, running = false;
+  let scene = null, home = null, running = false;
+  let last = performance.now(), tickAcc = 0;
   const perf = { n: 0, sum: 0, lastNow: performance.now() };
   const SPEED = Math.min(8, Math.max(1, +new URLSearchParams(location.search).get('speed') || 1)); // test aid only
+
+  /* ================= HOST (would be the server) ================= */
+  const host = {
+    room: null, mode: null, lastSaved: 0,
+    open(cfg, saved) {
+      this.room = saved ? R.Room.restore(saved, ENV) : new R.Room(cfg, ENV);
+      this.mode = this.room.cfg.mode; this.lastSaved = this.room.step;
+      return this.room;
+    },
+    begin() { if (!this.room.game.round) this.room.start(); },
+    advance(dt) { if (!this.room) return; this.room.advance(dt); if (this.room.step - this.lastSaved >= 30) this.save(); },
+    // The daily game is saved as it goes: config + every action. A refresh replays it to the same point.
+    save() {
+      if (!this.room || this.mode !== 'daily') return;
+      this.lastSaved = this.room.step;
+      if (this.room.game.phase === 'over') store.del('run-' + DAY); else store.set('run-' + DAY, this.room.save());
+    },
+    close() { this.room = null; }
+  };
+
+  /* ================= SCREEN ================= */
+  let link = null, st = null, me = 0, mode = 'daily', tension = 0, shownT = 0;
 
   /* ---------------- layout that survives the on-screen keyboard ---------------- */
   function fit() {
@@ -21,7 +51,7 @@
     app.style.setProperty('--vh', h + 'px');
     app.style.top = (vv ? vv.offsetTop : 0) + 'px';
     if (scene) scene.resize();
-    if (lid && !$('titleScreen').hidden) lid.resize();
+    if (home && !$('titleScreen').hidden) home.resize();
   }
   if (root.visualViewport) { root.visualViewport.addEventListener('resize', fit); root.visualViewport.addEventListener('scroll', fit); }
   root.addEventListener('resize', fit);
@@ -40,6 +70,9 @@
     }
     const l = decks[key].pop(); decks[key + '_last'] = l; return l;
   }
+  // Whose lines a seat speaks: its character, the Sub for an absent person, nobody for a person.
+  const voice = i => { const s = st.seats[i]; return s.kind === 'bot' ? s.look : s.status === 'away' ? 'sub' : null; };
+  const quip = (i, kind) => { const v = voice(i); return v ? line(v, kind) : null; };
 
   /* ---------------- the little log under the table ---------------- */
   function log(text, cls) {
@@ -48,111 +81,133 @@
     [...logEl.children].forEach((el, i) => { if (i > 0) el.classList.add('old'); if (i > 1) el.remove(); });
   }
 
-  const nameOf = i => i === 0 ? 'You' : game.players[i].name;
-  const possessive = i => i === 0 ? 'Your' : game.players[i].name + '\u2019s';
+  const nameOf = i => i === me ? 'You' : st.seats[i].name;
+  const possessive = i => i === me ? 'Your' : st.seats[i].name + '\u2019s';
 
   function setHolderLine(text, you) { const el = $('holderLine'); el.textContent = text; el.classList.toggle('you', !!you); }
   function renderCards() {
-    const me = game.players[0];
-    $('myCards').innerHTML = me.cards ? '<i class="yellow"></i>' + (me.cards > 1 ? '<i class="red"></i>' : '') : '';
+    const c = st.seats[me].cards;
+    $('myCards').innerHTML = c ? '<i class="yellow"></i>' + (c > 1 ? '<i class="red"></i>' : '') : '';
   }
   function setInputState() {
-    const mine = game && game.phase === 'live' && game.holder === 0;
+    const mine = st && st.phase === 'live' && st.holder === me;
     goBtn.classList.toggle('idle', !mine);
-    dmyBtn.hidden = !game || !game.dummies || game.phase === 'over';
+    dmyBtn.hidden = !st || !st.mine.dummies || st.phase === 'over';
     dmyBtn.classList.toggle('idle', !mine);
     input.classList.toggle('waiting', !mine);
-    input.placeholder = mine ? 'Your ball. Name one.' : game && game.holder >= 0 && game.phase === 'live' ? possessive(game.holder) + ' ball...' : 'Type ahead if you like';
+    input.placeholder = mine ? 'Your ball. Name one.' : st && st.phase === 'live' ? possessive(st.holder) + ' ball...' : 'Type ahead if you like';
+  }
+  function setLabel(rd, animate) {
+    const cat = rd.cat;
+    const lab = $('label');
+    if (animate) { lab.classList.remove('flip'); void lab.offsetWidth; lab.classList.add('flip'); }
+    $('sportName').textContent = DATA.SPORTS[cat.sport].name;
+    const rt = $('roundType'); rt.textContent = rd.typeName; rt.className = 't-' + rd.rtype; if (animate) { void rt.offsetWidth; rt.classList.add('stamp'); }
+    $('roundNo').textContent = (st.stage > 1 ? 'Table ' + st.stage + ' \u00b7 ' : '') + 'Round ' + rd.n;
+    $('catTitle').textContent = cat.title;
+    const hint = $('catHint');
+    hint.innerHTML = '';
+    if (rd.bannedNames.length) hint.innerHTML = '<b>Banned:</b> ' + rd.bannedNames.map(esc).join(', ');
+    else hint.textContent = cat.hint || '';
+    if (rd.rtype === 'quick') hint.textContent = (cat.hint ? cat.hint + '. ' : '') + 'Less time on the clock.';
+    if (rd.rtype === 'switch') hint.textContent = (cat.hint ? cat.hint + '. ' : '') + 'Direction can flip.';
   }
 
-  /* ---------------- engine events ---------------- */
+  /* Put the table back exactly as the state says (after a refresh, or on joining). */
+  function applySync() {
+    scene.setPlayers(st.seats.map(s => ({ name: s.name, look: s.look, kind: s.kind, status: s.status })), me);
+    scene.reset();
+    st.seats.forEach((s, i) => { const f = scene.figs[i]; f.cards = s.cards; if (s.out) { f.out = true; f.hidden = true; scene.vacant.add(i); } });
+    if (st.round) { setLabel(st.round, false); scene.changeSport(st.round.cat.sport, true); }
+    scene.setHolder(st.phase === 'live' || st.phase === 'ambiguous' ? st.holder : -1);
+    if (st.phase === 'live' || st.phase === 'ambiguous') setHolderLine(st.holder === me ? 'Your ball' : nameOf(st.holder) + ' has it', st.holder === me);
+    scene.setDir(st.dir);
+    $('score').textContent = st.seats[me].score;
+    renderCards(); setInputState();
+    if (st.mine.pending && st.mine.pending.kind === 'nutmeg') showNutmeg(st.mine.pending.options);
+    if (st.mine.pending && st.mine.pending.kind === 'ambiguous') showAmbiguous('', st.mine.pending.options);
+    if (st.result) showEnd(st.result);
+  }
+
+  function onMessage(m) {
+    if (m.state) st = m.state;
+    if (m.kind === 'sync') { applySync(); return; }
+    if (m.kind === 'tension') { tension = m.t; return; }
+    if (m.kind === 'ev') onEvent(m.ev);
+  }
+
+  function act(action, ...args) {
+    if (!link) return { ok: false };
+    const r = link.act(action, ...args);
+    host.save();
+    return r;
+  }
+
+  /* ---------------- events for this seat ---------------- */
   function onEvent(e) {
+    const i = e.seat;
     switch (e.type) {
       case 'round': {
-        const rd = e.round, cat = rd.cat;
-        const lab = $('label'); lab.classList.remove('flip'); void lab.offsetWidth; lab.classList.add('flip');
-        $('sportName').textContent = DATA.SPORTS[cat.sport].name;
-        const rt = $('roundType'); rt.textContent = e.typeName; rt.className = 't-' + rd.type; void rt.offsetWidth; rt.classList.add('stamp');
-        $('roundNo').textContent = (game.stage > 1 ? 'Table ' + game.stage + ' · ' : '') + 'Round ' + rd.n;
-        $('catTitle').textContent = cat.title;
-        const hint = $('catHint');
-        hint.innerHTML = '';
-        if (e.bannedNames.length) { hint.innerHTML = '<b>Banned:</b> ' + e.bannedNames.map(esc).join(', '); }
-        else hint.textContent = cat.hint || '';
-        if (rd.type === 'quick') hint.textContent = (cat.hint ? cat.hint + '. ' : '') + 'Less time on the clock.';
-        if (rd.type === 'switch') hint.textContent = (cat.hint ? cat.hint + '. ' : '') + 'Direction can flip.';
-        scene.changeSport(cat.sport);
+        setLabel(Object.assign({}, st.round, { n: e.n, rtype: e.rtype, typeName: e.typeName, cat: e.cat, bannedNames: e.bannedNames }), true);
+        scene.changeSport(e.cat.sport);
         scene.setHolder(-1);
         scene.setDir(1);
         audio.ratchet(); setTimeout(() => audio.wind(5), 500);
-        log('Round ' + rd.n + ': ' + e.typeName, 'sys');
+        log('Round ' + e.n + ': ' + e.typeName, 'sys');
         setHolderLine('Winding up...');
         break;
       }
-      case 'kickoff': scene.setHolder(e.holder); audio.whistleShort && audio.whistleShort(); audio.knock(1.3); break;
+      case 'kickoff': scene.setHolder(i); audio.whistleShort && audio.whistleShort(); audio.knock(1.3); break;
       case 'restart': setHolderLine('Play on'); break;
       case 'turn': {
-        scene.setHolder(e.holder);
-        if (e.human) { setHolderLine('Your ball', true); if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) input.focus(); }
-        else setHolderLine(nameOf(e.holder) + ' has it');
+        scene.setHolder(i);
+        if (i === me) { setHolderLine('Your ball', true); if (document.activeElement !== input && !matchMedia('(pointer: coarse)').matches) input.focus(); }
+        else setHolderLine(nameOf(i) + ' has it');
         varBtn.hidden = true;
         setInputState();
         break;
       }
       case 'think': {
-        scene.think(e.player, true);
-        const l = Math.random() < 0.45 ? line(game.players[e.player].id, 'think') : null;
-        scene.say(e.player, l || '...', l ? 'line' : 'think', 3);
+        scene.think(i, true);
+        const l = Math.random() < 0.45 ? quip(i, 'think') : null;
+        scene.say(i, l || '...', l ? 'line' : 'think', 3);
         break;
       }
       case 'reject': {
         if (e.why === 'cancel') break;
-        const who = e.player;
-        scene.say(who, e.text, 'no', 1.8); scene.react(who, 'wrong'); audio.wrong();
+        scene.say(i, e.text, 'no', 1.8); scene.react(i, 'wrong'); audio.wrong();
         const reasonText = e.why === 'used' ? 'already had' : e.why === 'banned' ? 'banned this round' : (e.reason || 'not on the list');
-        log(nameOf(who) + ': ' + e.text + ' \u2014 ' + reasonText, 'no');
-        if (who === 0) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); varBtn.hidden = !e.canVar; }
-        else if (Math.random() < 0.5) { const l = line(game.players[who].id, 'wrong'); if (l) setTimeout(() => scene.say(who, l, 'line', 1.4), 900); }
+        log(nameOf(i) + ': ' + e.text + ' \u2014 ' + reasonText, 'no');
+        if (i === me) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); varBtn.hidden = !e.canVar; }
+        else if (Math.random() < 0.5) { const l = quip(i, 'wrong'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.4), 900); }
         break;
       }
-      case 'ambiguous': {
-        const surname = e.text.trim();
-        choices.innerHTML = '<p>Which ' + esc(surname) + '?</p>';
-        e.options.forEach(o => { const b = mkBtn(o.name, () => { clearChoices(); game.chooseAmbiguous(o.idx); }); choices.appendChild(b); });
-        choices.appendChild(mkBtn('Neither', () => { clearChoices(); game.chooseAmbiguous(null); }));
-        choices.hidden = false;
-        break;
-      }
+      case 'ambiguous': if (i === me) showAmbiguous(e.text, e.options); else scene.say(i, '?', 'think', 1.5); break;
       case 'accept': {
-        const who = e.player;
-        scene.think(who, false);
-        scene.say(who, e.name, e.rare ? 'rare' : e.viaVar ? 'var' : 'ok', 1.9);
-        if (who === 0) {
+        scene.think(i, false);
+        scene.say(i, e.name, e.rare ? 'rare' : e.viaVar ? 'var' : 'ok', 1.9);
+        if (i === me) {
           input.value = ''; varBtn.hidden = true; $('score').textContent = e.score; audio[e.rare ? 'rare' : 'good']();
           if (e.rare && e.streak > 1) { log('Deep cut \u00d7' + e.streak + ': +' + e.bonus, 'rare'); setTimeout(() => scene.say('ref', 'Deep cut \u00d7' + e.streak, 'line', 1.2), 300); }
-        }
-        else audio.knock(0.9 + Math.random() * 0.3);
-        log(nameOf(who) + ': ' + e.name + (e.rare ? '  (rare)' : '') + (e.viaVar ? '  (VAR)' : ''), e.rare ? 'rare' : '');
-        if (who !== 0 && Math.random() < 0.3) { const l = line(game.players[who].id, 'pass'); if (l) setTimeout(() => scene.say(who, l, 'line', 1.2), 1300); }
+        } else audio.knock(0.9 + Math.random() * 0.3);
+        log(nameOf(i) + ': ' + e.name + (e.rare ? '  (rare)' : '') + (e.viaVar ? '  (VAR)' : ''), e.rare ? 'rare' : '');
+        if (i !== me && Math.random() < 0.3) { const l = quip(i, 'pass'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.2), 1300); }
         break;
       }
-      case 'dummyEarned': log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); break;
-      case 'dummy': scene.say(0, 'Dummy!', 'rare', 1.2); scene.react(0, 'cheer'); log('You: dummy. It runs on to ' + nameOf(e.to) + '.', 'sys'); break;
-      case 'var': log('VAR: overturned. Added to the check list.', 'sys'); saveVar(e.record); break;
+      case 'dummyEarned': if (i === me) { log('Two rare ones: you\u2019ve earned a Dummy.', 'sys'); audio.ratchet(); setInputState(); } break;
+      case 'dummy': scene.say(i, 'Dummy!', 'rare', 1.2); scene.react(i, 'cheer'); log(nameOf(i) + ': dummy. It runs on to ' + nameOf(e.to) + '.', 'sys'); break;
+      case 'var': log((i === me ? 'VAR' : nameOf(i) + '\u2019s VAR') + ': overturned.' + (i === me ? ' Added to the check list.' : ''), 'sys'); if (i === me && e.record) saveVar(e.record); break;
       case 'switch': scene.setDir(e.dir); audio.ratchet(); log('Switch! Play goes the other way.', 'sys'); break;
-      case 'nutmeg': {
-        audio.rare();
-        choices.innerHTML = '<p>Nutmeg. Who gets it?</p>';
-        e.options.forEach(j => { const b = mkBtn(game.players[j].name, () => pickNutmeg(j)); b.classList.add('nut'); choices.appendChild(b); });
-        choices.hidden = false;
-        scene.highlight = e.options;
-        setHolderLine('Nutmeg: pick a victim', true);
+      case 'nutmeg': if (i === me) { audio.rare(); showNutmeg(e.options); } break;
+      case 'status': {
+        scene.setAway(i, e.status === 'away');
+        log(nameOf(i) + (e.status === 'away' ? ' has dropped out. The Sub is on.' : ' is back.'), 'sys');
         break;
       }
       case 'pass': {
         clearChoices(); scene.highlight = null;
-        const lead = scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
-        setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + (e.to === 0 ? 'You' : nameOf(e.to)), e.to === 0);
+        scene.pass(e.from, e.to, e.sport, e.duration, e.nutmeg);
+        setHolderLine((e.nutmeg ? 'Nutmeg! ' : e.dummy ? 'Dummy! ' : '') + '\u2192 ' + nameOf(e.to), e.to === me);
         setInputState();
         break;
       }
@@ -160,15 +215,18 @@
       case 'empty': log('That\u2019s the lot. Nothing left.', 'sys'); break;
       case 'whistle': {
         clearChoices(); scene.highlight = null; varBtn.hidden = true;
-        const i = e.player, red = e.red;
+        const red = e.red;
         audio.whistle(); setTimeout(() => (red ? audio.groan() : audio.cheer()), 250);
         scene.whistle(i, red ? 'red' : 'yellow', e.exit, () => {});
-        setHolderLine((red ? 'Red card: ' : 'Yellow card: ') + nameOf(i), i === 0);
-        log('Whistle. ' + (i === 0 ? 'You\u2019re' : nameOf(i) + '\u2019s') + (red ? ' sent off.' : ' booked.'), 'sys');
-        if (i !== 0) {
-          const l = line(game.players[i].id, red ? 'red' : 'yellow');
+        setHolderLine((red ? 'Red card: ' : 'Yellow card: ') + nameOf(i), i === me);
+        log('Whistle. ' + (i === me ? 'You\u2019re' : nameOf(i) + '\u2019s') + (red ? ' sent off.' : ' booked.'), 'sys');
+        if (i !== me) {
+          const l = quip(i, red ? 'red' : 'yellow');
           if (l) setTimeout(() => scene.say(i, l, 'line', 1.6), 500);
-          if (red) { const others = game.active().filter(j => j !== 0 && j !== i); if (others.length) { const g = others[Math.floor(Math.random() * others.length)]; const gl = line(game.players[g].id, 'gloat'); if (gl) setTimeout(() => scene.say(g, gl, 'line', 1.3), 1700); } }
+          if (red) {
+            const others = st.seats.map((s, j) => j).filter(j => j !== me && j !== i && !st.seats[j].out && voice(j));
+            if (others.length) { const g = others[Math.floor(Math.random() * others.length)]; const gl = quip(g, 'gloat'); if (gl) setTimeout(() => scene.say(g, gl, 'line', 1.3), 1700); }
+          }
         } else renderCards();
         scene.say('ref', red ? 'Off!' : 'Booked.', 'line', 1.2);
         setInputState();
@@ -178,15 +236,28 @@
         audio.cheer(); setTimeout(() => audio.wind(10), 900);
         setHolderLine('Last one standing', true);
         log('Table cleared. Winding them up tighter...', 'sys');
-        scene.figs[0].cheer();
+        scene.figs[me].cheer();
         break;
       }
       case 'stage': scene.reset(); log('Table ' + e.stage + '. They\u2019re quicker now.', 'sys'); break;
-      case 'over': setTimeout(() => showEnd(e.result), 2200); break;
+      case 'over': host.save(); setTimeout(() => showEnd(e.result), 2200); break;
     }
   }
 
-  function pickNutmeg(j) { clearChoices(); scene.highlight = null; game.chooseNutmeg(j); }
+  function showAmbiguous(text, options) {
+    choices.innerHTML = '<p>Which ' + esc(text.trim() || 'one') + '?</p>';
+    options.forEach((name, k) => choices.appendChild(mkBtn(name, () => { clearChoices(); act('chooseAmbiguous', k); })));
+    choices.appendChild(mkBtn('Neither', () => { clearChoices(); act('chooseAmbiguous', null); }));
+    choices.hidden = false;
+  }
+  function showNutmeg(options) {
+    choices.innerHTML = '<p>Nutmeg. Who gets it?</p>';
+    options.forEach(j => { const b = mkBtn(st.seats[j].name, () => pickNutmeg(j)); b.classList.add('nut'); choices.appendChild(b); });
+    choices.hidden = false;
+    scene.highlight = options;
+    setHolderLine('Nutmeg: pick a victim', true);
+  }
+  function pickNutmeg(j) { clearChoices(); scene.highlight = null; act('chooseNutmeg', j); }
   function clearChoices() { choices.hidden = true; choices.innerHTML = ''; }
   function mkBtn(text, fn) {
     const b = document.createElement('button'); b.type = 'button'; b.textContent = text;
@@ -199,21 +270,20 @@
   [goBtn, varBtn, dmyBtn].forEach(b => b.addEventListener('pointerdown', ev => ev.preventDefault()));
   $('form').addEventListener('submit', ev => {
     ev.preventDefault();
-    if (!game) return;
-    if (game.phase === 'ambiguous') return;
+    if (!st || st.phase === 'ambiguous') return;
     const v = input.value;
     if (!v.trim()) return;
-    const r = game.submit(v);
+    const r = act('submit', v);
     if (r.why === 'notyours') { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); }
     else if (!r.ok && r.why !== 'ambiguous') input.select();
   });
-  dmyBtn.addEventListener('click', () => { if (game && game.useDummy()) { input.value = ''; setInputState(); } });
-  varBtn.addEventListener('click', () => { if (game && game.useVar()) { varBtn.hidden = true; input.value = ''; } });
+  dmyBtn.addEventListener('click', () => { if (act('useDummy').ok) { input.value = ''; setInputState(); } });
+  varBtn.addEventListener('click', () => { if (act('useVar').ok) { varBtn.hidden = true; input.value = ''; } });
   $('cv').addEventListener('click', ev => {
-    if (!game || game.phase !== 'nutmeg') return;
+    if (!st || st.phase !== 'nutmeg' || !scene.highlight) return;
     const r = $('cv').getBoundingClientRect();
     const i = scene.hitTest(ev.clientX - r.left, ev.clientY - r.top);
-    if (i > 0 && scene.highlight && scene.highlight.includes(i)) pickNutmeg(i);
+    if (i >= 0 && scene.highlight.includes(i)) pickNutmeg(i);
   });
 
   /* ---------------- sound toggle ---------------- */
@@ -224,11 +294,11 @@
   muteBtn.addEventListener('click', () => { const m = !audio.muted; store.set('muted', m); applyMute(m); audio.init(); });
 
   /* ---------------- check list (VAR) ---------------- */
-  function saveVar(rec) { const list = store.get('checklist', []); list.push(rec); store.set('checklist', list); }
+  function saveVar(rec) { const list = store.get('checklist', []); list.push(Object.assign({}, rec, { date: rec.date || S.dateKey(new Date()) })); store.set('checklist', list); }
   // Download the list as JSON, and also copy it (downloads are blocked inside some hosted frames).
   function exportVar(ev) {
     const list = store.get('checklist', []);
-    const text = JSON.stringify({ exported: new Date().toISOString(), note: 'Answers accepted by VAR in Added Time. Check, then add to data/categories.js if right.', items: list }, null, 2);
+    const text = JSON.stringify({ exported: new Date().toISOString(), note: 'Answers accepted by VAR in Added Time. Check, then add to the data files if right.', items: list }, null, 2);
     try {
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       a.download = 'added-time-check-list.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -242,66 +312,97 @@
   $('lidExport').addEventListener('click', exportVar);
 
   /* ---------------- screens ---------------- */
-  function show(id) { ['titleScreen', 'howScreen', 'endScreen'].forEach(s => $(s).hidden = s !== id); }
+  function show(id) { ['titleScreen', 'howScreen', 'endScreen', 'setupScreen'].forEach(s => $(s).hidden = s !== id); }
 
   function statsLine() {
-    const st = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
+    const sts = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
     const done = store.get('daily-' + DAY, null);
+    const midway = !done && store.get('run-' + DAY, null);
     const bits = [];
-    if (st.played) bits.push('Played ' + st.played);
-    if (st.streak) bits.push('Streak ' + st.streak + (st.streak === 1 ? ' day' : ' days'));
-    if (st.best) bits.push('Best ' + st.best + ' pts');
+    if (sts.played) bits.push('Played ' + sts.played);
+    if (sts.streak) bits.push('Streak ' + sts.streak + (sts.streak === 1 ? ' day' : ' days'));
+    if (sts.best) bits.push('Best ' + sts.best + ' pts');
     const cl = store.get('checklist', []).length;
     $('lidExport').hidden = !cl;
     if (cl) $('lidExport').textContent = 'Export VAR check list (' + cl + ')';
     if (done) bits.push('Today: done, ' + done.score + ' pts');
+    if (midway) bits.push('Today: half-time. Carry on where you left off.');
     if (!store.persistent) bits.push('(Storage is blocked, so nothing will be kept)');
     $('stats').textContent = bits.join(' \u00b7 ');
-    $('playBtn').textContent = done ? 'Today\u2019s result' : 'Today\u2019s game';
+    $('playBtn').textContent = done ? 'Today\u2019s result' : midway ? 'Back to today\u2019s game' : 'Today\u2019s game';
   }
 
-  function startGame(m) {
+  function seedFrom(s) { return S.hashStr(s) || 1; }
+
+  /* The daily: you and the same five, the same categories for everyone. Saved as it goes. */
+  function startDaily() {
+    const done = store.get('daily-' + DAY, null);
+    if (done) { showEnd(done, true); return; }
+    const saved = store.get('run-' + DAY, null);
+    if (saved && saved.cfg && saved.cfg.day === DAY) {
+      try { openTable(null, saved); return; } catch (e) { store.del('run-' + DAY); }   // a save from older code: start again
+    }
+    let attempt = store.get('attempt-' + DAY, null);
+    if (!attempt) { attempt = Math.floor(Math.random() * 1e9); store.set('attempt-' + DAY, attempt); }
+    const seats = [{ kind: 'human', name: 'You' }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ kind: 'bot', chId: c.id })));
+    openTable({ seats, mode: 'daily', day: DAY, seed: seedFrom('daily/' + DAY + '/' + attempt), sports: null, date: S.dateKey(today) });
+  }
+
+  /* Practice: your choice of sports and table size, you plus computer players. */
+  function startPractice() {
+    const pick = loadPick();
+    const n = pick.seats;
+    const pool = CH.CHARACTERS.slice();
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+    const seats = [{ kind: 'human', name: 'You' }].concat(pool.slice(0, n - 1).map(c => ({ kind: 'bot', chId: c.id })));
+    openTable({ seats, mode: 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today) });
+  }
+
+  function openTable(cfg, saved) {
     audio.init(); audio.startCrowd();
-    mode = m;
-    if (m === 'daily') { const done = store.get('daily-' + DAY, null); if (done) { showEnd(done, true); return; } }
     show(null);
-    lid = null;
+    home = null;
     logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true;
-    game = new AT.engine.Game({ data: DATA, characters: CH.CHARACTERS, mode: m, day: DAY });
-    scene.setPlayers(game.players);
-    scene.reset();
-    $('score').textContent = '0'; renderCards();
-    game.on(onEvent);
-    game.start();
-    scene.changeSport(game.round.cat.sport, true);
+    if (link) link.close();
+    const room = host.open(cfg, saved);
+    mode = room.cfg.mode; me = 0; tension = 0; shownT = 0;
+    link = R.localLink(room, me, onMessage);     // sends a sync first, which sets up the table
+    host.begin();
+    if (saved) log('Carrying on where you left off.', 'sys');
     setInputState();
     if (!matchMedia('(pointer: coarse)').matches) input.focus();
     running = true;
   }
 
+  function cardsLine(r) { return r.cards.map(c => c === 'red' ? '\uD83D\uDFE5' : '\uD83D\uDFE8').join(''); }
   function shareText(r) {
     const head = r.mode === 'daily' ? 'Added Time #' + r.day : 'Added Time (practice)';
-    const cards = r.cards.map(c => c === 'red' ? '\uD83D\uDFE5' : '\uD83D\uDFE8').join('');
-    const mid = (r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon === 1 ? ' table. ' : ' tables. ') : '') + 'Sent off after ' + r.passes + (r.passes === 1 ? ' pass' : ' passes');
-    return head + '\n' + mid + '\n' + cards + (r.bestSport ? ' Best sport: ' + r.bestSport : '') + '\n' + 'Beat that.';
+    const end = r.out ? 'Sent off after ' + r.passes + (r.passes === 1 ? ' pass' : ' passes') : 'Still standing after ' + r.passes + (r.passes === 1 ? ' pass' : ' passes');
+    const mid = (r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon === 1 ? ' table. ' : ' tables. ') : '') + end;
+    return head + '\n' + mid + '\n' + 'Score: ' + r.score + (r.score === 1 ? ' pt' : ' pts') + '\n' + cardsLine(r) + (r.bestSport ? ' Best sport: ' + r.bestSport : '') + '\n' + 'Beat that.';
   }
+  const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 
   function showEnd(r, revisit) {
     running = false;
+    host.close(); if (link) { link.close(); link = null; }
     if (!revisit && r.mode === 'daily') {
-      store.set('daily-' + r.day, r);
-      const st = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
-      st.played++; st.streak = st.lastDay === r.day - 1 ? st.streak + 1 : st.lastDay === r.day ? st.streak : 1; st.lastDay = r.day;
-      st.best = Math.max(st.best || 0, r.score); store.set('stats', st);
+      if (!store.get('daily-' + r.day, null)) {
+        store.set('daily-' + r.day, r);
+        const sts = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
+        sts.played++; sts.streak = sts.lastDay === r.day - 1 ? sts.streak + 1 : sts.lastDay === r.day ? sts.streak : 1; sts.lastDay = r.day;
+        sts.best = Math.max(sts.best || 0, r.score); store.set('stats', sts);
+      }
+      store.del('run-' + r.day);
     } else if (!revisit) { const pb = store.get('practiceBest', 0); if (r.score > pb) store.set('practiceBest', r.score); }
-    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : 'Practice';
-    $('endTitle').textContent = r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : 'Sent off';
+    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : 'Practice \u00b7 ' + r.seats + ' players';
+    $('endTitle').textContent = r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
     $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);
     $('varBlock').hidden = !cl.length; $('varCount').textContent = cl.length;
-    const st = store.get('stats', null);
-    $('endStats').textContent = st && r.mode === 'daily' ? 'Streak ' + st.streak + ' \u00b7 best ' + st.best + ' pts' : '';
+    const sts = store.get('stats', null);
+    $('endStats').textContent = sts && r.mode === 'daily' ? 'Streak ' + sts.streak + ' \u00b7 best ' + sts.best + ' pts' : '';
     $('shareBtn').textContent = 'Copy result';
     show('endScreen');
     input.blur();
@@ -316,21 +417,87 @@
     }
     $('shareBtn').textContent = ok ? 'Copied' : 'Select and copy it';
   });
-  $('playBtn').addEventListener('click', () => startGame('daily'));
-  $('practiceBtn').addEventListener('click', () => startGame('practice'));
-  $('againBtn').addEventListener('click', () => startGame('practice'));
-  $('homeBtn').addEventListener('click', () => { show('titleScreen'); statsLine(); startLid(); });
+  $('playBtn').addEventListener('click', startDaily);
+  $('practiceBtn').addEventListener('click', openSetup);
+  $('againBtn').addEventListener('click', startPractice);
+  $('homeBtn').addEventListener('click', goHome);
+  $('setupBack').addEventListener('click', goHome);
   $('howBtn').addEventListener('click', () => show('howScreen'));
   document.querySelectorAll('.closeBtn').forEach(b => b.addEventListener('click', () => { show('titleScreen'); }));
+  function goHome() { show('titleScreen'); statsLine(); startHome(); }
 
-  /* ---------------- the lid: figures idling on the box art ---------------- */
-  let lidTimer = 0, lidHolder = 0;
-  function startLid() {
-    lid = new AT.Scene($('lidArt'), { lid: true });
-    const ps = [{ human: true }].concat(CH.CHARACTERS.map(c => ({ ch: c })));
-    lid.setPlayers(ps);
-    lid.changeSport(['darts', 'snooker', 'football', 'sumo', 'oddball'][DAY % 5], true);
-    lid.setHolder(1); lidHolder = 1;
+  /* ---------------- the sports picker (a toy box of painted blocks) ---------------- */
+  const MIN_P = AT.engine.MIN_SEATS, MAX_P = AT.engine.MAX_SEATS;
+  function loadPick() {
+    const p = store.get('sportsPick', null) || {};
+    const valid = new Set(COUNTS.map(c => c.id));
+    const sports = Array.isArray(p.sports) ? p.sports.filter(id => valid.has(id)) : COUNTS.map(c => c.id);
+    const seats = Math.min(MAX_P, Math.max(MIN_P, +p.seats || 6));
+    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats };
+  }
+  let pick = null;
+  function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
+  function openSetup() { pick = loadPick(); buildToybox(); refreshSetup(); show('setupScreen'); }
+  function buildToybox() {
+    const box = $('toybox'); box.innerHTML = '';
+    COUNTS.forEach(c => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tile'; b.dataset.id = c.id;
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; cv.className = 'tball'; cv.setAttribute('aria-hidden', 'true');
+      b.appendChild(cv);
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name; b.appendChild(nm);
+      const ct = document.createElement('span'); ct.className = 'ct'; ct.textContent = c.count; ct.title = c.count + ' categories'; b.appendChild(ct);
+      if (c.niche) { const n = document.createElement('span'); n.className = 'niche'; n.textContent = 'Niche'; b.appendChild(n); }
+      b.setAttribute('aria-label', c.name + ', ' + c.count + ' categories' + (c.niche ? ', niche' : ''));
+      b.addEventListener('click', () => { const k = pick.sports.indexOf(c.id); if (k >= 0) pick.sports.splice(k, 1); else pick.sports.push(c.id); audio.init(); audio.knock && audio.knock(1.2); refreshSetup(); });
+      box.appendChild(b);
+      drawBall(cv, c.id);
+    });
+  }
+  function drawBall(cv, sport) {
+    const st = AT.themes.BALLS[sport] || AT.themes.BALLS.football, c = cv.getContext('2d');
+    c.clearRect(0, 0, 64, 64); c.save(); c.translate(32, 33); c.scale(2.4, 2.4);
+    c.fillStyle = 'rgba(20,12,6,.25)'; c.beginPath(); c.ellipse(1.5, 8, 8, 2.5, 0, 0, Math.PI * 2); c.fill();
+    try { st.draw(c, (st.size || 5.5) * 1.15, 0.3); } catch (e) { /* a ball that needs more context: leave the shadow */ }
+    c.restore();
+  }
+  function refreshSetup() {
+    $('seatN').textContent = pick.seats;
+    $('seatNote').textContent = 'You and ' + (pick.seats - 1) + ' computer player' + (pick.seats > 2 ? 's' : '');
+    $('seatMinus').disabled = pick.seats <= MIN_P; $('seatPlus').disabled = pick.seats >= MAX_P;
+    document.querySelectorAll('#toybox .tile').forEach(t => t.setAttribute('aria-pressed', pick.sports.includes(t.dataset.id) ? 'true' : 'false'));
+    const need = AT.engine.categoriesNeeded(pick.seats), have = picked();
+    const enough = have >= need && pick.sports.length > 0;
+    $('needLine').textContent = !pick.sports.length ? 'Pick at least one sport.'
+      : enough ? pick.seats + ' players need ' + need + ' categories for a full game. You\u2019ve got ' + have + '.'
+      : 'Not enough: ' + pick.seats + ' players need ' + need + ' categories, these sports have ' + have + '. Add another.';
+    $('needLine').classList.toggle('short', !enough);
+    $('windBtn').disabled = !enough;
+  }
+  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats }); }
+  $('seatMinus').addEventListener('click', () => { pick.seats = Math.max(MIN_P, pick.seats - 1); refreshSetup(); });
+  $('seatPlus').addEventListener('click', () => { pick.seats = Math.min(MAX_P, pick.seats + 1); refreshSetup(); });
+  $('pickAll').addEventListener('click', () => { pick.sports = COUNTS.map(c => c.id); refreshSetup(); });
+  $('pickNone').addEventListener('click', () => { pick.sports = []; refreshSetup(); });
+  $('pickNiche').addEventListener('click', () => { pick.sports = COUNTS.filter(c => c.niche).map(c => c.id); refreshSetup(); });
+  $('pickSurprise').addEventListener('click', () => {
+    // three to five sports at random, topped up until there are enough for the table
+    const ids = COUNTS.map(c => c.id);
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    const want = 3 + Math.floor(Math.random() * 3), need = AT.engine.categoriesNeeded(pick.seats);
+    pick.sports = [];
+    for (const id of ids) { if (pick.sports.length >= want && picked() >= need) break; pick.sports.push(id); }
+    refreshSetup();
+  });
+  $('windBtn').addEventListener('click', () => { savePick(); startPractice(); });
+
+  /* ---------------- home: figures idling on the box art ---------------- */
+  let homeTimer = 0, homeHolder = 0;
+  function startHome() {
+    home = new AT.Scene($('lidArt'), { lid: true });
+    const ps = [{ human: true }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ ch: c })));
+    home.setPlayers(ps, 0);
+    home.changeSport(['darts', 'snooker', 'football', 'sumo', 'oddball'][DAY % 5], true);
+    home.setHolder(1); homeHolder = 1;
   }
 
   /* ---------------- main loop ---------------- */
@@ -338,44 +505,49 @@
     const dt = Math.min(0.1, (now - last) / 1000) * SPEED; last = now;
     // adaptive quality: if frames run slow for a couple of seconds, draw fewer pixels
     if (running && !document.hidden) {
-      perf.n++; perf.sum += (now - perf.lastNow); 
+      perf.n++; perf.sum += (now - perf.lastNow);
       if (perf.n >= 120) { const avg = perf.sum / perf.n; if (avg > 24 && scene.maxDpr !== 1) { scene.maxDpr = (scene.maxDpr || 2) > 1.5 ? 1.5 : 1; scene.resize(); } perf.n = 0; perf.sum = 0; }
     }
     perf.lastNow = now;
-    if (game && running) {
-      game.tick(dt);
-      const t = game.tension();
-      scene.frame(dt, t);
-      audio.crowd(t);
+    if (running && host.room) {
+      host.advance(dt);
+      shownT += (tension - shownT) * Math.min(1, dt * 6);       // the room sends tension in steps of 0.1; smooth it
+      if (!st || (st.phase !== 'live' && st.phase !== 'ambiguous')) shownT = Math.min(shownT, tension);
+      scene.frame(dt, shownT);
+      audio.crowd(shownT);
       // clockwork ticking that hurries as the end approaches (never a visible countdown)
-      if (game.phase === 'live' || game.phase === 'ambiguous') {
-        tickAcc += dt; const iv = 0.55 - 0.4 * t;
-        if (tickAcc >= iv) { tickAcc = 0; audio.tick(t); }
+      if (st && (st.phase === 'live' || st.phase === 'ambiguous')) {
+        tickAcc += dt; const iv = 0.55 - 0.4 * shownT;
+        if (tickAcc >= iv) { tickAcc = 0; audio.tick(shownT); }
       }
     }
-    if (lid && !$('titleScreen').hidden) {
-      lidTimer += dt;
-      if (lidTimer > 1.8 && !lid.ball) { lidTimer = 0; let to = 1 + Math.floor(Math.random() * 5); if (to === lidHolder) to = to % 5 + 1; lid.pass(lidHolder, to, lid.sport, 0.8); lidHolder = to; }
-      lid.frame(dt, 0);
+    if (home && !$('titleScreen').hidden) {
+      homeTimer += dt;
+      if (homeTimer > 1.8 && !home.ball) { homeTimer = 0; let to = 1 + Math.floor(Math.random() * 5); if (to === homeHolder) to = to % 5 + 1; home.pass(homeHolder, to, home.sport, 0.8); homeHolder = to; }
+      home.frame(dt, 0);
     }
     requestAnimationFrame(loop);
   }
-  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) host.save(); });
+  root.addEventListener('pagehide', () => host.save());
 
   /* ---------------- boot ---------------- */
   scene = new AT.Scene($('cv'));
-  scene.setPlayers([{ human: true }].concat(CH.CHARACTERS.map(c => ({ ch: c }))));
+  scene.setPlayers([{ human: true }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ ch: c }))), 0);
   scene.changeSport('darts', true);
-  scene.onRelease = b => { const st = AT.themes.BALLS[b.sport]; if (st && audio[st.sound]) audio[st.sound](st.sound === 'roll' ? 0.5 : st.sound === 'wind' ? 4 : 1); };
+  scene.onRelease = b => { const bs = AT.themes.BALLS[b.sport]; if (bs && audio[bs.sound]) audio[bs.sound](bs.sound === 'roll' ? 0.5 : bs.sound === 'wind' ? 4 : 1); };
   scene.onLand = () => audio.knock(1.1);
   scene.onSfx = k => audio[k] && audio[k]();
   scene.onThunk = () => audio.thud();
   fit();
   statsLine();
-  startLid();
+  startHome();
   show('titleScreen');
   requestAnimationFrame(loop);
 
-  // test hook (harmless in play): lets automated checks drive the engine
-  root.__AT = { get game() { return game; }, get scene() { return scene; }, startGame };
+  // Test hook (harmless in play). `room` is the host side, for automated checks only; the screen never uses it.
+  root.__AT = {
+    get state() { return st; }, get scene() { return scene; }, get room() { return host.room; }, get me() { return me; },
+    startDaily, startPractice, openSetup, act, openTable
+  };
 })(window);

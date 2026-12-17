@@ -2,13 +2,17 @@
 (function (root) {
   const { TOPS, PROPS, BALLS, VARIANTS, rnd, ell, INK } = root.AT.themes;
   const { Figure, Spring, shade, setReduced, lineXY } = root.AT.figures;
+  const CHARS = {}; ((root.AT_CHARACTERS && root.AT_CHARACTERS.CHARACTERS) || []).forEach(c => { CHARS[c.id] = c; });
   const TAU = Math.PI * 2;
   const W = 400;
   const CX = 200, RX = 186, TH = 20, SEAT_RX = 142;
   // vertical layout adapts to the space left (tall phone vs keyboard open); set per scene
   let H = 352, CY = 200, RY = 98, SEAT_RY = 72, FIG = 1.2;
   const REF_POS = { x: CX + 74, y: 88 };
-  const ANGLES = [90, 140, 220, 270, 320, 40].map(d => d * Math.PI / 180);
+  // Seats go round the table clockwise from the viewer, who always sits at the front (90 degrees).
+  function seatAngle(rel, n) { return (90 + rel * 360 / n) * Math.PI / 180; }
+  // Painted colours for people at the table who aren't the viewer (bobble hat and scarf in their colour).
+  const PUNTER_COLS = ['#3e5b7a', '#a8342b', '#2f4a3c', '#d6a93a', '#6a3b5c', '#7a4527', '#24384a', '#5d6b3a', '#b8862f', '#5a2f4a'];
   function useLayout(L) { H = L.H; CY = L.CY; RY = L.RY; SEAT_RY = L.SEAT_RY; FIG = L.FIG; REF_POS.y = L.REFY; }
 
   const ease = t => t < 0 ? 0 : t > 1 ? 1 : t * t * (3 - 2 * t);
@@ -43,15 +47,25 @@
       this.resize();
     }
 
-    setPlayers(players) {
+    /* players: [{name, look, kind, status}] in seat order; me: the seat drawn at the front, seen from behind.
+       (Older callers pass {human:true} or {ch}; both still work.) */
+    setPlayers(players, me) {
+      if (me == null) me = Math.max(0, players.findIndex(p => p.human));
+      this.me = me;
       this.figs = players.map((p, i) => {
-        const spec = p.human
-          ? { id: 'you', name: 'You', human: true, paint: { body: '#e2d2ac', trim: '#a8342b', skin: '#e2b48f', hair: '#5a3b22', base: '#a8342b' } }
-          : { id: p.ch.id, name: p.ch.name, look: p.ch.look, paint: p.ch.paint };
-        const f = new Figure(spec); f.seat = i; return f;
+        let spec;
+        if (i === me) spec = { id: 'you', name: 'You', human: true, paint: { body: '#e2d2ac', trim: '#a8342b', skin: '#e2b48f', hair: '#5a3b22', base: '#a8342b' } };
+        else if (p.ch) spec = { id: p.ch.id, name: p.ch.name, look: p.ch.look, paint: p.ch.paint };
+        else if (p.look && p.look !== 'punter' && CHARS[p.look]) { const c = CHARS[p.look]; spec = { id: c.id, name: p.name || c.name, look: c.look, paint: c.paint }; }
+        else {
+          const col = PUNTER_COLS[i % PUNTER_COLS.length];
+          spec = { id: 'punter' + i, name: p.name || 'Player ' + (i + 1), look: 'punter', paint: { body: '#d8c8a5', trim: col, skin: ['#e2b48f', '#c98f68', '#8d5a3b', '#f0c9a8'][i % 4], hair: '#3a2c20', base: col, accent: col } };
+        }
+        const f = new Figure(spec); f.seat = i; f.away = p.status === 'away'; return f;
       });
       this.vacant = new Set();
     }
+    setAway(i, away) { const f = this.figs[i]; if (f) f.away = !!away; }
 
     resize() {
       const r = this.cv.getBoundingClientRect();
@@ -78,8 +92,12 @@
 
     seatPos(i) {
       useLayout(this.L);
-      const a = ANGLES[i];
-      return { x: CX + Math.cos(a) * SEAT_RX, y: CY + Math.sin(a) * SEAT_RY, s: FIG * (0.88 + 0.14 * Math.sin(a)), a };
+      const n = Math.max(2, this.figs.length), rel = ((i - (this.me || 0)) % n + n) % n;
+      const a = seatAngle(rel, n);
+      // more seats: smaller figures, pushed a little further out
+      const crowd = n <= 6 ? 1 : 1 - (n - 6) * 0.07;
+      const rx = SEAT_RX * (n <= 6 ? 1 : 1 + (n - 6) * 0.025), ry = SEAT_RY * (n <= 6 ? 1 : 1 + (n - 6) * 0.03);
+      return { x: CX + Math.cos(a) * rx, y: CY + Math.sin(a) * ry, s: FIG * crowd * (0.88 + 0.14 * Math.sin(a)), a };
     }
 
     /* ---------- events from the UI ---------- */
@@ -508,7 +526,7 @@
     drawNamePlate(c, i) {
       const f = this.figs[i]; if (f.hidden || f.exit) return;
       const p = this.seatPos(i);
-      const name = f.spec.human ? 'YOU' : f.spec.name.toUpperCase();
+      const name = f.spec.human ? 'YOU' : f.away ? 'SUB' : f.spec.name.toUpperCase();
       c.font = `${Math.round(8.5 * p.s * 10) / 10}px "Alfa Slab One", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
       const w = c.measureText(name).width + 8;
       const y = p.y + 12 * p.s;

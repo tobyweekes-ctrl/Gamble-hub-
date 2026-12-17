@@ -12,6 +12,10 @@
     mem[k] = s;
     try { if (ls) ls.setItem(P + k, s); } catch (e) { /* quota or blocked: memory copy is enough */ }
   }
+  function del(k) {
+    delete mem[k];
+    try { if (ls) ls.removeItem(P + k); } catch (e) { /* nothing to do */ }
+  }
   root.AT = root.AT || {};
-  root.AT.store = { get, set, persistent: !!ls };
+  root.AT.store = { get, set, del, persistent: !!ls };
 })(window);

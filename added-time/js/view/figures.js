@@ -134,7 +134,7 @@
       c.rotate(this.lean.x + wob + (this.extraRot || 0));
       c.scale(1 + sq * 0.55, 1 - sq);
 
-      const wide = sp.look === 'kev' ? 3 : sp.look === 'ref' ? 1 : 0;
+      const wide = sp.look === 'kev' ? 3 : sp.look === 'baz' ? 2 : sp.look === 'gordon' ? 1.5 : sp.look === 'ref' ? 1 : 0;
       // wind-up key behind the body
       if (!sp.ref) this.drawKey(c, sp.human);
       // arms behind for the far side? keep simple: left arm behind body
@@ -198,6 +198,26 @@
         c.fillStyle = P.trim; c.font = '700 9px Alfa Slab One, serif'; c.textAlign = 'center'; c.fillText('7', m, -14); }
       else if (sp.look === 'nadia') { c.fillStyle = P.trim; c.fillRect(-6, -14 + m, 12, 6); c.fillStyle = shade(P.body, -0.2); c.fillRect(-7, -37, 2, 10); c.fillRect(5, -37, 2, 10); }
       else if (sp.look === 'thelma') { c.fillStyle = P.trim; c.fillRect(-14, -12, 28, 12); c.fillStyle = '#f1ead8'; for (let i = -3; i <= 3; i++) { c.beginPath(); c.arc(i * 2.2, -34 + Math.abs(i) * -0.4 + 2, 1.3, 0, TAU); c.fill(); } }
+      else if (sp.look === 'mo') { // cab jacket: zip, collar, a pen in the top pocket
+        c.fillStyle = P.trim; c.fillRect(-0.6 + m, -36, 1.2, 36); c.beginPath(); c.moveTo(-8, -37); c.lineTo(-2, -31); c.lineTo(-1, -37); c.fill(); c.beginPath(); c.moveTo(8, -37); c.lineTo(2, -31); c.lineTo(1, -37); c.fill();
+        c.fillStyle = shade(P.body, -0.25); c.fillRect(3, -26, 6, 5); c.fillStyle = '#e8dcc0'; c.fillRect(6, -29, 1.2, 4); }
+      else if (sp.look === 'pam') { // club blazer, crest and pearls
+        c.fillStyle = P.trim; c.beginPath(); c.moveTo(-6, -37); c.lineTo(0, -27); c.lineTo(6, -37); c.fill();
+        c.fillStyle = '#efe3c6'; c.fillRect(-9 + m, -26, 5, 6); c.fillStyle = '#a8342b'; c.fillRect(-8 + m, -25, 3, 1.4); c.fillRect(-7.2 + m, -25, 1.4, 4);
+        c.fillStyle = '#fbf6ea'; for (let i = -3; i <= 3; i++) { c.beginPath(); c.arc(i * 1.9, -35 + Math.abs(i) * -0.6 + 3.2, 1.1, 0, TAU); c.fill(); } }
+      else if (sp.look === 'baz') { // tracksuit stripes and a whistle on a cord
+        c.fillStyle = P.trim; c.fillRect(-12, -36, 2.4, 36); c.fillRect(9.6, -36, 2.4, 36);
+        c.strokeStyle = P.trim; c.lineWidth = 0.9; c.beginPath(); c.moveTo(-5, -37); c.quadraticCurveTo(0, -22, 5, -37); c.stroke();
+        c.fillStyle = '#c9c2b0'; c.fillRect(-2 + m, -25, 4, 2.4); c.strokeStyle = INK; c.lineWidth = 0.6; c.strokeRect(-2 + m, -25, 4, 2.4); }
+      else if (sp.look === 'yuki') { // cream jumper, long scarf
+        c.fillStyle = P.trim; c.fillRect(-10, -37, 20, 5); c.fillRect(2 + m, -33, 5, 22); c.fillStyle = P.accent; c.fillRect(2 + m, -16, 5, 1.5); c.fillRect(2 + m, -13, 5, 1.5);
+        c.fillStyle = 'rgba(42,33,24,.12)'; for (let i = -9; i < 10; i += 3) c.fillRect(i, -30, 1, 28); }
+      else if (sp.look === 'gordon') { // cardigan over a tie, ring binder pen
+        c.fillStyle = '#e8dcc0'; c.beginPath(); c.moveTo(-5, -37); c.lineTo(0, -12); c.lineTo(5, -37); c.fill();
+        c.fillStyle = P.accent; c.beginPath(); c.moveTo(-1.3, -35); c.lineTo(1.3, -35); c.lineTo(2, -20); c.lineTo(0, -17); c.lineTo(-2, -20); c.fill();
+        c.fillStyle = '#efe3c6'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(-6.5, -26 + i * 7, 1, 0, TAU); c.fill(); } }
+      else if (sp.look === 'punter') { // supporter's scarf in the seat's colour
+        c.fillStyle = P.trim; c.fillRect(-10, -37, 20, 5); c.fillRect(-7 + m, -33, 5, 18); c.fillStyle = '#efe3c6'; c.fillRect(-7 + m, -29, 5, 2); c.fillRect(-7 + m, -23, 5, 2); }
       else if (sp.ref) { c.fillStyle = '#efe3c6'; c.beginPath(); c.moveTo(-6, -37); c.lineTo(0, -32); c.lineTo(6, -37); c.fill(); c.fillStyle = '#e8c23a'; c.fillRect(6 + m, -30, 3, 4); }
       // paint shading: darker right flank, a highlight stroke on the left
       c.fillStyle = 'rgba(20,10,0,.2)'; c.fillRect(4 + wide, -40, 12, 40);
@@ -228,6 +248,8 @@
       c.fillStyle = P.hair;
       if (sp.look === 'thelma') { c.beginPath(); c.ellipse(0, cy - 9, 10, 13, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke(); }
       if (sp.look === 'nadia') { c.beginPath(); c.ellipse(-R + 1, cy + 4, 4, 9, 0.5, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
+      if (sp.look === 'baz') { c.beginPath(); c.ellipse(0, cy + 6, R + 1, 9, 0, 0, Math.PI); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }   // the mullet
+      if (sp.look === 'yuki') { c.beginPath(); c.moveTo(-R - 2, cy); c.lineTo(-R - 2, cy + 9); c.lineTo(R + 2, cy + 9); c.lineTo(R + 2, cy); c.arc(0, cy, R + 2, 0, Math.PI, true); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
       // face
       c.fillStyle = P.skin; c.beginPath(); c.ellipse(0, cy, R, R * 1.02, 0, 0, TAU); c.fill();
       c.fillStyle = 'rgba(20,10,0,.14)'; c.beginPath(); c.ellipse(R * 0.45, cy + 1, R * 0.55, R * 0.95, 0, -Math.PI / 2, Math.PI / 2); c.fill();
@@ -241,6 +263,14 @@
       else if (sp.look === 'nadia') { c.beginPath(); c.arc(0, cy - 1, R, Math.PI, 0); c.quadraticCurveTo(2, cy - 4, -R, cy); c.fill(); c.stroke();
         c.strokeStyle = '#2a2118'; c.lineWidth = 2.4; c.beginPath(); c.arc(0, cy, R + 1.5, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); c.fillStyle = '#2a2118'; c.fillRect(-R - 3, cy - 2, 4, 7); c.fillRect(R - 1, cy - 2, 4, 7); }
       else if (sp.look === 'thelma') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI * 0.95, Math.PI * 2.05); c.quadraticCurveTo(0, cy - 4, -R, cy); c.fill(); c.stroke(); }
+      else if (sp.look === 'mo') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(0, cy - 7, -R, cy - 2); c.fill(); c.stroke(); c.fillRect(-R, cy - 3, 2.5, 6); c.fillRect(R - 2.5, cy - 3, 2.5, 6); }
+      else if (sp.look === 'pam') { for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 4.4, cy - R + 1 + Math.abs(i) * 1.6, 4.2, 0, TAU); c.fill(); c.stroke(); } }
+      else if (sp.look === 'baz') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.fillStyle = P.trim; c.fillRect(-R, cy - 5, R * 2, 3); c.strokeRect(-R, cy - 5, R * 2, 3); }
+      else if (sp.look === 'yuki') { c.beginPath(); c.moveTo(-R - 1, cy - 1); c.arc(0, cy - 1, R + 1, Math.PI, 0); c.lineTo(R + 1, cy - 3); c.lineTo(-R - 1, cy - 3); c.fill(); c.fillRect(-R + 1, cy - 4, R * 2 - 2, 3); }
+      else if (sp.look === 'gordon') { c.fillStyle = P.hair; c.fillRect(-R - 0.5, cy - 3, 3.5, 7); c.fillRect(R - 3, cy - 3, 3.5, 7); c.strokeRect(-R - 0.5, cy - 3, 3.5, 7); c.strokeRect(R - 3, cy - 3, 3.5, 7);
+        c.fillStyle = 'rgba(255,250,235,.35)'; c.beginPath(); c.ellipse(-3, cy - R + 3, 3, 1.6, -0.3, 0, TAU); c.fill(); }
+      else if (sp.look === 'punter') { c.fillStyle = P.trim; c.beginPath(); c.arc(0, cy - 2, R + 0.5, Math.PI, 0); c.lineTo(-R - 0.5, cy - 2); c.fill(); c.stroke(); c.fillStyle = '#efe3c6'; c.fillRect(-R, cy - 4, R * 2, 2.5);
+        c.fillStyle = P.trim; c.beginPath(); c.arc(0, cy - R - 3.5, 3.6, 0, TAU); c.fill(); c.stroke(); }
       else if (sp.ref) { c.fillStyle = '#3a2c20'; c.fillRect(-R, cy - 2, 3, 6); c.fillRect(R - 3, cy - 2, 3, 6); }
 
       // face features with the factory wonk
@@ -271,6 +301,8 @@
       c.restore();
       if (sp.look === 'grandad') { c.fillStyle = '#efe9db'; c.beginPath(); c.moveTo(-5, ey + 5.5); c.quadraticCurveTo(0, ey + 3.5, 5, ey + 5.5); c.quadraticCurveTo(0, ey + 8, -5, ey + 5.5); c.fill(); }
       if (sp.ref) { c.fillStyle = '#3a2c20'; c.beginPath(); c.moveTo(-4.5, ey + 5.5); c.quadraticCurveTo(0, ey + 4, 4.5, ey + 5.5); c.lineTo(0, ey + 6.5); c.fill(); }
+      if (sp.look === 'mo') { c.fillStyle = P.hair; c.beginPath(); c.moveTo(-5.5, ey + 6.2); c.quadraticCurveTo(0, ey + 3.4, 5.5, ey + 6.2); c.quadraticCurveTo(0, ey + 5.4, -5.5, ey + 6.2); c.fill(); c.lineWidth = 1.6; c.strokeStyle = P.hair; c.stroke(); }
+      if (sp.look === 'gordon') { c.strokeStyle = INK; c.lineWidth = 1; c.beginPath(); c.moveTo(-7, ey + 1.5); c.lineTo(-1, ey + 1.5); c.arc(-4, ey + 1.5, 3, 0, Math.PI); c.moveTo(1, ey + 1.5 + w.eyeDy); c.lineTo(7, ey + 1.5 + w.eyeDy); c.arc(4, ey + 1.5 + w.eyeDy, 3, 0, Math.PI); c.stroke(); }
       if (sp.look === 'kev') { c.fillStyle = 'rgba(40,25,15,.35)'; for (let i = 0; i < 8; i++) c.fillRect(-5 + i * 1.4, ey + 8 + (i % 2), 0.8, 0.8); }
       if (sp.look === 'thelma') { c.fillStyle = 'rgba(200,80,70,.35)'; c.beginPath(); c.arc(-6, ey + 4, 2, 0, TAU); c.arc(6, ey + 4 + w.eyeDy, 2, 0, TAU); c.fill(); }
     }
