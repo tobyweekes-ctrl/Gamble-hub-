@@ -106,15 +106,16 @@ for (const c of data.CATEGORIES) {
 }
 
 /* ---- engine smoke ---- */
-const g = new Game({ data, characters: CHARACTERS, mode: 'daily', day: 16 });
+const seats = [{ kind: 'human', name: 'You' }].concat(CHARACTERS.slice(0, 5).map(c => ({ kind: 'bot', ch: c })));
+const g = new Game({ data, seats, mode: 'daily', day: 16, seed: 7 });
 const evs = [];
-g.on(e => evs.push(e.type));
+g.on(e => { evs.push(e.type); if (['turn', 'accept', 'reject', 'whistle', 'pass'].includes(e.type)) ok(Number.isInteger(e.seat), e.type + ' names its seat'); });
 g.start();
 for (let i = 0; i < 20 * 60 && g.phase !== 'over'; i++) {
-  if (g.phase === 'live' && g.holder === 0) g.submit('nonsense');
+  if (g.phase === 'live' && g.holder === 0) g.submit(0, 'nonsense');
   g.tick(1 / 20);
 }
 ok(evs.includes('whistle'), 'whistle happens');
-
+ok(g.submit(3, 'anything').why === 'notyours', 'a computer seat cannot be typed for');
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

@@ -134,7 +134,23 @@
     return cats.map((c, i) => ({ cat: c, type: types[i] }));
   }
 
-  const api = { EPOCH, TYPES, rng, hashStr, dayNumber, dateKey, dailyPlan, practiceQueue, allowedTypes, assignTypes };
+  /* A game on chosen sports: every category from those sports once, shuffled, before any comes back.
+     sports: array of sport ids, or null for all of them. */
+  function gameQueue(data, sports, r) {
+    const pick = sports && sports.length ? new Set(sports) : null;
+    const sub = pick ? { CATEGORIES: data.CATEGORIES.filter(c => pick.has(c.sport)) } : data;
+    if (!sub.CATEGORIES.length) throw new Error('No categories for those sports');
+    return practiceQueue(sub, r);
+  }
+
+  /* How many categories each sport has, and which are niche. */
+  function sportCounts(data) {
+    const n = {};
+    for (const c of data.CATEGORIES) n[c.sport] = (n[c.sport] || 0) + 1;
+    return Object.keys(data.SPORTS).map(id => ({ id, name: data.SPORTS[id].name, niche: !!data.SPORTS[id].niche, count: n[id] || 0 }));
+  }
+
+  const api = { EPOCH, TYPES, rng, hashStr, dayNumber, dateKey, dailyPlan, practiceQueue, gameQueue, sportCounts, allowedTypes, assignTypes };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.AT = root.AT || {}; root.AT.schedule = api; }
 })(typeof window !== 'undefined' ? window : globalThis);
