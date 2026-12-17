@@ -41,6 +41,8 @@
       const cr = rnd(4242), cols = ['#a8342b', '#2f4a3c', '#d6a93a', '#6a3b5c', '#efe3c6', '#3e5b7a', '#7a4527'];
       this.crowd = [];
       for (let row = 0; row < 3; row++) for (let i = 0; i < 17 - row; i++) this.crowd.push({ row, x: 14 + i * 23 + row * 11 + (cr() - 0.5) * 6, col: cols[Math.floor(cr() * cols.length)], skin: ['#e2b48f', '#c98f68', '#8d5a3b', '#f0c9a8'][Math.floor(cr() * 4)], hat: cr() < 0.3 ? cols[Math.floor(cr() * cols.length)] : null, ph: cr() * 10, sp: 2 + cr() * 3 });
+      // the back of the stand: more rows, only drawn when a tall phone leaves room above the table
+      for (let row = -1; row >= -5; row--) for (let i = 0; i < 18 - row; i++) this.crowd.push({ row, x: 6 + i * (400 / (18 - row)) + (row % 2) * 9 + (cr() - 0.5) * 5, col: cols[Math.floor(cr() * cols.length)], skin: ['#e2b48f', '#c98f68', '#8d5a3b', '#f0c9a8'][Math.floor(cr() * 4)], hat: cr() < 0.3 ? cols[Math.floor(cr() * cols.length)] : null, ph: cr() * 10, sp: 2 + cr() * 3 });
       this.ref = new Figure({ id: 'ref', name: 'Ref', look: 'ref', ref: true, paint: { body: '#25211d', trim: '#efe3c6', skin: '#e0b391', hair: '#3a2c20', base: '#5a5248', accent: '#e8c23a' } });
       this.ref.armR.t = -0.35;
       this.topCache = {};
@@ -54,7 +56,10 @@
       this.me = me;
       this.figs = players.map((p, i) => {
         let spec;
-        if (i === me) spec = { id: 'you', name: 'You', human: true, paint: { body: '#e2d2ac', trim: '#a8342b', skin: '#e2b48f', hair: '#5a3b22', base: '#a8342b' } };
+        const F = root.AT.figures;
+        if (i === me) spec = p.custom ? { id: 'you', name: 'You', human: true, custom: p.custom, paint: F.lookPaint(p.custom) }
+          : { id: 'you', name: 'You', human: true, paint: { body: '#e2d2ac', trim: '#a8342b', skin: '#e2b48f', hair: '#5a3b22', base: '#a8342b' } };
+        else if (p.custom) spec = { id: 'custom' + i, name: p.name || 'Player ' + (i + 1), look: 'custom', custom: p.custom, paint: F.lookPaint(p.custom) };
         else if (p.ch) spec = { id: p.ch.id, name: p.ch.name, look: p.ch.look, paint: p.ch.paint };
         else if (p.look && p.look !== 'punter' && CHARS[p.look]) { const c = CHARS[p.look]; spec = { id: c.id, name: p.name || c.name, look: c.look, paint: c.paint }; }
         else {
@@ -74,9 +79,11 @@
       this.cv.width = Math.round(this.cw * dpr); this.cv.height = Math.round(this.ch * dpr);
       this.dpr = dpr;
       // fit the width, then let the table tilt towards the viewer when there's height to spare
-      let k = this.cw / W, avail = this.ch / k;
+      // room kept clear at the top for the running order strip (the page sets reserveTop), when the stage is tall enough
+      const top0 = this.ch > 330 ? (this.reserveTop || 0) : 0, usable = this.ch - top0;
+      let k = this.cw / W, avail = usable / k;
       const MIN_H = 300;
-      if (avail < MIN_H) { k = this.ch / MIN_H; avail = MIN_H; }
+      if (avail < MIN_H) { k = usable / MIN_H; avail = MIN_H; }
       const ry = Math.max(80, Math.min(150, 80 + (avail - MIN_H) * 0.42));
       const fig = Math.max(0.92, Math.min(1.38, 0.92 + (avail - MIN_H) * 0.0034));
       const top = 70 * fig + 40;       // room for the referee and far placards
@@ -84,7 +91,7 @@
       const h = cy + ry + TH + 30;
       this.L = { H: h, CY: cy, RY: ry, SEAT_RY: ry * 0.79, FIG: fig, REFY: cy - ry - 14 };
       this.k = k;
-      this.ox = (this.cw - W * k) / 2; this.oy = Math.max(0, (this.ch - h * k) / 2);
+      this.ox = (this.cw - W * k) / 2; this.oy = top0 + Math.max(0, (usable - h * k) / 2);
       useLayout(this.L);
       this.topCache = {};
       this.bg = null; this.bodyKey = null;
@@ -290,7 +297,8 @@
 
       // draw figures far to near
       const order = this.figs.map((f, i) => i).sort((a, b) => this.seatPos(a).y - this.seatPos(b).y);
-      for (const i of order) { this.drawNamePlate(c, i); this.drawFigure(c, i); }
+      for (const i of order) this.drawFigure(c, i);
+      for (const i of order) this.drawNamePlate(c, i);   // plates on top, so a crowded table can still be read
 
       this.drawBall(c);
       // flying cards
@@ -444,19 +452,25 @@
       const bottom = CY - RY - 6, rowH = 26;
       const top = bottom - rowH * 3;
       if (top < -this.oy / this.k - 10) return;
-      for (let row = 0; row < 3; row++) {
-        const y = top + row * rowH;
-        c.fillStyle = row % 2 ? '#4a3322' : '#55392a'; c.fillRect(0, y + rowH - 6, W, 6); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y + rowH, W, 2);
+      // how many extra rows fit between the running order strip and the stand
+      const skyTop = ((this.ch > 330 ? this.reserveTop || 0 : 0) - this.oy) / this.k;
+      const extra = Math.max(0, Math.min(5, Math.floor((top - skyTop - 4) / (rowH * 0.85))));
+      for (let row = -extra; row < 3; row++) {
+        const y = top + row * rowH * (row < 0 ? 0.85 : 1);
+        c.fillStyle = (row + 10) % 2 ? '#4a3322' : '#55392a'; c.fillRect(0, y + rowH - 6, W, 6); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, y + rowH, W, 2);
       }
       const t = this.time, ten = this.tension, jump = Math.max(0, this.crowdJump);
       for (const p of this.crowd) {
-        const y = top + p.row * rowH + rowH - 6;
+        if (p.row < -extra) continue;
+        const y = top + p.row * rowH * (p.row < 0 ? 0.85 : 1) + rowH - 6;
         const bob = this.reduced ? 0 : Math.abs(Math.sin(t * (p.sp + ten * 6) + p.ph)) * (1 + ten * 3) + jump * 10 * Math.abs(Math.sin(p.ph + t * 9));
         const s = 0.62 + p.row * 0.06;
         const spr = this.spectator(p, s);
         c.drawImage(spr, p.x - 9 * s, y - bob - 31 * s, 18 * s, 32 * s);
       }
-      c.fillStyle = 'rgba(30,20,12,.3)'; c.fillRect(0, top - 30, W, bottom - top + 32);
+      c.fillStyle = 'rgba(30,20,12,.3)'; c.fillRect(0, top - 30 - extra * rowH * 0.85, W, bottom - top + 32 + extra * rowH * 0.85);
+      // the far rows sit in the gloom
+      if (extra) { const gy = top - extra * rowH * 0.85 - 10, gr = c.createLinearGradient(0, gy, 0, top + 6); gr.addColorStop(0, 'rgba(26,18,12,.75)'); gr.addColorStop(1, 'rgba(26,18,12,0)'); c.fillStyle = gr; c.fillRect(0, gy, W, top + 6 - gy); }
     }
 
     drawRef(c) {
@@ -526,13 +540,24 @@
     drawNamePlate(c, i) {
       const f = this.figs[i]; if (f.hidden || f.exit) return;
       const p = this.seatPos(i);
-      const name = f.spec.human ? (this.meName || 'You').toUpperCase() : f.away ? 'SUB' : f.spec.name.toUpperCase();
-      c.font = `${Math.round(8.5 * p.s * 10) / 10}px "Alfa Slab One", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const w = c.measureText(name).width + 8;
-      const y = p.y + 12 * p.s;
-      c.fillStyle = f.spec.human ? '#d6a93a' : '#efe3c6'; c.fillRect(p.x - w / 2, y - 5.5 * p.s, w, 11 * p.s);
-      c.strokeStyle = INK; c.lineWidth = 1; c.strokeRect(p.x - w / 2, y - 5.5 * p.s, w, 11 * p.s);
+      let name = f.spec.human ? (this.meName || 'You').toUpperCase() : f.away ? 'SUB' : f.spec.name.toUpperCase();
+      const n = this.figs.length, has = i === this.holder, next = i === this.nextSeat && !has;
+      if (n > 6 && name.length > 9) name = name.slice(0, 8) + '\u2026';
+      // never smaller than about 10 px on screen; the holder and whoever is next a size up
+      const minPx = has || next ? 12.5 : 10;
+      const fs = Math.max(8.5 * p.s, minPx / this.k), hgt = fs * 1.3;
+      c.font = `${Math.round(fs * 10) / 10}px "Alfa Slab One", serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const w = c.measureText(name).width + fs;
+      const y = p.y + 12 * p.s + (hgt - 11 * p.s) * 0.4;
+      c.fillStyle = has ? '#d6a93a' : next ? '#efe3c6' : f.spec.human ? '#e7cf8a' : '#efe3c6';
+      c.fillRect(p.x - w / 2, y - hgt / 2, w, hgt);
+      c.strokeStyle = has || next ? '#a8342b' : INK; c.lineWidth = has || next ? 2.2 / this.k + 0.6 : 1; c.strokeRect(p.x - w / 2, y - hgt / 2, w, hgt);
       c.fillStyle = INK; c.fillText(name, p.x, y + 0.5);
+      if (next) {   // a small red tab: you're next
+        const tw = fs * 2.6, th = fs * 1.05, tx = p.x + w / 2 - tw * 0.35, ty = y - hgt / 2 - th * 0.55;
+        c.fillStyle = '#a8342b'; c.fillRect(tx - tw / 2, ty - th / 2, tw, th);
+        c.fillStyle = '#efe3c6'; c.font = `700 ${Math.round(fs * 0.72 * 10) / 10}px "Archivo Narrow", sans-serif`; c.fillText('next', tx, ty + 0.5);
+      }
     }
 
     ballPos() {

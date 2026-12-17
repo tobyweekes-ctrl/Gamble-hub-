@@ -11,6 +11,27 @@
     kick(v) { this.v += v; }
   }
 
+  /* A person's own look, picked on the set-up screen: {hair, hat, kit, col, skin} as positions in these lists. */
+  const LOOK = {
+    hair: [['Short', 's', '#3a2a1c'], ['Short, fair', 's', '#c9a25a'], ['Long', 'l', '#3a2a1c'], ['Long, red', 'l', '#a4502a'],
+      ['Bun', 'b', '#4a3424'], ['Mohawk', 'm', '#2a2118'], ['Curly', 'c', '#2a2118'], ['Bald', 'x', '#3a2a1c'], ['Grey', 's', '#bfb8a8']],
+    hat: ['No hat', 'Flat cap', 'Bobble hat', 'Headband', 'Bucket hat'],
+    kit: ['Hoops', 'Stripes', 'Sash', 'Number'],
+    col: [['Red', '#a8342b', '#efe3c6'], ['Green', '#2f5e3e', '#efe3c6'], ['Navy', '#2c3e5c', '#d6a93a'], ['Mustard', '#d6a93a', '#2a2118'],
+      ['Claret', '#6a2438', '#8fb8d8'], ['Sky', '#6f9ec2', '#efe3c6'], ['Orange', '#c8642a', '#2a2118'], ['White', '#e8dfca', '#a8342b'],
+      ['Purple', '#5b3a78', '#d6a93a'], ['Black', '#2b2622', '#d6a93a']],
+    skin: ['#f0c9a8', '#e2b48f', '#c98f68', '#a46a45', '#7a4a2e']
+  };
+  function lookOf(l) {
+    l = l || {};
+    const at = (list, k) => list[((k | 0) % list.length + list.length) % list.length];
+    const hair = at(LOOK.hair, l.hair), col = at(LOOK.col, l.col);
+    return { hair: hair[1], hairName: hair[0], hairCol: hair[2], hat: ((l.hat | 0) % LOOK.hat.length + LOOK.hat.length) % LOOK.hat.length,
+      kit: ((l.kit | 0) % LOOK.kit.length + LOOK.kit.length) % LOOK.kit.length, body: col[1], trim: col[2], colName: col[0], skin: at(LOOK.skin, l.skin) };
+  }
+  function lookPaint(l) { const L = lookOf(l); return { body: L.body, trim: L.trim, skin: L.skin, hair: L.hairCol, base: L.body, accent: L.trim }; }
+  function randomLook(r) { r = r || Math.random; return { hair: Math.floor(r() * LOOK.hair.length), hat: Math.floor(r() * LOOK.hat.length), kit: Math.floor(r() * LOOK.kit.length), col: Math.floor(r() * LOOK.col.length), skin: Math.floor(r() * LOOK.skin.length) }; }
+
   let REDUCED = false;
   function setReduced(r) { REDUCED = r; }
 
@@ -190,7 +211,8 @@
       c.save(); path(); c.clip();
       // painted details by character
       const m = this.wonk.misreg;
-      if (sp.human) { c.fillStyle = P.trim; c.fillRect(-14, -24 + m, 28, 4); c.fillRect(-14, -14 + m, 28, 4); }
+      if (sp.custom) this.drawKit(c, P, lookOf(sp.custom), m, !!sp.human);
+      else if (sp.human) { c.fillStyle = P.trim; c.fillRect(-14, -24 + m, 28, 4); c.fillRect(-14, -14 + m, 28, 4); }
       else if (sp.look === 'grandad') { c.fillStyle = P.trim; c.fillRect(-1 + m, -36, 2, 36); c.fillStyle = P.accent; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(2.5 + m, -28 + i * 8, 1.2, 0, TAU); c.fill(); }
         c.fillStyle = '#e8e4d8'; c.beginPath(); c.moveTo(-5, -37); c.lineTo(0, -30); c.lineTo(5, -37); c.fill(); }
       else if (sp.look === 'prof') { c.fillStyle = P.trim; c.beginPath(); c.moveTo(-7, -37); c.lineTo(0, -26 + m); c.lineTo(7, -37); c.fill(); c.fillStyle = '#2a2118'; c.fillRect(-12, -9, 24, 2); }
@@ -232,10 +254,71 @@
       c.restore();
     }
 
+    drawKit(c, P, L, m, back) {
+      c.fillStyle = L.trim;
+      if (L.kit === 0) { c.fillRect(-14, -26 + m, 28, 4.5); c.fillRect(-14, -15 + m, 28, 4.5); }
+      else if (L.kit === 1) { for (const x of [-8.5, -2, 4.5]) c.fillRect(x + m, -37, 3.6, 37); }
+      else if (L.kit === 2) { c.beginPath(); c.moveTo(back ? 12 : -12, -37); c.lineTo(back ? 5 : -5, -37); c.lineTo(back ? -12 : 12, -6); c.lineTo(back ? -12 : 12, 0); c.lineTo(back ? -6 : 6, 0); c.closePath(); c.fill(); }
+      else {
+        c.fillRect(-6, -37, 12, 3);    // collar
+        c.font = (back ? '700 15px' : '700 9px') + ' "Alfa Slab One", serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText(back ? '10' : '10', m + (back ? 0 : 4), back ? -19 : -26);
+      }
+    }
+
+    /* hair and hat for a person's own look. front: seen from the front (other seats); otherwise from behind. */
+    drawLookHead(c, L, R, cy, front, layer) {
+      c.strokeStyle = INK; c.lineWidth = 1.2;
+      const hatOn = L.hat > 0, covers = L.hat === 1 || L.hat === 2 || L.hat === 4;
+      if (layer === 'behind') {
+        c.fillStyle = L.hairCol;
+        if (L.hair === 'l') { c.beginPath(); c.moveTo(-R - 2, cy); c.lineTo(-R - 1, cy + 12); c.quadraticCurveTo(0, cy + 15, R + 1, cy + 12); c.lineTo(R + 2, cy); c.arc(0, cy, R + 2, 0, Math.PI, true); c.fill(); c.stroke(); }
+        if (L.hair === 'b' && !covers) { c.beginPath(); c.arc(0, cy - R - 3, 4.5, 0, TAU); c.fill(); c.stroke(); }
+        return;
+      }
+      // hair on top
+      c.fillStyle = L.hairCol;
+      if (!covers) {
+        if (L.hair === 's' || L.hair === 'l' || L.hair === 'b') { c.beginPath(); c.arc(0, cy - 1.5, R, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(0, cy - (front ? 6 : 1), -R, cy - 1.5); c.fill(); c.stroke(); }
+        else if (L.hair === 'm') { c.beginPath(); c.moveTo(-2.4, cy - R + 2); c.lineTo(-2, cy - R - 6); c.lineTo(0, cy - R - 7); c.lineTo(2, cy - R - 6); c.lineTo(2.4, cy - R + 2); c.closePath(); c.fill(); c.stroke(); }
+        else if (L.hair === 'c') { for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 4.3, cy - R + 1.5 + Math.abs(i) * 1.5, 3.8, 0, TAU); c.fill(); c.stroke(); } }
+        else if (L.hair === 'x') { c.fillStyle = 'rgba(255,250,235,.4)'; c.beginPath(); c.ellipse(-3, cy - R + 3, 3, 1.6, -0.3, 0, TAU); c.fill(); }
+      } else if (L.hair !== 'x') { c.fillRect(-R, cy - 2, 2.5, 5); c.fillRect(R - 2.5, cy - 2, 2.5, 5); }
+      if (!hatOn) return;
+      c.fillStyle = L.hat === 3 ? L.trim : L.body;
+      if (L.hat === 1) {            // flat cap, peak forward
+        c.beginPath(); c.moveTo(-R - 1, cy - 2); c.quadraticCurveTo(-1, cy - R - 6, R + 1, cy - 2); c.closePath(); c.fill(); c.stroke();
+        if (front) { c.beginPath(); c.moveTo(-R + 1, cy - 2); c.quadraticCurveTo(0, cy + 2, R + 3, cy - 1); c.lineTo(R - 1, cy - 3); c.closePath(); c.fill(); c.stroke(); }
+        c.fillStyle = 'rgba(0,0,0,.16)'; for (let i = -6; i < 8; i += 3) c.fillRect(i, cy - 8, 1, 4);
+      } else if (L.hat === 2) {     // bobble hat
+        c.beginPath(); c.arc(0, cy - 2, R + 0.5, Math.PI, 0); c.lineTo(-R - 0.5, cy - 2); c.fill(); c.stroke();
+        c.fillStyle = L.trim; c.fillRect(-R, cy - 4.5, R * 2, 2.6); c.beginPath(); c.arc(0, cy - R - 3.5, 3.8, 0, TAU); c.fill(); c.stroke();
+      } else if (L.hat === 3) {     // headband
+        c.fillRect(-R, cy - 5, R * 2, 3.2); c.strokeRect(-R, cy - 5, R * 2, 3.2);
+        if (!front) { c.beginPath(); c.moveTo(0, cy - 3.5); c.lineTo(-3, cy + 5); c.lineTo(1, cy + 4); c.closePath(); c.fill(); c.stroke(); }
+      } else if (L.hat === 4) {     // bucket hat
+        c.beginPath(); c.moveTo(-R + 1, cy - 2); c.lineTo(-R + 3, cy - R - 3); c.lineTo(R - 3, cy - R - 3); c.lineTo(R - 1, cy - 2); c.closePath(); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(0, cy - 1.5, R + 4, 3, 0, 0, TAU); c.fill(); c.stroke();
+        c.fillStyle = L.trim; c.fillRect(-R + 2, cy - 5, R * 2 - 4, 1.8);
+      }
+    }
+
     drawHead(c, P, sp, tension) {
       const R = sp.ref ? 10 : 11;
       const cy = -R + 1;
+      const CL = sp.custom ? lookOf(sp.custom) : null;
       // back-of-head hair for the player figure
+      if (sp.human && CL) {
+        this.drawLookHead(c, CL, R, cy, false, 'behind');
+        c.fillStyle = P.skin; c.beginPath(); c.arc(0, cy, R, 0, TAU); c.fill();
+        // from behind most of the head is hair
+        if (CL.hair !== 'x' && CL.hair !== 'm') { c.fillStyle = CL.hairCol; c.beginPath(); c.arc(0, cy - 1, R, Math.PI * 0.95, Math.PI * 2.05); c.lineTo(R, cy + 3); c.quadraticCurveTo(0, cy + (CL.hair === 'l' ? 9 : 6), -R, cy + 3); c.fill(); }
+        if (CL.hair === 'c') { c.fillStyle = CL.hairCol; for (let i = -2; i <= 2; i++) { c.beginPath(); c.arc(i * 4.3, cy - R + 2 + Math.abs(i) * 1.5, 3.8, 0, TAU); c.fill(); } }
+        c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.arc(0, cy, R, 0, TAU); c.stroke();
+        c.fillStyle = P.skin; for (const sx of [-1, 1]) { c.beginPath(); c.ellipse(sx * R, cy + 1, 2, 3.2, 0, 0, TAU); c.fill(); c.stroke(); }
+        if (CL.hair === 'm' || CL.hair === 'b' || CL.hat) this.drawLookHead(c, CL, R, cy, false, 'top');
+        return;
+      }
       if (sp.human) {
         c.fillStyle = P.skin; c.beginPath(); c.arc(0, cy, R, 0, TAU); c.fill();
         c.fillStyle = P.hair; c.beginPath(); c.arc(0, cy - 1, R, Math.PI * 0.95, Math.PI * 2.05); c.lineTo(R, cy + 3); c.quadraticCurveTo(0, cy + 6, -R, cy + 3); c.fill();
@@ -245,6 +328,7 @@
         return;
       }
       // hair behind
+      if (CL) this.drawLookHead(c, CL, R, cy, true, 'behind');
       c.fillStyle = P.hair;
       if (sp.look === 'thelma') { c.beginPath(); c.ellipse(0, cy - 9, 10, 13, 0, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.2; c.stroke(); }
       if (sp.look === 'nadia') { c.beginPath(); c.ellipse(-R + 1, cy + 4, 4, 9, 0.5, 0, TAU); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke(); }
@@ -256,7 +340,8 @@
       c.strokeStyle = INK; c.lineWidth = 1.3; c.beginPath(); c.ellipse(0, cy, R, R * 1.02, 0, 0, TAU); c.stroke();
       // hair / hats on top
       c.fillStyle = P.hair; c.strokeStyle = INK; c.lineWidth = 1.2;
-      if (sp.look === 'grandad') { c.fillStyle = '#7d6a4a'; c.beginPath(); c.moveTo(-R - 1, cy - 3); c.quadraticCurveTo(-2, cy - R - 7, R, cy - 5); c.lineTo(R + 5, cy - 2); c.quadraticCurveTo(2, cy - 4, -R - 1, cy - 3); c.fill(); c.stroke();
+      if (CL) this.drawLookHead(c, CL, R, cy, true, 'top');
+      else if (sp.look === 'grandad') { c.fillStyle = '#7d6a4a'; c.beginPath(); c.moveTo(-R - 1, cy - 3); c.quadraticCurveTo(-2, cy - R - 7, R, cy - 5); c.lineTo(R + 5, cy - 2); c.quadraticCurveTo(2, cy - 4, -R - 1, cy - 3); c.fill(); c.stroke();
         c.fillStyle = 'rgba(0,0,0,.18)'; for (let i = -6; i < 8; i += 3) c.fillRect(i, cy - 9, 1, 4); }
       else if (sp.look === 'prof') { c.beginPath(); c.arc(0, cy - 2, R, Math.PI, 0); c.lineTo(R, cy - 1); c.quadraticCurveTo(0, cy - 6, -R, cy - 1); c.fill(); c.stroke(); c.beginPath(); c.arc(3, cy - R - 3, 4.5, 0, TAU); c.fill(); c.stroke(); }
       else if (sp.look === 'kev') { c.beginPath(); c.arc(0, cy - 3, R - 1, Math.PI * 1.05, Math.PI * 1.95); c.fill(); c.fillStyle = P.accent; c.fillRect(-R, cy - 6, R * 2, 3); c.strokeRect(-R, cy - 6, R * 2, 3); }
@@ -318,5 +403,5 @@
     return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
-  root.AT.figures = { Figure, Spring, shade, roundRect, setReduced, lineXY };
+  root.AT.figures = { Figure, Spring, shade, roundRect, setReduced, lineXY, LOOK, lookOf, lookPaint, randomLook };
 })(window);

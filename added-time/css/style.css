@@ -107,7 +107,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* ---------- screens ---------- */
 .screen {
-  position: absolute; inset: 0; z-index: 5; overflow-y: auto;
+  position: absolute; inset: 0; z-index: 5; overflow-y: auto; overscroll-behavior: contain;
   background: var(--bg) repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 2px, transparent 2px 46px);
   display: flex; align-items: center; justify-content: center; padding: 16px 12px;
 }
@@ -120,7 +120,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .lidText { padding: 10px 16px 0; }
 .maker { margin: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; color: var(--red); }
 h1 {
-  margin: 2px 0 6px; font: 400 clamp(52px, 16vw, 74px)/0.86 var(--display); color: var(--red);
+  margin: 14px 0 6px; font: 400 clamp(52px, 16vw, 74px)/0.86 var(--display); color: var(--red);
   text-shadow: 3px 3px 0 var(--ink); letter-spacing: -.01em; transform: rotate(-2deg); transform-origin: left;
 }
 .tag { margin: 8px 0 12px; font-size: 17px; font-weight: 600; }
@@ -215,3 +215,51 @@ body.trying #chanceBox { position: fixed; top: 44%; z-index: 61; }
 #hintLine[hidden] { display: none; }
 .boostRow { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; font-weight: 700; line-height: 1.3; }
 .boostRow input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--red); }
+
+/* ---------- polish: home ---------- */
+.screen > .lid, .screen > .sheet { margin: auto; }   /* centred, but a tall sheet scrolls from its top */
+.mainBtns { display: grid; grid-template-columns: 1fr; gap: 10px; }
+.mainBtns .big { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 16px 10px; font-size: 22px; line-height: 1.05; }
+.mainBtns .big small { font: 600 13px var(--body); letter-spacing: .02em; opacity: .85; }
+.mainBtns .party { background: var(--green); color: var(--card); }
+.moreBtns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+.moreBtns button { min-height: 44px; padding: 6px 4px; border: 2px solid var(--ink); background: var(--card2); font: 700 14px/1.1 var(--body); box-shadow: 0 3px 0 var(--ink); }
+.moreBtns button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.plainLink { margin-top: 10px; background: none; border: 0; padding: 4px 0; font: 700 13px var(--body); text-decoration: underline; color: #5e4d38; }
+
+/* ---------- polish: set-up ---------- */
+.setupFoot {
+  position: sticky; bottom: -16px; z-index: 3; margin: 10px -16px -16px; padding: 8px 16px 12px;
+  background: var(--card); border-top: 3px solid var(--ink); box-shadow: 0 -6px 12px rgba(42,33,24,.12);
+}
+.setupFoot .needLine { margin: 0 0 8px; }
+.footBtns { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.footBtns button { border: 2px solid var(--ink); font: 400 19px var(--display); box-shadow: 0 4px 0 var(--ink); padding: 10px 14px; }
+.footBtns .big { background: var(--red); color: var(--card); }
+.footBtns .big:disabled { background: #8a7a64; color: #d8c8a5; box-shadow: 0 2px 0 var(--ink); }
+.footBtns .ghost { background: var(--card2); font: 700 15px var(--body); }
+.names { display: flex; flex-direction: column; gap: 8px; margin: 2px 0 10px; }
+.person { display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; padding: 6px; border: 2px solid var(--ink); background: #f3e6c6; }
+.person .pv { width: 52px; height: 64px; background: radial-gradient(circle at 50% 70%, #6b4a2c, #3b2a1c 70%); border: 2px solid var(--ink); }
+.person .pname { width: 100%; margin-bottom: 5px; }
+.person .pname.clash { border-color: var(--red); box-shadow: 0 0 0 2px var(--red); }
+.lookHead { margin: 0 0 5px; font: 400 17px var(--display); }
+.lookBtns { display: flex; flex-wrap: wrap; gap: 4px; }
+.lookBtns button { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 2px 7px; border: 2px solid var(--ink); background: var(--card); font: 600 13px var(--body); box-shadow: 0 2px 0 var(--ink); }
+.lookBtns button small { font: 700 11px var(--body); color: var(--red); }
+.lookBtns button i { width: 14px; height: 14px; border: 1.5px solid var(--ink); border-radius: 50%; }
+.lookBtns button:active { transform: translateY(1px); box-shadow: none; }
+.lookBtns .dice { background: var(--mustard); }
+
+/* ---------- the running order, in the dark band above the crowd ---------- */
+#order {
+  position: absolute; top: 6px; left: 8px; right: 8px; z-index: 2; margin: 0; padding: 0; list-style: none;
+  display: flex; align-items: center; gap: 4px; overflow: hidden; pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent); mask-image: linear-gradient(90deg, #000 82%, transparent);
+}
+#order li { flex: none; display: flex; align-items: center; gap: 4px; padding: 3px 7px; border: 2px solid #2a2118; background: #4a3626; color: #d8c8a5; font: 700 13px/1.15 var(--body); white-space: nowrap; }
+#order li + li::before { content: ''; position: relative; left: -9px; width: 0; height: 0; border: 4px solid transparent; border-left-color: #8a7458; margin-right: -6px; }
+#order li.has { padding: 4px 10px; background: var(--mustard); color: var(--ink); font: 400 17px/1.1 var(--display); box-shadow: 0 3px 0 #120c08; }
+#order li.next { background: var(--card); color: var(--ink); border-color: var(--red); font-size: 15px; }
+#order li.next small { font: 700 11px var(--body); color: var(--red); }
+#order .ballDot { width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff8e6, #d8c8a5 60%, #8a7458); border: 1.5px solid var(--ink); }

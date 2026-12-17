@@ -29,7 +29,7 @@
       const byId = {}; (env.characters || []).forEach(c => { byId[c.id] = c; });
       const seats = this.cfg.seats.map(s => s.kind === 'bot'
         ? { kind: 'bot', name: s.name || (byId[s.chId] && byId[s.chId].name), ch: byId[s.chId] }
-        : { kind: 'human', name: s.name });
+        : { kind: 'human', name: s.name, custom: s.look });
       this.game = new E.Game({ data: env.data, seats, sub: env.sub, mode: this.cfg.mode, day: this.cfg.day, seed: this.cfg.seed,
         sports: this.cfg.sports, date: this.cfg.date, boost: !!this.cfg.boost });
       this.step = 0; this.acc = 0; this.log = []; this.queued = []; this.inTick = false;
@@ -134,7 +134,7 @@
           bannedNames: [...rd.banned].map(i => rd.index.entries[i].name),
           said: [...rd.used].map(i => rd.index.entries[i].name)          // answers already given aloud
         } : null,
-        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance, power: x.power })),
+        seats: g.seats.map(x => ({ name: x.name, kind: x.kind, look: x.ch ? x.ch.id : 'punter', custom: x.custom, status: x.status, cards: x.cards, out: x.out, score: x.score, passes: x.passes, chance: x.chance, power: x.power })),
         chanceGame: g.chanceGame ? (({ seat, kind, period, phase0, centre, width, limit, t }) => ({ seat, kind, period, phase0, centre, width, limit, t }))(g.chanceGame) : null,
         mine: s ? {
           dummies: s.dummies, varUsed: s.varUsed, power: s.power, canPick: g.mode !== 'daily',

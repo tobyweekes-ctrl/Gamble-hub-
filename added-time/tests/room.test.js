@@ -13,6 +13,16 @@ let threw = false; try { makeTable('H', 1); } catch (e) { threw = true; } ok(thr
 threw = false; try { makeTable('HHHHHHHHHHH', 1); } catch (e) { threw = true; } ok(threw, 'eleven seats refused');
 ok(categoriesNeeded(2) === 5 && categoriesNeeded(10) === 21, 'categories needed');
 
+/* ---- no two seats share a name, and a look is only five small numbers ---- */
+{
+  const { Room } = require('../js/logic/room.js');
+  const room = new Room({ seats: [{ kind: 'human', name: 'Sam', look: { hair: 2, hat: 1, kit: 3, col: 4, skin: 1, evil: '<script>' } }, { kind: 'human', name: 'sam' }, { kind: 'human', name: 'Reg' }, { kind: 'bot', chId: 'reg' }], mode: 'party', day: 1, seed: 3 }, ENV);
+  const names = room.game.seats.map(s => s.name.toLowerCase());
+  ok(new Set(names).size === names.length, 'names made unique: ' + names.join(', '));
+  ok(JSON.stringify(room.game.seats[0].custom) === '{"hair":2,"hat":1,"kit":3,"col":4,"skin":1}', 'look cleaned');
+  ok(room.game.seats[1].custom === null, 'no look is fine');
+}
+
 /* ---- actions must come from the right seat ---- */
 {
   const room = makeTable('HHB', 5).start();

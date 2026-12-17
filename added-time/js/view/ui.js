@@ -126,7 +126,7 @@
 
   /* Put the table back exactly as the state says (after a refresh, or on joining). */
   function applySync() {
-    scene.setPlayers(st.seats.map((s, i) => ({ name: s.name, look: s.look, kind: s.kind, status: s.status, local: isLocal(i) && i !== me })), me);
+    scene.setPlayers(st.seats.map((s, i) => ({ name: s.name, look: s.look, custom: s.custom, kind: s.kind, status: s.status, local: isLocal(i) && i !== me })), me);
     scene.meName = party ? st.seats[me].name : null;
     scene.reset();
     st.seats.forEach((s, i) => { const f = scene.figs[i]; f.cards = s.cards; if (s.out) { f.out = true; f.hidden = true; scene.vacant.add(i); } });
@@ -143,8 +143,28 @@
     if (st.result) showEnd(st.result);
   }
 
+  /* The running order across the top: who has it, who's next, and the rest in the order the ball goes. */
+  function renderOrder() {
+    const el = $('order');
+    if (!st || !st.seats || st.phase === 'over') { el.innerHTML = ''; scene && (scene.nextSeat = -1); return; }
+    const n = st.seats.length, dir = st.dir || 1, list = [];
+    let j = st.holder;
+    for (let k = 0; k < n; k++) { if (!st.seats[j].out) list.push(j); j = ((j + dir) % n + n) % n; }
+    const next = list.length > 1 ? list[1] : -1;
+    if (scene) scene.nextSeat = next;
+    const key = list.join(',') + '/' + party + '/' + me;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.innerHTML = list.map((s, k) => {
+      const nm = esc(s === me && !party ? 'You' : st.seats[s].name);
+      const cls = k === 0 ? 'has' : k === 1 ? 'next' : '';
+      return '<li class="' + cls + '">' + (k === 0 ? '<i class="ballDot" aria-hidden="true"></i>' : '') + (k === 1 ? '<small>next</small>' : '') + nm + '</li>';
+    }).join('');
+    el.setAttribute('aria-label', 'Order of play: ' + list.map(s => s === me && !party ? 'you' : st.seats[s].name).join(', then '));
+  }
+
   function onMessage(m) {
-    if (m.state) st = m.state;
+    if (m.state) { st = m.state; renderOrder(); }
     if (m.kind === 'sync') { applySync(); return; }
     if (m.kind === 'tension') { tension = m.t; return; }
     if (m.kind === 'ev') onEvent(m.ev);
@@ -522,7 +542,8 @@
     if (midway) bits.push('Today: half-time. Carry on where you left off.');
     if (!store.persistent) bits.push('(Storage is blocked, so nothing will be kept)');
     $('stats').textContent = bits.join(' \u00b7 ');
-    $('playBtn').textContent = done ? 'Today\u2019s result' : midway ? 'Back to today\u2019s game' : 'Today\u2019s game';
+    $('playBtn').innerHTML = (done ? 'Today\u2019s result' : midway ? 'Back to today\u2019s game' : 'Today\u2019s game')
+      + '<small>' + (done ? 'See how you did' : midway ? 'Carry on where you left off' : 'Same table for everyone') + '</small>';
   }
 
   function seedFrom(s) { return S.hashStr(s) || 1; }
@@ -537,7 +558,7 @@
     }
     let attempt = store.get('attempt-' + DAY, null);
     if (!attempt) { attempt = Math.floor(Math.random() * 1e9); store.set('attempt-' + DAY, attempt); }
-    const seats = [{ kind: 'human', name: 'You' }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ kind: 'bot', chId: c.id })));
+    const seats = [{ kind: 'human', name: 'You', look: loadPick().looks[0] || null }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ kind: 'bot', chId: c.id })));
     openTable({ seats, mode: 'daily', day: DAY, seed: seedFrom('daily/' + DAY + '/' + attempt), sports: null, date: S.dateKey(today) });
   }
 
@@ -545,13 +566,14 @@
   function startPractice() {
     const pick = loadPick();
     const n = pick.seats, k = Math.min(n, pick.people);
-    const pool = CH.CHARACTERS.slice();
+    const people = new Set(pick.names.slice(0, k).map(x => String(x || '').trim().toLowerCase()));
+    const pool = CH.CHARACTERS.filter(c => k < 2 || !people.has(c.name.toLowerCase()));   // no computer player shares a person's name
     for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
     // people spread round the table, computer players in the gaps
     const humanAt = new Set(); for (let j = 0; j < k; j++) humanAt.add(Math.round(j * n / k));
     let h = 0, b = 0;
     const seats = [];
-    for (let i = 0; i < n; i++) seats.push(humanAt.has(i) ? { kind: 'human', name: k > 1 ? (pick.names[h++] || 'Player ' + h) : 'You' } : { kind: 'bot', chId: pool[b++].id });
+    for (let i = 0; i < n; i++) seats.push(humanAt.has(i) ? { kind: 'human', name: k > 1 ? (pick.names[h] || 'Player ' + (h + 1)) : 'You', look: pick.looks[h++] || null } : { kind: 'bot', chId: pool[b++].id });
     openTable({ seats, mode: k > 1 ? 'party' : 'practice', day: DAY, seed: Math.floor(Math.random() * 4294967295) + 1, sports: pick.sports, date: S.dateKey(today), boost: !!pick.boost });
   }
 
@@ -649,7 +671,8 @@
     const seats = Math.min(MAX_P, Math.max(MIN_P, +p.seats || 6));
     const people = Math.min(seats, Math.max(1, +p.people || 1));
     const names = Array.isArray(p.names) ? p.names.slice(0, MAX_P).map(x => String(x).slice(0, 14)) : [];
-    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names, boost: !!p.boost };
+    const looks = Array.isArray(p.looks) ? p.looks.slice(0, MAX_P).map(l => (l && typeof l === 'object' ? { hair: l.hair | 0, hat: l.hat | 0, kit: l.kit | 0, col: l.col | 0, skin: l.skin | 0 } : null)) : [];
+    return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names, looks, boost: !!p.boost };
   }
   let pick = null;
   function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
@@ -660,15 +683,74 @@
     $('boostBox').checked = !!pick.boost;
     buildToybox(); refreshSetup(); show('setupScreen');
   }
+  /* One row per person on this phone: a painted preview, their name, and their look. */
+  const F = AT.figures;
+  const LOOK_PARTS = [['hair', 'Hair', l => F.LOOK.hair[l.hair % F.LOOK.hair.length][0]], ['hat', 'Hat', l => F.LOOK.hat[l.hat % F.LOOK.hat.length]],
+    ['kit', 'Kit', l => F.LOOK.kit[l.kit % F.LOOK.kit.length]], ['col', 'Colour', l => F.LOOK.col[l.col % F.LOOK.col.length][0]], ['skin', 'Skin', () => '']];
+  function lookFor(j) { if (!pick.looks[j]) pick.looks[j] = F.randomLook(); return pick.looks[j]; }
+  function drawPreview(cv, look) {
+    const c = cv.getContext('2d'); c.clearRect(0, 0, cv.width, cv.height);
+    const f = new F.Figure({ id: 'preview', name: '', look: 'custom', custom: look, paint: F.lookPaint(look) });
+    c.fillStyle = 'rgba(20,12,6,.25)'; c.beginPath(); c.ellipse(cv.width / 2, cv.height - 10, 26, 6, 0, 0, Math.PI * 2); c.fill();
+    f.draw(c, cv.width / 2, cv.height - 8, 2.15, 0, 1);
+  }
   function buildNames() {
-    const box = $('nameBox'); box.innerHTML = '';
-    box.hidden = pick.people < 2;
-    for (let j = 0; j < pick.people && pick.people > 1; j++) {
-      const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'pname';
-      inp.value = pick.names[j] || 'Player ' + (j + 1); inp.setAttribute('aria-label', 'Name of player ' + (j + 1));
-      inp.addEventListener('input', () => { pick.names[j] = inp.value.trim() || 'Player ' + (j + 1); });
-      box.appendChild(inp);
+    const box = $('nameBox'); box.innerHTML = ''; box.hidden = false;
+    for (let j = 0; j < pick.people; j++) {
+      const row = document.createElement('div'); row.className = 'person';
+      const cv = document.createElement('canvas'); cv.width = 104; cv.height = 128; cv.className = 'pv'; cv.setAttribute('aria-hidden', 'true');
+      const body = document.createElement('div'); body.className = 'pbody';
+      if (pick.people > 1) {
+        const inp = document.createElement('input'); inp.type = 'text'; inp.maxLength = 14; inp.className = 'pname';
+        inp.value = pick.names[j] || 'Player ' + (j + 1); inp.setAttribute('aria-label', 'Name of player ' + (j + 1));
+        inp.addEventListener('input', () => { pick.names[j] = inp.value.trim() || 'Player ' + (j + 1); checkNames(); });
+        body.appendChild(inp);
+      } else { const h = document.createElement('p'); h.className = 'lookHead'; h.textContent = 'Your look'; body.appendChild(h); }
+      const btns = document.createElement('div'); btns.className = 'lookBtns';
+      const paint = () => {
+        const l = lookFor(j);
+        btns.querySelectorAll('button[data-k]').forEach(b => {
+          const part = LOOK_PARTS.find(x => x[0] === b.dataset.k);
+          if (part[0] === 'skin') b.querySelector('i').style.background = F.LOOK.skin[l.skin % F.LOOK.skin.length];
+          else b.querySelector('span').textContent = part[2](l);
+          if (part[0] === 'col') b.querySelector('i').style.background = F.LOOK.col[l.col % F.LOOK.col.length][1];
+        });
+        drawPreview(cv, l);
+      };
+      for (const [k, label] of LOOK_PARTS) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k;
+        b.innerHTML = '<small>' + label + '</small>' + (k === 'skin' || k === 'col' ? '<i></i>' : '') + (k === 'skin' ? '' : '<span></span>');
+        b.setAttribute('aria-label', 'Change ' + label.toLowerCase() + (pick.people > 1 ? ' for player ' + (j + 1) : ''));
+        b.addEventListener('click', () => { const l = lookFor(j), n = (F.LOOK[k] || []).length; l[k] = (l[k] + 1) % n; paint(); audio.init(); audio.knock && audio.knock(1.4); savePick(); });
+        btns.appendChild(b);
+      }
+      const dice = document.createElement('button'); dice.type = 'button'; dice.className = 'dice'; dice.textContent = 'Surprise me';
+      dice.addEventListener('click', () => { pick.looks[j] = F.randomLook(); paint(); savePick(); });
+      btns.appendChild(dice);
+      body.appendChild(btns);
+      row.appendChild(cv); row.appendChild(body); box.appendChild(row);
+      paint();
     }
+    checkNames();
+  }
+  /* No two players at a table share a name: people against each other, and against the computer players. */
+  function nameClash() {
+    if (pick.people < 2) return null;
+    const seen = {};
+    for (let j = 0; j < pick.people; j++) {
+      const n = (pick.names[j] || 'Player ' + (j + 1)).trim().toLowerCase();
+      if (seen[n] != null) return pick.names[j] || 'Player ' + (j + 1);
+      seen[n] = j;
+    }
+    return null;
+  }
+  function checkNames() {
+    const clash = nameClash();
+    document.querySelectorAll('#nameBox .pname').forEach((inp, j) => {
+      const n = inp.value.trim().toLowerCase() || ('player ' + (j + 1));
+      inp.classList.toggle('clash', [...document.querySelectorAll('#nameBox .pname')].some((o, k) => k !== j && (o.value.trim().toLowerCase() || 'player ' + (k + 1)) === n));
+    });
+    if ($('needLine')) refreshNeed(clash);
   }
   function buildToybox() {
     const box = $('toybox'); box.innerHTML = '';
@@ -687,8 +769,14 @@
   }
   function drawBall(cv, sport) {
     const st = AT.themes.BALLS[sport] || AT.themes.BALLS.football, c = cv.getContext('2d');
-    c.clearRect(0, 0, 64, 64); c.save(); c.translate(32, 33); c.scale(2.4, 2.4);
-    c.fillStyle = 'rgba(20,12,6,.25)'; c.beginPath(); c.ellipse(1.5, 8, 8, 2.5, 0, 0, Math.PI * 2); c.fill();
+    c.clearRect(0, 0, 64, 64);
+    // every ball sits on a dark turned-wood token, so pale ones (sumo salt, a golf ball) read on the cream tile
+    const g = c.createRadialGradient(28, 26, 4, 32, 32, 30); g.addColorStop(0, '#6b4a2c'); g.addColorStop(1, '#3b2a1c');
+    c.fillStyle = g; c.beginPath(); c.arc(32, 32, 30, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#2a2118'; c.lineWidth = 2.5; c.stroke();
+    c.strokeStyle = 'rgba(239,227,198,.18)'; c.lineWidth = 1.5; c.beginPath(); c.arc(32, 32, 25, Math.PI * 1.1, Math.PI * 1.7); c.stroke();
+    c.save(); c.translate(32, 33); c.scale(2.4, 2.4);
+    c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(1.5, 8, 8, 2.5, 0, 0, Math.PI * 2); c.fill();
     try { st.draw(c, (st.size || 5.5) * 1.15, 0.3); } catch (e) { /* a ball that needs more context: leave the shadow */ }
     c.restore();
   }
@@ -702,18 +790,22 @@
     $('peopleN').textContent = pick.people;
     $('peopleMinus').disabled = pick.people <= 1; $('peoplePlus').disabled = pick.people >= pick.seats;
     $('setupKicker').textContent = pick.people > 1 ? 'Party table \u00b7 pass the phone' : 'Practice table';
-    if ($('nameBox').children.length !== (pick.people > 1 ? pick.people : 0)) buildNames();
+    if ($('nameBox').children.length !== pick.people || $('nameBox').dataset.party !== String(pick.people > 1)) { $('nameBox').dataset.party = String(pick.people > 1); buildNames(); }
     document.querySelectorAll('#toybox .tile').forEach(t => t.setAttribute('aria-pressed', pick.sports.includes(t.dataset.id) ? 'true' : 'false'));
+    refreshNeed(nameClash());
+  }
+  function refreshNeed(clash) {
     const need = AT.engine.categoriesNeeded(pick.seats), have = picked();
     const enough = have >= need && pick.sports.length > 0;
-    $('needLine').textContent = !pick.sports.length ? 'Pick at least one sport.'
-      : enough ? pick.seats + ' players need ' + need + ' categories for a full game. You\u2019ve got ' + have + '.'
+    $('needLine').textContent = clash ? 'Two players are called ' + clash.trim() + '. Change one name.'
+      : !pick.sports.length ? 'Pick at least one sport.'
+      : enough ? have + ' categories picked. ' + pick.seats + ' players need ' + need + '.'
       : 'Not enough: ' + pick.seats + ' players need ' + need + ' categories, these sports have ' + have + '. Add another.';
-    $('needLine').classList.toggle('short', !enough);
-    $('windBtn').disabled = !enough;
+    $('needLine').classList.toggle('short', !enough || !!clash);
+    $('windBtn').disabled = !enough || !!clash;
   }
   $('boostBox').addEventListener('change', () => { pick.boost = $('boostBox').checked; savePick(); });
-  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats, people: pick.people, names: pick.names.slice(), boost: !!pick.boost }); }
+  function savePick() { store.set('sportsPick', { sports: pick.sports.slice(), seats: pick.seats, people: pick.people, names: pick.names.slice(), looks: pick.looks.slice(), boost: !!pick.boost }); }
   $('peopleMinus').addEventListener('click', () => { pick.people = Math.max(1, pick.people - 1); refreshSetup(); });
   $('peoplePlus').addEventListener('click', () => { pick.people = Math.min(pick.seats, pick.people + 1); refreshSetup(); });
   $('seatMinus').addEventListener('click', () => { pick.seats = Math.max(MIN_P, pick.seats - 1); refreshSetup(); });
@@ -775,7 +867,7 @@
   root.addEventListener('pagehide', () => host.save());
 
   /* ---------------- boot ---------------- */
-  scene = new AT.Scene($('cv'));
+  scene = new AT.Scene($('cv')); scene.reserveTop = 40; scene.resize();   // keep the top clear for the running order
   scene.setPlayers([{ human: true }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ ch: c }))), 0);
   scene.changeSport('darts', true);
   scene.onRelease = b => { const bs = AT.themes.BALLS[b.sport]; if (bs && audio[bs.sound]) audio[bs.sound](bs.sound === 'roll' ? 0.5 : bs.sound === 'wind' ? 4 : 1); };

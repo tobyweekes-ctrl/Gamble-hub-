@@ -40,6 +40,12 @@
 
   /* Categories a full game needs without repeating one: every whistle ends a round, and a table of n
      can see up to 2(n-1)+1 whistles. Two spare for rounds that run dry without a whistle. */
+  /* A person's look is five small numbers; anything else is dropped. */
+  function cleanLook(l) {
+    if (!l || typeof l !== 'object') return null;
+    const o = {}; for (const k of ['hair', 'hat', 'kit', 'col', 'skin']) o[k] = Math.max(0, Math.min(20, l[k] | 0));
+    return o;
+  }
   function categoriesNeeded(n) { return 2 * (n - 1) + 1 + 2; }
 
   class Game {
@@ -54,13 +60,21 @@
       const list = opts.seats;
       if (!Array.isArray(list) || list.length < MIN_SEATS || list.length > MAX_SEATS) throw new Error('A table needs 2 to 10 seats');
       this.seats = list.map((s, i) => ({
-        i, kind: s.kind === 'bot' ? 'bot' : 'human', name: s.name || (s.ch && s.ch.name) || 'Player ' + (i + 1),
+        i, kind: s.kind === 'bot' ? 'bot' : 'human', name: String(s.name || (s.ch && s.ch.name) || 'Player ' + (i + 1)).trim().slice(0, 14) || 'Player ' + (i + 1),
+        custom: s.kind === 'bot' ? null : cleanLook(s.custom),
         ch: s.kind === 'bot' ? s.ch : null, status: 'here',
         cards: 0, out: false, score: 0, passes: 0, rare: 0, rareStreak: 0, bestStreak: 0, rareCharge: 0,
         dummies: 0, dummiesUsed: 0, power: 0, powersUsed: 0, hint: null, picked: [], chance: false, chanceUsed: false, varUsed: false, varLog: [], bySport: {}, cardsLog: [], lastRejected: null
       }));
       // a house rule for practice and party (and for trying things out): every person starts with both
       if (opts.boost && this.mode !== 'daily') for (const s of this.seats) if (s.kind === 'human') { s.power = 1; s.chance = true; }
+      // no two seats share a name (whatever the case): a later clash gets a number
+      const taken = new Set();
+      for (const s of this.seats) {
+        let nm = s.name, k = 2;
+        while (taken.has(nm.toLowerCase())) nm = s.name.slice(0, 11) + ' ' + k++;
+        s.name = nm; taken.add(nm.toLowerCase());
+      }
       if (this.seats.some(s => s.kind === 'bot' && !s.ch)) throw new Error('A computer seat needs a character');
       const humans = this.seats.filter(s => s.kind === 'human').length;
       // One person against the computer: clear the table and a tougher one is set up. Otherwise one table, last one standing.
