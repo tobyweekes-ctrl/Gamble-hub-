@@ -743,6 +743,8 @@
   });
   $('playBtn').addEventListener('click', startDaily);
   $('practiceBtn').addEventListener('click', () => openSetup(false));
+  // Practice and the second-chance try-out are for testing: add ?dev to the link to see them
+  if (new URLSearchParams(location.search).has('dev')) { $('practiceBtn').hidden = false; $('tryBtn').hidden = false; }
   $('onlinePass').addEventListener('click', () => openSetup(true));
   $('againBtn').addEventListener('click', () => (endedOnline ? openOnlineScreen() : startPractice()));
   $('homeBtn').addEventListener('click', goHome);
