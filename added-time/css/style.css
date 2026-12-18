@@ -333,17 +333,12 @@ h1 {
 .lobbyPlayers small { display: block; font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--red); }
 .buttons .big.online { background: var(--ink); }
 
-/* ---------- online extras: reactions, bets for those who are out, lobby controls ---------- */
+/* ---------- online extras: reactions, lobby controls ---------- */
 #reacts { display: flex; gap: 6px; overflow-x: auto; padding: 0 0 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 #reacts::-webkit-scrollbar { display: none; }
-#reacts[hidden], #betBox[hidden], #form[hidden] { display: none; }
+#reacts[hidden] { display: none; }
 #reacts button { flex: 0 0 auto; border: 2px solid var(--ink); background: var(--card2); padding: 4px 10px; font: 700 13px var(--body); box-shadow: 0 2px 0 var(--ink); border-radius: 14px; white-space: nowrap; }
 #reacts button:active { transform: translateY(2px); box-shadow: none; }
-#betBox { background: var(--card); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); padding: 8px 10px; margin-bottom: 6px; }
-#betBox p { margin: 0 0 6px; font-weight: 700; }
-#betBox .row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-#betBox button { border: 2px solid var(--ink); background: var(--card2); padding: 6px 10px; font: 700 15px var(--body); box-shadow: 0 2px 0 var(--ink); }
-#betBox button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
 .lobbyPlayers li { position: relative; }
 .lobbyPlayers li.away { opacity: .6; }
 .lobbyPlayers .kick { display: block; margin-top: 4px; border: 0; background: none; padding: 0; font: 700 12px var(--body); color: var(--red); text-decoration: underline; cursor: pointer; }

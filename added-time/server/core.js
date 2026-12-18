@@ -1,6 +1,6 @@
 /* Added Time — one online table, with no ties to any one kind of server.
    The same code runs inside a Cloudflare Durable Object (cloud/worker.js) and in the Node test server (server/server.js).
-   It owns the lobby, the game (js/logic/room.js), the Sub, bets, reactions, rematches and closing the table down.
+   It owns the lobby, the game (js/logic/room.js), the Sub, reactions, rematches and closing the table down.
 
    The server around it supplies `io`:
      send(cid, msg)    to one connection          drop(cid)     close one connection
@@ -16,13 +16,12 @@
      {t:'rejoin', token}                  your seat back, after a refresh or a dropped signal
      {t:'start'} {t:'sports', sports} {t:'bots', on} {t:'kick', seat}      host only, in the lobby
      {t:'act', id, action, args}          a game action for your own seat
-     {t:'bet', on, stake}                 out of the game: who gets booked next
      {t:'react', k}                       one of REACTIONS
      {t:'rematch'}                        after full time: same table again
      {t:'leave'}
    Table -> phone:
      {t:'joined', code, seat, token}  {t:'lobby', ...}  {t:'msg', m} (room.js, filtered for your seat)  {t:'ack', id, r}
-     {t:'bets', ...}  {t:'react', seat, k}  {t:'rematch', names}  {t:'kicked'}  {t:'closed', why}  {t:'error', why} */
+     {t:'react', seat, k}  {t:'rematch', names}  {t:'kicked'}  {t:'closed', why}  {t:'error', why} */
 'use strict';
 const { Room } = require('../js/logic/room.js');
 const S = require('../js/logic/schedule.js');
@@ -34,7 +33,6 @@ const LOBBY_GRACE = 20;           // s: a seat in the lobby is held this long fo
 const EMPTY_GRACE = 180;          // s: a game with nobody connected waits this long, clock stopped, then closes
 const OVER_KEEP = 180;            // s: the result (and the rematch button) stay up this long
 const DAILY_KEEP = 26 * 3600;     // s: today's game, paused, can be picked up again for this long
-const START_POT = 100, STAKES = [10, 25, 50];
 const REACTIONS = ['Get in!', 'Ooh!', 'Bottled it', 'Never in doubt', 'Ref!', 'Unlucky', 'Hurry up!', 'Ha!'];
 const REACT_GAP = 1500;           // ms between reactions from one seat
 
@@ -56,7 +54,7 @@ class Table {
     this.s = { code: String(o.code), kind: o.kind === 'daily' ? 'daily' : 'online', max, min: Math.min(max, Math.max(2, Math.floor(+o.min) || 2)),
       open: !!o.open, quick: !!o.quick, bots: false, sports: null, host: 0, players: [], banned: [], phase: 'lobby', goAt: null,
       closeAt: this.io.now() + 120 * this.ms,        // a code nobody uses goes after two minutes
-      bets: {}, prev: null, overAt: null };
+      prev: null, overAt: null };
     this.schedule(); this.io.save(true);
     return this;
   }
@@ -101,7 +99,6 @@ class Table {
       case 'bots': if (this.isHostInLobby(seat) && !this.s.open && !this.s.quick) { this.s.bots = !!m.on; this.lobby(); } return;
       case 'kick': return this.kick(seat, m.seat);
       case 'act': return this.act(seat, cid, m);
-      case 'bet': return this.bet(seat, m);
       case 'react': return this.react(seat, m.k);
       case 'rematch': return this.rematch(cid);
     }
@@ -192,7 +189,6 @@ class Table {
       s.closeAt = null;
       this.io.ticking(true);
     }
-    this.sendBets(seat);
     this.schedule(); this.io.save(true);
   }
   toPrev(q, msg) { if (q.cid) this.io.send(q.cid, { t: 'msg', m: msg }); }
@@ -263,7 +259,7 @@ class Table {
     const s = this.s;
     // anyone from the last game who didn't come back for the rematch is let go
     if (s.prev) { for (const q of s.prev) if (q.cid && this.seatOf(q.cid) < 0) { this.io.send(q.cid, { t: 'closed', why: 'rematch' }); this.io.drop(q.cid); } s.prev = null; }
-    this.room = room; s.phase = 'playing'; s.goAt = null; s.closeAt = null; s.bets = {}; s.overAt = null;
+    this.room = room; s.phase = 'playing'; s.goAt = null; s.closeAt = null; s.overAt = null;
     this.attach();
     room.start();
     if (s.kind === 'online') s.players.forEach((p, i) => { if (!p.cid) room.act(i, 'setStatus', ['away']); });
@@ -275,7 +271,6 @@ class Table {
   attach() {
     const room = this.room;
     this.s.players.forEach((p, i) => { if (p.cid) room.connect(i, msg => this.to(i, { t: 'msg', m: msg })); });
-    room.game.on(ev => this.onGame(ev));
   }
 
   /* ---------------- the game ---------------- */
@@ -305,57 +300,10 @@ class Table {
   finish() {
     const s = this.s;
     s.phase = 'over'; s.overAt = this.io.now(); s.closeAt = s.overAt + OVER_KEEP * this.ms;
-    for (const k in s.bets) { const b = s.bets[k]; if (b.open) { b.pot += b.open.stake; b.open = null; } }   // bets still running are handed back
-    if (Object.keys(s.bets).length) this.toAll(this.betBoard(null, true));
     s.prev = s.players.map(p => ({ name: p.name, token: p.token, cid: p.cid, ip: p.ip }));
     this.io.ticking(false);
     this.report(); this.schedule(); this.io.save(true);
   }
-
-  onGame(ev) {
-    const s = this.s, g = this.room.game;
-    if (!s || this.room.silent) return;
-    // out of the game: a pot of pretend money to bet with
-    for (let i = 0; i < s.players.length; i++) {
-      if (g.seats[i] && g.seats[i].out && !s.bets[i]) { s.bets[i] = { pot: START_POT, open: null, won: 0 }; this.sendBets(i); }
-    }
-    if (ev.type === 'whistle') this.settle(ev.seat);
-  }
-
-  /* ---------------- bets: who gets booked next ---------------- */
-  bet(seat, m) {
-    const s = this.s, b = s.bets[seat], g = this.room && this.room.game;
-    if (seat < 0 || !b || !g || s.phase !== 'playing') return;
-    const on = m.on, stake = Math.floor(+m.stake);
-    const why = b.open ? 'You\u2019ve already got a bet on.' : !Number.isInteger(on) || !g.seats[on] || g.seats[on].out ? 'They\u2019re not playing.'
-      : on === g.holder ? 'Not on the one holding the ball.' : !STAKES.includes(stake) && stake !== b.pot ? 'Pick a stake.' : stake > b.pot || stake <= 0 ? 'Not enough in the pot.' : null;
-    if (why) { this.to(seat, { t: 'bets', why }); return; }
-    const alive = g.seats.filter(x => !x.out).length;
-    b.pot -= stake; b.open = { on, stake, pays: Math.max(2, alive) };
-    this.to(seat, this.betBoard(seat));
-    this.toAll({ t: 'betPlaced', seat, on, stake });
-    this.io.save(true);
-  }
-
-  settle(booked) {
-    const s = this.s;
-    let any = false;
-    for (const k in s.bets) {
-      const b = s.bets[k]; if (!b.open) continue;
-      const win = b.open.on === booked;
-      if (win) { const back = b.open.stake * b.open.pays; b.pot += back; b.won += back - b.open.stake; }
-      this.toAll({ t: 'betResult', seat: +k, on: b.open.on, stake: b.open.stake, win, back: win ? b.open.stake * b.open.pays : 0 });
-      b.open = null; any = true;
-    }
-    if (any) for (const k in s.bets) this.sendBets(+k);
-  }
-
-  betBoard(seat, final) {
-    const s = this.s, b = seat == null ? null : s.bets[seat];
-    return { t: 'bets', final: !!final, stakes: STAKES, mine: b ? { pot: b.pot, open: b.open } : null,
-      board: Object.keys(s.bets).map(k => ({ seat: +k, pot: s.bets[k].pot })).sort((x, y) => y.pot - x.pot) };
-  }
-  sendBets(seat) { if (this.s.bets[seat]) this.to(seat, this.betBoard(seat)); }
 
   /* ---------------- reactions ---------------- */
   react(seat, k) {
@@ -373,7 +321,7 @@ class Table {
     const q = s.prev.find(p => p.cid === cid);
     if (!q || (s.phase === 'lobby' && this.seatOf(cid) >= 0)) return;
     if (s.phase === 'over') {                   // the first to ask: a fresh lobby at the same table, with them as host
-      s.phase = 'lobby'; s.players = []; s.host = 0; s.bets = {}; s.goAt = null; s.quick = false;
+      s.phase = 'lobby'; s.players = []; s.host = 0; s.goAt = null; s.quick = false;
       if (this.room) { for (let i = 0; i < s.prev.length; i++) this.room.disconnect(i); }
       this.room = null;
     }
@@ -489,4 +437,4 @@ class Hub {
   }
 }
 
-module.exports = { Table, Hub, REACTIONS, STAKES, SIZES, QUICK_WAIT, LOBBY_GRACE, EMPTY_GRACE, OVER_KEEP, cleanSports };
+module.exports = { Table, Hub, REACTIONS, SIZES, QUICK_WAIT, LOBBY_GRACE, EMPTY_GRACE, OVER_KEEP, cleanSports };

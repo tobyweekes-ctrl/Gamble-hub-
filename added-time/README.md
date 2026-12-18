@@ -18,7 +18,7 @@ added-time/
   js/view/              SCREEN SIDE: everything you see and hear
     ui.js               the screen (and a small local host, for pass-the-phone only)
     render.js figures.js themes.js audio.js store.js swipe.js
-  server/core.js        ONE ONLINE TABLE: lobby, game, the Sub, bets, reactions, rematch, kicking, closing down
+  server/core.js        ONE ONLINE TABLE: lobby, game, the Sub, reactions, rematch, kicking, closing down
   server/names.js       nickname cleaning and the offensive-name filter
   server/server.js      the same tables on Node, for your own network and the tests
   cloud/                Cloudflare: worker.js (Worker + Durable Objects), wrangler.jsonc, build.js
@@ -53,8 +53,6 @@ What's in it:
   default. Quick play and listed rooms are always real people only.
 - **The Sub**: drop out (closed tab, lost signal) and the Sub plays your turns; open the game again and you're back
   in your seat. If everyone drops, the clock stops until someone is back.
-- **Bets**: once you're out you get a pretend £100 and bet on who gets booked next (not the one holding the ball),
-  £10, £25, £50 or all in, paying the number still in to 1. Everyone hears about each bet. Best punter is named at full time.
 - **Reactions**: eight presets (Get in!, Ooh!, Bottled it, ...) as a bubble over your figure on every phone, one
   every 1.5 seconds.
 - **Names**: cleaned (no control, invisible or direction characters, 16 letters) and offensive ones turned away,
@@ -374,16 +372,16 @@ Euros winners (10), both under 12.
 Online on Cloudflare (18 December 2026):
 - `node tests/server.test.js` (Node, 73 checks) and `BASE=http://127.0.0.1:8787 node tests/server.test.js` against the
   Cloudflare build in `wrangler dev --var FAST:12` (70 checks): rooms by code, the list, quick play, kicking, computer
-  players, the rude-name filter, a whole game, dropping out and back, bets, reactions, rematch, today's game on the
+  players, the rude-name filter, a whole game, dropping out and back, reactions, rematch, today's game on the
   server (pauses when you leave), every kind of table closing, and no answers, decoys, time left or seed on the wire.
 - `node tests/browsers.js` with real browsers (Chromium), `wrangler dev --var FAST:2`: 2 players (quick play 1 v 1,
   one drops out), 6 players (2 on a slow 400 ms / 40 KB/s connection, 2 drop out) and 10 players (3 slow, 3 drop out).
   One dropout closes the tab and opens the game again; the others lose the signal for ten seconds. All passed: same
-  table and same winner on every phone, everyone back in their seat mid-game, bets and reactions reaching everyone,
+  table and same winner on every phone, everyone back in their seat mid-game, reactions reaching everyone,
   rematch, no page errors, nothing secret in any message.
 - Snooker set-up for the second chance: about 20 ms on average (was 300 ms), 90 ms at worst (was 930 ms), so one
   table's snooker no longer holds up anything else. Hit rates now: first-timer 39%, practised 80%.
-- Security review: seats come only from the connection; every action, bet, reaction and name is checked on the
+- Security review: seats come only from the connection; every action, reaction and name is checked on the
   server; actions are limited to 6 a second per seat (the game log can't be flooded) and messages to 40 a second per
   connection; request bodies over 2 KB are never read; sockets and room creation only from the game's own page;
   addresses are only kept hashed, salted per table, and wiped with it; the page gets a strict Content-Security-Policy.

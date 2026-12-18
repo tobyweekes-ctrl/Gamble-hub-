@@ -740,8 +740,6 @@
     $('endTitle').textContent = r.mode === 'party' ? (champ ? champ.name + (champ.kind === 'bot' ? ' wins it' : ' wins') + legScore : 'Full time') : r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.bestOf3 ? (r.place === 1 ? 'You win' : ordinal(r.place) + ' of ' + r.seats) + legScore : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
     if (r.mode === 'party') $('endLine').textContent = r.bestOf3 ? 'Best of three legs, ' + r.legWinners.length + ' played. Everyone\u2019s points are below.' : 'Last one standing wins. Everyone\u2019s points are below.';
     else $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
-    const fb = endedOnline && net.finalBets;
-    if (fb && fb.board.length && st && st.seats && fb.board[0].pot > 100) { const top = fb.board[0]; $('endLine').textContent += ' Best punter: ' + (top.seat === me ? 'you' : st.seats[top.seat].name) + ', \u00a3' + top.pot + ' from \u00a3100.'; }
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);
     $('varBlock').hidden = !cl.length; $('varCount').textContent = cl.length;
@@ -780,7 +778,7 @@
   /* ---------------- online: real people at one table on the server (and today's game) ---------------- */
   // The server runs the table; this phone only sends its own actions and shows what the server sends its seat.
   const net = { ws: null, kind: null, seat: null, code: null, lobby: null, id: 0, size: '3-5', hostMax: 6, open: true, want: null, retry: 0,
-    playing: false, leaving: false, ended: false, bets: null, finalBets: null, quickTries: 0, paused: false };
+    playing: false, leaving: false, ended: false, quickTries: 0, paused: false };
   const REACTIONS = ['Get in!', 'Ooh!', 'Bottled it', 'Never in doubt', 'Ref!', 'Unlucky', 'Hurry up!', 'Ha!'];
   const ERRS = { nocode: 'No room with that code. Check the letters.', started: 'That game has already kicked off.', tablefull: 'That room is full.',
     full: 'The server is full right now. Try again in a minute.', needtwo: 'You need at least two at the table.', nothost: 'Only the host can kick off.', seated: 'You are already at a table.',
@@ -859,13 +857,6 @@
         if (m.m.state && locals[me]) locals[me].st = m.m.state;
         onMessage(m.m);
         return;
-      case 'bets': net.bets = m; if (m.final) net.finalBets = m; if (m.why) log(m.why, 'sys'); renderBets(); return;
-      case 'betPlaced': if (st && m.seat !== me) log(nameOf(m.seat) + ' puts \u00a3' + m.stake + ' on ' + (m.on === me ? 'you' : nameOf(m.on)) + ' getting booked.', 'sys'); return;
-      case 'betResult':
-        if (!st) return;
-        log((m.seat === me ? 'Your' : possessive(m.seat)) + ' bet on ' + (m.on === me ? 'you' : nameOf(m.on)) + (m.win ? ' comes in: \u00a3' + m.back + '.' : ' goes down.'), m.win ? 'rare' : 'sys');
-        if (m.seat === me) (m.win ? audio.cheer : audio.groan)();
-        return;
       case 'react': showReact(m.seat, m.k); return;
       case 'rematch': $('rematchLine').textContent = m.names.length ? m.names.join(', ') + (m.names.length === 1 ? ' wants' : ' want') + ' another.' : ''; return;
       case 'kicked': store.del('online'); net.lobby = null; net.leaving = true; openOnlineScreen(); onMsgLine(ERRS.kicked, true); return;
@@ -887,34 +878,11 @@
     const daily = net.kind === 'daily';
     mode = daily ? 'daily' : 'party'; me = net.seat; tension = 0; shownT = 0; party = false;
     locals = {}; locals[me] = { st: null, link: netLink }; link = netLink;
-    net.playing = true; net.ended = false; net.bets = null; net.finalBets = null; running = true;
-    $('reacts').hidden = daily; $('betBox').hidden = true; $('form').hidden = false;
+    net.playing = true; net.ended = false; running = true;
+    $('reacts').hidden = daily;
     setInputState();
     if (!daily && !matchMedia('(pointer: coarse)').matches) input.focus();
   }
-
-  /* Out of the game: a pot of pretend money, and a bet on who gets booked next. */
-  let betStake = 10;
-  function renderBets() {
-    const b = net.bets, box = $('betBox');
-    const show = !!(net.playing && b && b.mine && st && st.seats[me] && st.seats[me].out && st.phase !== 'over');
-    box.hidden = !show; $('form').hidden = show;
-    if (!show) return;
-    const mine = b.mine;
-    if (mine.open) { box.innerHTML = '<p>\u00a3' + mine.open.stake + ' on <b>' + esc(nameOf(mine.open.on)) + '</b> at ' + (mine.open.pays - 1) + '/1. Settles at the next booking. Pot \u00a3' + mine.pot + '.</p>'; return; }
-    if (mine.pot <= 0) { box.innerHTML = '<p>Skint. You\u2019ll have to watch.</p>'; return; }
-    const stakes = b.stakes.filter(x => x < mine.pot).concat([mine.pot]);
-    if (!stakes.includes(betStake)) betStake = stakes[0];
-    const alive = st.seats.map((x, i) => i).filter(i => !st.seats[i].out && i !== st.holder);
-    box.innerHTML = '<p>You\u2019re out. Pot \u00a3' + mine.pot + '. Who gets booked next?</p>'
-      + '<div class="row">' + stakes.map(x => '<button type="button" class="chip" data-stake="' + x + '" aria-pressed="' + (x === betStake) + '">' + (x === mine.pot && !b.stakes.includes(x) ? 'All \u00a3' + x : '\u00a3' + x) + '</button>').join('') + '</div>'
-      + '<div class="row">' + alive.map(i => '<button type="button" data-on="' + i + '">' + esc(nameOf(i)) + '</button>').join('') + '</div>';
-  }
-  $('betBox').addEventListener('click', e => {
-    const s1 = e.target.closest('[data-stake]'), on = e.target.closest('[data-on]');
-    if (s1) { betStake = +s1.dataset.stake; renderBets(); }
-    if (on) netSend({ t: 'bet', on: +on.dataset.on, stake: betStake });
-  });
 
   /* Preset reactions: a speech bubble over your figure, on every phone. */
   $('reacts').innerHTML = REACTIONS.map((r, k) => '<button type="button" data-k="' + k + '">' + esc(r) + '</button>').join('');
@@ -1020,7 +988,7 @@
   function leaveOnline() {
     net.leaving = true; netSend({ t: 'leave' }); store.del('online');
     if (net.ws) { const w = net.ws; net.ws = null; setTimeout(() => { try { w.close(); } catch (e) { /* gone */ } }, 200); }
-    net.lobby = null; net.playing = false; net.ended = false; net.seat = null; net.kind = null; net.bets = null; net.finalBets = null;
+    net.lobby = null; net.playing = false; net.ended = false; net.seat = null; net.kind = null;
   }
   $('leaveBtn').addEventListener('click', () => { leaveOnline(); openOnlineScreen(); });
   $('copyInvite').addEventListener('click', async () => {

@@ -3,7 +3,7 @@
    e.g. cd cloud && npx wrangler dev --var FAST:2   then   node tests/browsers.js http://127.0.0.1:8787 6 --slow 2 --drop 2
    - player 0 hosts a code-only room; everyone else comes in on the invite link (?join=CODE)
      (with 2 players they use Quick play 1 v 1 instead)
-   - every phone answers on its own ball (wrong on purpose, so the game ends), sends a reaction, and bets once it's out
+   - every phone answers on its own ball (wrong on purpose, so the game ends) and sends a reaction
    - --slow k: the first k joiners are on a slow, laggy connection (400 ms each way, ~40 KB/s)
    - --drop k: k players lose the page mid-game (one closes the tab and comes back, the others go offline for a while)
    Checks: everyone sees the same table, dropped players get their seat back, the game ends on every phone with the same winner,
@@ -30,7 +30,6 @@ async function phone(br, i) {
       const t = String(f.payload); p.frames++;
       if (SECRET.test(t)) p.leaks++;
       if (t.startsWith('{"t":"react"')) p.reacts = (p.reacts || 0) + 1;
-      if (t.startsWith('{"t":"betPlaced"')) p.bets = (p.bets || 0) + 1;
     }));
   };
   p.watch(pg);
@@ -44,11 +43,11 @@ async function phone(br, i) {
   return p;
 }
 
-/* In the page: answer (wrongly) on your own ball, wave at the others, bet when out, shrug off VAR. */
+/* In the page: answer (wrongly) on your own ball, wave at the others, shrug off VAR. */
 async function autoplay(pg) {
   await pg.evaluate(() => {
     if (window.__auto) return; window.__auto = true;
-    let reacted = false, bet = false;
+    let reacted = false;
     setInterval(() => {
       const A = window.__AT, s = A && A.state; if (!s) return;
       const $ = id => document.getElementById(id);
@@ -59,7 +58,6 @@ async function autoplay(pg) {
         else if (inp.dataset.sent !== key && Date.now() > +inp.dataset.at) { inp.value = 'Nobody at all'; inp.dataset.sent = key; $('form').requestSubmit(); }
       }
       if (!reacted && !$('reacts').hidden) { const b = $('reacts').querySelector('button'); if (b) { b.click(); reacted = true; } }
-      if (!bet && !$('betBox').hidden) { const on = $('betBox').querySelector('[data-on]'); if (on) { on.click(); bet = true; } }
       const fair = [...document.querySelectorAll('#choices button')].find(b => /Fair enough|No/.test(b.textContent)); if (fair) fair.click();
     }, 250);
   });
@@ -138,10 +136,9 @@ async function until(fn, ms, every) { const t0 = Date.now(); while (Date.now() -
   const winners = new Set(fin.map(s => s && s.result && s.result.standings && s.result.standings[0].name));
   ok(winners.size === 1, 'every phone has the same winner: ' + [...winners].join(' / '));
   ok(await until(async () => (await Promise.all(ps.map(p => p.pg.isVisible('#endScreen')))).every(Boolean), 15000), 'every phone shows full time');
-  const bets = host.bets || 0, reacts = ps[N - 1].reacts || 0;
-  console.log('bets seen by the host:', bets, ' reactions seen by the last phone:', reacts);
+  const reacts = ps[N - 1].reacts || 0;
+  console.log('reactions seen by the last phone:', reacts);
   ok(reacts > 0, 'reactions reach the other phones');
-  if (N > 2) ok(bets > 0, 'players who are out can bet, and everyone hears about it');
   if (process.env.SHOTS) await host.pg.screenshot({ path: process.env.SHOTS + '/end-' + N + '.png' });
 
   // rematch: two of them go again

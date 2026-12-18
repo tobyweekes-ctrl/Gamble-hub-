@@ -1,6 +1,6 @@
 /* Run: node tests/server.test.js   (needs: cd server && npm install)
    Phones on real WebSockets against the Node server (the same tables as the Cloudflare one, server/core.js):
-   rooms by code, the list, quick play, a whole game, dropping out and coming back, bets, reactions, names,
+   rooms by code, the list, quick play, a whole game, dropping out and coming back, reactions, names,
    kicking, computer players, rematches, today's game on the server, tables closing, and nothing secret on the wire. */
 const { createServer } = require('../server/server.js');
 const { findSecrets } = require('./people.js');
@@ -125,23 +125,6 @@ async function seat(name, code) { const p = new Phone(name); await p.connect(cod
   const wrong = new Phone('X'); await wrong.connect(code);
   wrong.send({ t: 'rejoin', token: 'not-a-token' });
   ok(await wrong.until(() => wrong.got(m => m.t === 'error')), 'a made-up token gets nothing');
-
-  // bets: once you're out
-  ok(await a.until(() => [a, b2, c].some(p => p.last('bets')), 60000), 'someone out gets a pot to bet with');
-  const punter = [a, b2, c].find(p => p.last('bets'));
-  ok(punter && punter.last('bets').mine.pot === 100, 'it starts at 100');
-  if (punter && punter.state.phase !== 'over') {
-    await punter.until(() => punter.state.phase === 'live' || punter.state.phase === 'over', 10000);
-    const live = punter.state.seats.map((s, i) => i).filter(i => !punter.state.seats[i].out && i !== punter.state.holder);
-    if (live.length && punter.state.phase !== 'over') {
-      punter.send({ t: 'bet', on: punter.state.holder, stake: 10 });
-      ok(await punter.until(() => punter.got(m => m.t === 'bets' && m.why)), 'no betting on the one holding the ball');
-      punter.send({ t: 'bet', on: live[0], stake: 25 });
-      ok(await punter.until(() => (punter.last('bets').mine || {}).open), 'a bet goes on');
-      ok(await a.until(() => a.got(m => m.t === 'betPlaced' && m.seat === punter.seat)), 'and everyone hears about it');
-      ok(await punter.until(() => punter.got(m => (m.t === 'betResult' && m.seat === punter.seat) || (m.t === 'bets' && m.final)), 60000), 'it is settled at the next booking (or handed back at the end)');
-    }
-  }
 
   ok(await a.until(() => a.state.phase === 'over', 120000), 'the game reaches the end');
   ok(await a.until(() => [a, b2, c].every(p => p.state.result), 3000), 'every phone gets the result');

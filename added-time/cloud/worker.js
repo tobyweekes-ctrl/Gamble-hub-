@@ -1,7 +1,7 @@
 /* Added Time on Cloudflare.
    - The page: static files (cloud/public, made by build.js).
    - /api/rooms, /api/quick, /api/create, /api/daily: the room list (one HubDO) hands out codes.
-   - /ws/<code>: a WebSocket to that table's own TableDO, which runs server/core.js: lobby, game, Sub, bets, rematch.
+   - /ws/<code>: a WebSocket to that table's own TableDO, which runs server/core.js: lobby, game, Sub, reactions, rematch.
    A table only keeps its clock running while someone is connected and the game is on; otherwise it sleeps (no cost)
    and closes itself (storage wiped) once nobody is coming back. */
 import { DurableObject } from 'cloudflare:workers';
