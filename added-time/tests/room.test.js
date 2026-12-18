@@ -296,14 +296,19 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     others.forEach(j => room.act(j, 'varVote', [true]));
     ok(G.phase === 'flight' && G.seats[h].varLog.length === 1 && G.seats[h].cards === 0, 'all yes: the answer stands, no card, and the ball moves on');
   }
-  // a wrong answer: a card and a new topic
+  // a wrong answer: a card, same topic, ball moves on; a second wrong answer brings a new topic
   {
-    const { room, G, h } = setup('HHH', 48);
+    const { room, G, h } = setup('HHHH', 48);
     G.seats.forEach(x => { x.varUsed = true; });
     const n = G.round.n, cards = G.seats[h].cards; room.act(h, 'submit', ['zzqx nonsense']);
     ok(G.seats[h].cards === cards + 1, 'a wrong answer is a card');
     while (G.phase !== 'live') room.tickOnce();
-    ok(G.round.n === n + 1, 'and a new topic');
+    ok(G.round.n === n, 'but the topic stays');
+    ok(G.holder !== h, 'and the ball moves on');
+    const h2 = G.holder; room.act(h2, 'submit', ['zzqx nonsense']);
+    ok(G.seats[h2].cards === 1, 'the second wrong answer is a card too');
+    while (G.phase !== 'live') room.tickOnce();
+    ok(G.round.n === n + 1, 'and two wrong answers bring a new topic');
   }
   // not in the daily (it stays the same for everyone); the hint still works there
   {

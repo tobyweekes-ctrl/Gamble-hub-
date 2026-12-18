@@ -300,6 +300,7 @@
       rd.wrongBy.add(seat); rd.wrongs++;
       this.holder = seat;
       this.emit('wrongCard', { seat });
+      this.wrongCardBy = seat;   // booked, but the topic carries on
       this.whistle();
     }
 
@@ -555,7 +556,8 @@
     }
 
     afterWhistle() {
-      const i = this.holder;
+      const i = this.holder, w = this.wrongCardBy;
+      this.wrongCardBy = null;
       const left = this.active();
       if (this.solo) {
         const me = this.seats.find(s => s.kind === 'human');
@@ -576,6 +578,17 @@
           }
         }
         this.finish(); return;
+      }
+      if (w != null) {
+        // a wrong answer: booked, and the ball moves on with the same topic.
+        // New topic after two wrong answers, when answers run out, or (in beginTurn) when it gets back to someone who got it wrong.
+        this.round.whistles--;
+        const next = this.nextFrom(w, this.dir);
+        if (this.round.wrongs >= 2 || this.available() === 0) { this.starter = next; this.nextRound(); return; }
+        this.holder = next;
+        this.phase = 'between'; this.wait = T.between;
+        this.emit('restart', { seat: this.holder });
+        return;
       }
       this.starter = this.seats[i].out ? this.nextFrom(i, 1) : i;
       if (this.round.whistles >= this.round.maxWhistles || this.available() < 3) { this.nextRound(); return; }
