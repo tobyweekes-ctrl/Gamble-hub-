@@ -1,0 +1,11 @@
+{
+  "name": "added-time-cloud",
+  "private": true,
+  "description": "Added Time on Cloudflare: the page, the room list and every table (one Durable Object each).",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js && wrangler dev",
+    "check": "node build.js && wrangler deploy --dry-run --outdir dist"
+  },
+  "devDependencies": { "wrangler": "^4" }
+}

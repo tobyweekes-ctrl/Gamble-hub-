@@ -5,7 +5,8 @@
    - SCREEN: everything else. It only ever sees the messages for its own seat (state + events), sent through a
      link that turns them into JSON text and back, exactly as a network would. It never touches the game itself. */
 (function (root) {
-  const AT = root.AT, DATA = root.AT_DATA, CH = root.AT_CHARACTERS;
+  const AT = root.AT, PUB = root.AT_PUBLIC, CH = root.AT_CHARACTERS;
+  const SPORTS = PUB.SPORTS;
   const store = AT.store, audio = AT.audio, S = AT.schedule, R = AT.room;
   const $ = id => document.getElementById(id);
   const app = $('app'), input = $('answer'), goBtn = $('goBtn'), varBtn = $('varBtn'), dmyBtn = $('dmyBtn'), powBtn = $('powBtn'), choices = $('choices'), logEl = $('log');
@@ -13,9 +14,9 @@
   const today = new Date();
   const DAY = Math.max(1, S.dayNumber(today));
   $('dayNo').textContent = DAY;
-  const ENV = { data: DATA, characters: CH.CHARACTERS, sub: CH.SUB };
+  const ENV = { data: null, characters: CH.CHARACTERS, sub: CH.SUB };     // data: the answers, fetched only for a game run on this phone
   const CHAR = {}; CH.CHARACTERS.concat([CH.SUB]).forEach(c => { CHAR[c.id] = c; });
-  const COUNTS = S.sportCounts(DATA);
+  const COUNTS = PUB.COUNTS;
 
   let scene = null, home = null, running = false;
   let last = performance.now(), tickAcc = 0;
@@ -40,6 +41,19 @@
     },
     close() { this.room = null; }
   };
+
+  /* The answers stay on the server for today's game and online tables. Only a game run on this phone
+     (pass-the-phone, or the practice table) needs them, so only then are they fetched. */
+  let answersP = null;
+  function loadAnswers() {
+    if (ENV.data) return Promise.resolve(true);
+    if (answersP) return answersP;
+    const files = ['categories'].concat([2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'categories' + n));
+    answersP = files.reduce((p, f) => p.then(() => new Promise((res, rej) => {
+      const el = document.createElement('script'); el.src = 'data/' + f + '.js?v=33'; el.onload = res; el.onerror = rej; document.head.appendChild(el);
+    })), Promise.resolve()).then(() => { ENV.data = root.AT_DATA; return true; }).catch(() => { answersP = null; return false; });
+    return answersP;
+  }
 
   /* ================= SCREEN ================= */
   let link = null, st = null, me = 0, mode = 'daily', tension = 0, shownT = 0, heartAcc = 0;
@@ -114,7 +128,7 @@
     const cat = rd.cat;
     const lab = $('label');
     if (animate) { lab.classList.remove('flip'); void lab.offsetWidth; lab.classList.add('flip'); }
-    $('sportName').textContent = DATA.SPORTS[cat.sport].name;
+    $('sportName').textContent = SPORTS[cat.sport].name;
     const rt = $('roundType'); rt.textContent = rd.typeName; rt.className = 't-' + rd.rtype; if (animate) { void rt.offsetWidth; rt.classList.add('stamp'); }
     $('roundNo').textContent = (st.stage > 1 ? 'Table ' + st.stage + ' \u00b7 ' : '') + 'Round ' + rd.n;
     $('catTitle').textContent = cat.title;
@@ -246,7 +260,7 @@
       case 'pick': if (i === me) showPick(e.options); else { setHolderLine(nameOf(i) + ' is picking the next category'); log(nameOf(i) + ' is picking the next category.', 'sys'); } break;
       case 'picked': {
         clearChoices();
-        log(nameOf(i) + ' picked the next category: ' + e.name + ' (' + DATA.SPORTS[e.sport].name + ')', 'rare');
+        log(nameOf(i) + ' picked the next category: ' + e.name + ' (' + SPORTS[e.sport].name + ')', 'rare');
         scene.say(i, 'Next: ' + e.name, 'rare', 1.8); audio.ratchet();
         setHolderLine(isLocal(st.holder) ? yourBall(st.holder) : nameOf(st.holder) + ' has it', isLocal(st.holder));
         renderCards(); setInputState(); break;
@@ -508,7 +522,7 @@
     options.forEach((c, k) => {
       const b = mkBtn('', () => { clearChoices(); act('choosePick', k); });
       b.classList.add('pickCat');
-      b.innerHTML = '<small>' + esc(DATA.SPORTS[c.sport].name) + '</small>' + esc(c.title);
+      b.innerHTML = '<small>' + esc(SPORTS[c.sport].name) + '</small>' + esc(c.title);
       choices.appendChild(b);
     });
     choices.hidden = false;
@@ -602,7 +616,7 @@
   function statsLine() {
     const sts = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
     const done = store.get('daily-' + DAY, null);
-    const midway = !done && store.get('run-' + DAY, null);
+    const dn = store.get('dailyNet', null), midway = !done && dn && dn.day === DAY;
     const bits = [];
     if (sts.played) bits.push('Played ' + sts.played);
     if (sts.streak) bits.push('Streak ' + sts.streak + (sts.streak === 1 ? ' day' : ' days'));
@@ -620,18 +634,18 @@
 
   function seedFrom(s) { return S.hashStr(s) || 1; }
 
-  /* The daily: you and the same five, the same categories for everyone. Saved as it goes. */
-  function startDaily() {
+  /* The daily: you and the same five, the same categories for everyone. It runs on the server, so the answers
+     never reach the phone; leave it and it waits for you (clock stopped) until tomorrow. */
+  async function startDaily() {
     const done = store.get('daily-' + DAY, null);
     if (done) { showEnd(done, true); return; }
-    const saved = store.get('run-' + DAY, null);
-    if (saved && saved.cfg && saved.cfg.day === DAY) {
-      try { openTable(null, saved); return; } catch (e) { store.del('run-' + DAY); }   // a save from older code: start again
+    $('stats').textContent = 'Setting up the table...';
+    const saved = store.get('dailyNet', null);
+    if (saved && saved.day === DAY && saved.code) { if (await netJoin(saved.code, { t: 'rejoin', token: saved.token }, 'daily')) return; }
+    const r = await api('/api/daily', {});
+    if (!r.code || !(await netJoin(r.code, { t: 'daily', day: DAY, look: loadPick().looks[0] || null }, 'daily'))) {
+      statsLine(); $('stats').textContent = 'Can\u2019t reach the game server. Today\u2019s game needs a signal.';
     }
-    let attempt = store.get('attempt-' + DAY, null);
-    if (!attempt) { attempt = Math.floor(Math.random() * 1e9); store.set('attempt-' + DAY, attempt); }
-    const seats = [{ kind: 'human', name: 'You', look: loadPick().looks[0] || null }].concat(CH.CHARACTERS.slice(0, 5).map(c => ({ kind: 'bot', chId: c.id })));
-    openTable({ seats, mode: 'daily', day: DAY, seed: seedFrom('daily/' + DAY + '/' + attempt), sports: null, date: S.dateKey(today) });
   }
 
   /* What this phone has played, so practice and party serve fresh topics first and the oldest after.
@@ -646,7 +660,8 @@
   function topicMemory() { return { order: store.get('played', []), open: store.get('lastOpen', null) }; }
 
   /* Practice: your choice of sports and table size, you plus computer players. */
-  function startPractice() {
+  async function startPractice() {
+    if (!(await loadAnswers())) { $('needLine').textContent = 'Couldn\u2019t load the questions. Check the signal and try again.'; $('needLine').classList.add('short'); return; }
     const pick = loadPick();
     const n = pick.seats, k = Math.min(n, pick.people);
     const people = new Set(pick.names.slice(0, k).map(x => String(x || '').trim().toLowerCase()));
@@ -702,10 +717,13 @@
   let endedOnline = false;
   function showEnd(r, revisit) {
     running = false;
-    endedOnline = !!net.playing;
-    if (endedOnline) leaveOnline();
+    endedOnline = net.kind === 'online' && !!(net.playing || net.ended);
+    if (net.kind === 'daily') { net.leaving = true; store.del('dailyNet'); if (net.ws) net.ws.close(); net.playing = false; net.kind = null; }
+    if (endedOnline) { net.playing = false; net.ended = true; }
+    $('rematchBtn').hidden = !endedOnline; $('rematchBtn').disabled = false; $('rematchBtn').textContent = 'Rematch';
+    $('rematchLine').textContent = '';
     app.classList.remove('panic'); dock.classList.remove('sweat');
-    $('againBtn').textContent = endedOnline ? 'Find another game' : 'Play again';
+    $('againBtn').textContent = endedOnline ? 'Find another game' : r.mode === 'daily' ? 'Play online' : 'Play again';
     host.close(); for (const i in locals) if (locals[i].link) locals[i].link.close(); locals = {}; link = null;
     if (!revisit && r.mode === 'daily') {
       if (!store.get('daily-' + r.day, null)) {
@@ -716,12 +734,14 @@
       }
       store.del('run-' + r.day);
     } else if (!revisit) { const pb = store.get('practiceBest', 0); if (r.score > pb) store.set('practiceBest', r.score); }
-    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : (r.mode === 'party' ? 'Party' : 'Practice') + ' \u00b7 ' + r.seats + ' players';
+    $('endKicker').textContent = r.mode === 'daily' ? 'Added Time #' + r.day + (revisit ? ' \u00b7 already played' : '') : (endedOnline ? 'Online' : r.mode === 'party' ? 'Party' : 'Practice') + ' \u00b7 ' + r.seats + ' players';
     const champ = r.standings && r.standings[0];
     const legScore = r.bestOf3 && r.standings.length > 1 ? ' ' + r.standings[0].legs + '\u2013' + r.standings[1].legs : '';
     $('endTitle').textContent = r.mode === 'party' ? (champ ? champ.name + (champ.kind === 'bot' ? ' wins it' : ' wins') + legScore : 'Full time') : r.tablesWon ? 'Cleared ' + r.tablesWon + (r.tablesWon > 1 ? ' tables' : ' table') : r.solo ? 'Sent off' : r.bestOf3 ? (r.place === 1 ? 'You win' : ordinal(r.place) + ' of ' + r.seats) + legScore : r.place === 1 ? 'Last one standing' : ordinal(r.place) + ' of ' + r.seats;
     if (r.mode === 'party') $('endLine').textContent = r.bestOf3 ? 'Best of three legs, ' + r.legWinners.length + ' played. Everyone\u2019s points are below.' : 'Last one standing wins. Everyone\u2019s points are below.';
     else $('endLine').textContent = r.score + ' points from ' + r.passes + ' passes' + (r.rare ? ', ' + r.rare + ' rare' : '') + (r.bestStreak > 1 ? ', best deep-cut run ' + r.bestStreak : '') + '.' + (r.mode === 'daily' && revisit ? ' Same categories for everyone. New ones tomorrow.' : '');
+    const fb = endedOnline && net.finalBets;
+    if (fb && fb.board.length && st && st.seats && fb.board[0].pot > 100) { const top = fb.board[0]; $('endLine').textContent += ' Best punter: ' + (top.seat === me ? 'you' : st.seats[top.seat].name) + ', \u00a3' + top.pot + ' from \u00a3100.'; }
     $('shareText').textContent = shareText(r);
     const cl = store.get('checklist', []);
     $('varBlock').hidden = !cl.length; $('varCount').textContent = cl.length;
@@ -746,63 +766,115 @@
   // Practice and the second-chance try-out are for testing: add ?dev to the link to see them
   if (new URLSearchParams(location.search).has('dev')) { $('practiceBtn').hidden = false; $('tryBtn').hidden = false; }
   $('onlinePass').addEventListener('click', () => openSetup(true));
-  $('againBtn').addEventListener('click', () => (endedOnline ? openOnlineScreen() : startPractice()));
-  $('homeBtn').addEventListener('click', goHome);
+  $('againBtn').addEventListener('click', () => {
+    const daily = $('againBtn').textContent === 'Play online';
+    if (endedOnline) { leaveOnline(); openOnlineScreen(); } else if (daily) openOnlineScreen(); else startPractice();
+  });
+  $('rematchBtn').addEventListener('click', () => { if (netSend({ t: 'rematch' })) { $('rematchBtn').disabled = true; $('rematchBtn').textContent = 'Waiting for the others...'; } });
+  $('homeBtn').addEventListener('click', () => { if (net.ended) leaveOnline(); goHome(); });
   $('setupBack').addEventListener('click', () => (setupFromOnline ? openOnlineScreen() : goHome()));
   $('howBtn').addEventListener('click', () => show('howScreen'));
   document.querySelectorAll('.closeBtn').forEach(b => b.addEventListener('click', () => { show('titleScreen'); }));
   function goHome() { show('titleScreen'); statsLine(); startHome(); }
 
-  /* ---------------- online: real people at one table on the server ---------------- */
+  /* ---------------- online: real people at one table on the server (and today's game) ---------------- */
   // The server runs the table; this phone only sends its own actions and shows what the server sends its seat.
-  const net = { ws: null, seat: null, code: null, lobby: null, id: 0, size: '3-5', hostMax: 6, open: true, want: null, retry: 0, playing: false, leaving: false };
+  const net = { ws: null, kind: null, seat: null, code: null, lobby: null, id: 0, size: '3-5', hostMax: 6, open: true, want: null, retry: 0,
+    playing: false, leaving: false, ended: false, bets: null, finalBets: null, quickTries: 0, paused: false };
+  const REACTIONS = ['Get in!', 'Ooh!', 'Bottled it', 'Never in doubt', 'Ref!', 'Unlucky', 'Hurry up!', 'Ha!'];
   const ERRS = { nocode: 'No room with that code. Check the letters.', started: 'That game has already kicked off.', tablefull: 'That room is full.',
-    full: 'The server is full right now. Try again in a minute.', needtwo: 'You need at least two at the table.', nothost: 'Only the host can kick off.', seated: 'You are already at a table.' };
+    full: 'The server is full right now. Try again in a minute.', needtwo: 'You need at least two at the table.', nothost: 'Only the host can kick off.', seated: 'You are already at a table.',
+    name: 'Pick another name. That one isn\u2019t allowed.', kicked: 'The host took you off that table.', busy: 'Too many new tables from here. Give it a minute.', down: 'Can\u2019t reach the game server.',
+    nosports: 'Not enough topics in those sports. Pick more.' };
   const onlineOk = /^https?:$/.test(location.protocol);
+  const storeKey = kind => kind === 'daily' ? 'dailyNet' : 'online';
   function onMsgLine(t, bad) { $('onMsg').textContent = t || ''; $('onMsg').classList.toggle('short', !!bad); }
   function netSend(m) { if (net.ws && net.ws.readyState === 1) { net.ws.send(JSON.stringify(m)); return true; } return false; }
-  function netConnect() {
+  async function api(path, body) {
+    if (!onlineOk) return { error: 'down' };
+    try {
+      const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      return r.ok ? j : { error: j.error || 'down' };
+    } catch (e) { return { error: 'down' }; }
+  }
+  /* One connection, to one table. */
+  function netConnect(code) {
     return new Promise(res => {
-      if (net.ws && net.ws.readyState === 1) return res(true);
+      if (net.ws && net.ws.readyState === 1 && net.code === code) return res(true);
       if (!onlineOk) return res(false);
+      if (net.ws) { const old = net.ws; net.ws = null; try { old.close(); } catch (e) { /* gone */ } }
+      net.code = code;
       let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-      let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fin(false); }
+      let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws/' + code); } catch (e) { return fin(false); }
       net.ws = ws;
       ws.onopen = () => { net.retry = 0; fin(true); };
       ws.onerror = () => fin(false);
-      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } netMessage(m); };
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } if (net.ws === ws) netMessage(m); };
       ws.onclose = () => {
         fin(false);
         if (net.ws !== ws) return;
         net.ws = null;
-        const saved = store.get('online', null);
-        if (!net.leaving && saved && (net.playing || net.lobby)) {          // lost signal: get the seat back
+        if (net.paused) return;
+        const saved = store.get(storeKey(net.kind), null);
+        if (!net.leaving && saved && saved.code === code && (net.playing || net.lobby || net.ended)) {     // lost signal: get the seat back
           if (net.playing) log('Lost the signal. Getting your seat back...', 'sys');
           const wait = Math.min(8000, 500 * Math.pow(2, net.retry++));
-          setTimeout(() => netConnect().then(ok => ok && netSend({ t: 'rejoin', code: saved.code, token: saved.token })), wait);
+          setTimeout(() => { if (!net.ws && !net.leaving) netConnect(code).then(ok => { if (ok) { net.want = 'rejoin'; netSend({ t: 'rejoin', token: saved.token }); } }); }, wait);
         }
       };
-      setTimeout(() => fin(false), 5000);
+      setTimeout(() => fin(false), 6000);
     });
+  }
+  async function netJoin(code, first, kind) {
+    net.leaving = false; net.paused = false; net.kind = kind;
+    if (!(await netConnect(code))) return false;
+    net.want = first.t; netSend(first);
+    return true;
   }
   const netLink = { act(action, ...args) { return { ok: netSend({ t: 'act', id: ++net.id, action, args }) }; }, close() {} };
 
   function netMessage(m) {
-    if (m.t === 'rooms') return renderRooms(m.rooms);
-    if (m.t === 'error') {
-      if (m.why === 'nocode' && net.want === 'rejoin') { store.del('online'); net.want = null; return; }
-      net.want = null; onMsgLine(ERRS[m.why] || 'That didn\u2019t work.', true); $('lobbyLine').textContent = ERRS[m.why] || ''; return;
-    }
-    if (m.t === 'joined') { net.seat = m.seat; net.code = m.code; net.want = null; store.set('online', { code: m.code, token: m.token }); return; }
-    if (m.t === 'lobby') {
-      net.lobby = m;
-      if (!m.started) { renderLobby(); if ($('lobbyScreen').hidden && !running) show('lobbyScreen'); }
-      return;
-    }
-    if (m.t === 'msg') {
-      if (!net.playing) openOnline();
-      if (m.m.state) locals[me].st = m.m.state;
-      onMessage(m.m);
+    switch (m.t) {
+      case 'error': {
+        const want = net.want; net.want = null;
+        if (m.why === 'nocode' && want === 'rejoin') { store.del(storeKey(net.kind)); if (net.kind === 'daily') { net.kind = null; startDaily(); } else if (net.ended) $('rematchBtn').hidden = true; return; }
+        if (m.why === 'tablefull' && want === 'join' && net.quickTries > 0 && net.quickTries < 4) { net.quickTries++; quickPlay(); return; }
+        const t = ERRS[m.why] || 'That didn\u2019t work.';
+        if (net.kind === 'daily') { $('stats').textContent = t; return; }
+        onMsgLine(t, true); $('lobbyLine').textContent = t; return;
+      }
+      case 'joined':
+        net.seat = m.seat; net.code = m.code; net.want = null; net.quickTries = 0;
+        store.set(storeKey(net.kind), { code: m.code, token: m.token, day: m.daily || null });
+        if (net.lobby && net.lobby.code === m.code) renderLobby();
+        return;
+      case 'lobby':
+        net.lobby = m; net.ended = false; net.playing = false;
+        renderLobby();
+        if (!running && $('lobbyScreen').hidden) show('lobbyScreen');
+        return;
+      case 'msg':
+        if (!net.playing && !net.ended) openOnline();
+        if (m.m.state && locals[me]) locals[me].st = m.m.state;
+        onMessage(m.m);
+        return;
+      case 'bets': net.bets = m; if (m.final) net.finalBets = m; if (m.why) log(m.why, 'sys'); renderBets(); return;
+      case 'betPlaced': if (st && m.seat !== me) log(nameOf(m.seat) + ' puts \u00a3' + m.stake + ' on ' + (m.on === me ? 'you' : nameOf(m.on)) + ' getting booked.', 'sys'); return;
+      case 'betResult':
+        if (!st) return;
+        log((m.seat === me ? 'Your' : possessive(m.seat)) + ' bet on ' + (m.on === me ? 'you' : nameOf(m.on)) + (m.win ? ' comes in: \u00a3' + m.back + '.' : ' goes down.'), m.win ? 'rare' : 'sys');
+        if (m.seat === me) (m.win ? audio.cheer : audio.groan)();
+        return;
+      case 'react': showReact(m.seat, m.k); return;
+      case 'rematch': $('rematchLine').textContent = m.names.length ? m.names.join(', ') + (m.names.length === 1 ? ' wants' : ' want') + ' another.' : ''; return;
+      case 'kicked': store.del('online'); net.lobby = null; net.leaving = true; openOnlineScreen(); onMsgLine(ERRS.kicked, true); return;
+      case 'closed':
+        store.del(storeKey(net.kind)); net.leaving = true;
+        if (m.why === 'rematch') { $('rematchBtn').hidden = true; $('rematchLine').textContent = 'They started the rematch without you.'; return; }
+        if (!$('endScreen').hidden) { $('rematchBtn').hidden = true; return; }
+        if (!$('lobbyScreen').hidden) { net.lobby = null; openOnlineScreen(); onMsgLine('That room has closed.', true); }
+        return;
     }
   }
 
@@ -812,10 +884,50 @@
     logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true; powBtn.hidden = true; $('hintLine').hidden = true;
     if (link && link !== netLink) link.close();
     host.close();
-    mode = 'party'; me = net.seat; tension = 0; shownT = 0; party = false;
+    const daily = net.kind === 'daily';
+    mode = daily ? 'daily' : 'party'; me = net.seat; tension = 0; shownT = 0; party = false;
     locals = {}; locals[me] = { st: null, link: netLink }; link = netLink;
-    net.playing = true; running = true;
+    net.playing = true; net.ended = false; net.bets = null; net.finalBets = null; running = true;
+    $('reacts').hidden = daily; $('betBox').hidden = true; $('form').hidden = false;
     setInputState();
+    if (!daily && !matchMedia('(pointer: coarse)').matches) input.focus();
+  }
+
+  /* Out of the game: a pot of pretend money, and a bet on who gets booked next. */
+  let betStake = 10;
+  function renderBets() {
+    const b = net.bets, box = $('betBox');
+    const show = !!(net.playing && b && b.mine && st && st.seats[me] && st.seats[me].out && st.phase !== 'over');
+    box.hidden = !show; $('form').hidden = show;
+    if (!show) return;
+    const mine = b.mine;
+    if (mine.open) { box.innerHTML = '<p>\u00a3' + mine.open.stake + ' on <b>' + esc(nameOf(mine.open.on)) + '</b> at ' + (mine.open.pays - 1) + '/1. Settles at the next booking. Pot \u00a3' + mine.pot + '.</p>'; return; }
+    if (mine.pot <= 0) { box.innerHTML = '<p>Skint. You\u2019ll have to watch.</p>'; return; }
+    const stakes = b.stakes.filter(x => x < mine.pot).concat([mine.pot]);
+    if (!stakes.includes(betStake)) betStake = stakes[0];
+    const alive = st.seats.map((x, i) => i).filter(i => !st.seats[i].out && i !== st.holder);
+    box.innerHTML = '<p>You\u2019re out. Pot \u00a3' + mine.pot + '. Who gets booked next?</p>'
+      + '<div class="row">' + stakes.map(x => '<button type="button" class="chip" data-stake="' + x + '" aria-pressed="' + (x === betStake) + '">' + (x === mine.pot && !b.stakes.includes(x) ? 'All \u00a3' + x : '\u00a3' + x) + '</button>').join('') + '</div>'
+      + '<div class="row">' + alive.map(i => '<button type="button" data-on="' + i + '">' + esc(nameOf(i)) + '</button>').join('') + '</div>';
+  }
+  $('betBox').addEventListener('click', e => {
+    const s1 = e.target.closest('[data-stake]'), on = e.target.closest('[data-on]');
+    if (s1) { betStake = +s1.dataset.stake; renderBets(); }
+    if (on) netSend({ t: 'bet', on: +on.dataset.on, stake: betStake });
+  });
+
+  /* Preset reactions: a speech bubble over your figure, on every phone. */
+  $('reacts').innerHTML = REACTIONS.map((r, k) => '<button type="button" data-k="' + k + '">' + esc(r) + '</button>').join('');
+  let reactAt = -1e9;
+  $('reacts').addEventListener('click', e => {
+    const b = e.target.closest('[data-k]'); if (!b) return;
+    const n = performance.now(); if (n - reactAt < 1500) return; reactAt = n;
+    netSend({ t: 'react', k: +b.dataset.k });
+  });
+  function showReact(seat, k) {
+    if (!st || !REACTIONS[k] || !scene.figs[seat]) return;
+    scene.say(seat, REACTIONS[k], 'react', 1.6);
+    if (seat !== me) log(nameOf(seat) + ': ' + REACTIONS[k], 'react');
   }
 
   async function openOnlineScreen() {
@@ -823,15 +935,14 @@
     $('onName').value = store.get('onlineName', '') || $('onName').value;
     sizeChips(); openChips(); $('hostN').textContent = net.hostMax;
     renderRooms(null);
-    if (!onlineOk) { onMsgLine('Online play needs the Added Time server: this copy of the game isn\u2019t running on it. See the README to host it. You can still pass one phone round.', true); disableOnline(true); return; }
-    onMsgLine('Connecting...');
-    const ok = await netConnect();
-    disableOnline(!ok);
-    onMsgLine(ok ? '' : 'Can\u2019t reach the game server. Online play only works when the game is opened from the Added Time server (see the README), and needs a signal. You can still pass one phone round.', !ok);
-    if (ok) { netSend({ t: 'list' }); listTimer(); }
+    if (!onlineOk) { onMsgLine('Online play needs the Added Time server: this copy of the game isn\u2019t running on it. You can still pass one phone round.', true); disableOnline(true); return; }
+    disableOnline(false);
+    if (!(await refreshRooms())) onMsgLine('Can\u2019t reach the game server. Online play needs a signal. You can still pass one phone round.', true);
+    listTimer();
   }
+  async function refreshRooms() { const r = await api('/api/rooms'); if (r.error) return false; renderRooms(r.rooms || []); return true; }
   let listIv = null;
-  function listTimer() { clearInterval(listIv); listIv = setInterval(() => { if ($('onlineScreen').hidden) { clearInterval(listIv); return; } netSend({ t: 'list' }); }, 4000); }
+  function listTimer() { clearInterval(listIv); listIv = setInterval(() => { if ($('onlineScreen').hidden) { clearInterval(listIv); return; } refreshRooms(); }, 5000); }
   function disableOnline(off) { ['quickBtn', 'hostBtn', 'codeBtn'].forEach(id => { $(id).disabled = off; }); }
   function myName() {
     const n = $('onName').value.replace(/[<>]/g, '').trim().slice(0, 16);
@@ -846,7 +957,7 @@
     if (!rooms.length) { el.innerHTML = '<li class="empty">No open rooms right now. Host one, or use Quick play and others will find you.</li>'; return; }
     el.innerHTML = rooms.map(r => {
       const full = r.n >= r.max, busy = r.playing || full;
-      return '<li class="' + (busy ? 'busy' : '') + '"><span class="rc">' + esc(r.code) + '</span><span class="rw"><b>' + esc(r.host) + '\u2019s room</b><small>' + r.n + ' of ' + r.max + ' \u00b7 ' + (r.playing ? 'playing' : 'waiting to start') + '</small></span>'
+      return '<li class="' + (busy ? 'busy' : '') + '"><span class="rc">' + esc(r.code) + '</span><span class="rw"><b>' + esc(r.host || 'Someone') + '\u2019s room</b><small>' + r.n + ' of ' + r.max + ' \u00b7 ' + (r.playing ? 'playing' : 'waiting to start') + '</small></span>'
         + (busy ? '<span class="tag2">' + (r.playing ? 'Playing' : 'Full') + '</span>' : '<button type="button" data-join="' + esc(r.code) + '">Join</button>') + '</li>';
     }).join('');
   }
@@ -854,34 +965,63 @@
     const L = net.lobby; if (!L) return;
     const amHost = L.host === net.seat;
     $('lobbyCode').textContent = L.code;
-    $('lobbyKicker').textContent = L.quick ? 'Quick play' : amHost ? 'Your room' : 'Room';
+    $('lobbyKicker').textContent = L.rematch ? 'Rematch' : L.quick ? 'Quick play' : amHost ? 'Your room' : 'Room';
     $('lobbyOpen').textContent = L.open ? 'Listed: anyone can join' : 'Code only';
     $('lobbyCount').textContent = L.players.length + ' of ' + L.max;
-    $('lobbyPlayers').innerHTML = L.players.map((n, i) => '<li class="' + (i === net.seat ? 'me' : '') + '">' + (i === L.host ? '<small>Host</small>' : i === net.seat ? '<small>You</small>' : '') + esc(n) + '</li>').join('')
-      + '<li class="seatFree">Empty seat</li>'.repeat(Math.max(0, Math.min(L.max - L.players.length, 4)));
+    $('lobbyPlayers').innerHTML = L.players.map((n, i) => '<li class="' + (i === net.seat ? 'me' : '') + (L.away && L.away[i] ? ' away' : '') + '">'
+      + (i === L.host ? '<small>Host</small>' : i === net.seat ? '<small>You</small>' : '') + esc(n) + (L.away && L.away[i] ? ' <small>(reconnecting)</small>' : '')
+      + (amHost && i !== net.seat && !L.quick ? '<button type="button" class="kick" data-kick="' + i + '" aria-label="Remove ' + esc(n) + '">Remove</button>' : '') + '</li>').join('')
+      + ('<li class="seatFree">' + (L.bots ? 'Computer player' : 'Empty seat') + '</li>').repeat(Math.max(0, Math.min(L.max - L.players.length, L.bots ? 9 : 4)));
     const preset = !L.sports ? 'all' : L.sports.join() === 'football,nba,nfl' ? 'big' : 'niche';
     document.querySelectorAll('#lobbySports .chip').forEach(b => { b.setAttribute('aria-pressed', b.dataset.preset === preset ? 'true' : 'false'); b.disabled = !amHost || L.quick; });
+    $('botRow').hidden = !L.canBots;
+    $('botsChip').setAttribute('aria-pressed', L.bots ? 'true' : 'false'); $('botsChip').disabled = !amHost;
     $('startBtn').hidden = !amHost || L.quick;
-    $('startBtn').disabled = L.players.length < 2;
+    $('startBtn').disabled = L.players.length < 2 && !L.bots;
     $('lobbyLine').textContent = L.startsIn != null ? 'Kicking off in ' + L.startsIn + 's...'
-      : L.players.length < 2 ? (L.quick ? 'Waiting for someone to join...' : 'Waiting for players. Send them the code.')
+      : L.players.length < 2 && !L.bots ? (L.quick ? 'Waiting for someone to join...' : 'Waiting for players. Send them the code.')
       : amHost ? 'Kick off when everyone\u2019s in.' : 'Waiting for ' + L.players[L.host] + ' to kick off.';
+    clearInterval(lobbyIv);
+    if (L.startsIn != null) { let left = L.startsIn; lobbyIv = setInterval(() => { left = Math.max(0, left - 1); if (net.lobby === L && !$('lobbyScreen').hidden) $('lobbyLine').textContent = 'Kicking off in ' + left + 's...'; else clearInterval(lobbyIv); }, 1000); }
   }
+  let lobbyIv = null;
   const PRESETS = { all: null, big: ['football', 'nba', 'nfl'], niche: COUNTS.filter(c => c.niche).map(c => c.id) };
   document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { net.size = b.dataset.size; sizeChips(); }));
   document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { net.open = b.dataset.open === '1'; openChips(); }));
   $('hostMinus').addEventListener('click', () => { net.hostMax = Math.max(2, net.hostMax - 1); $('hostN').textContent = net.hostMax; });
   $('hostPlus').addEventListener('click', () => { net.hostMax = Math.min(10, net.hostMax + 1); $('hostN').textContent = net.hostMax; });
-  async function go(m) { const n = myName(); if (!n) return; if (!(await netConnect())) { onMsgLine('Can\u2019t reach the game server.', true); return; } net.leaving = false; onMsgLine(''); m.name = n; netSend(m); }
-  $('quickBtn').addEventListener('click', () => go({ t: 'quick', size: net.size }));
-  $('hostBtn').addEventListener('click', () => go({ t: 'create', max: net.hostMax, open: net.open }));
-  $('codeBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { onMsgLine('Codes are four letters.', true); return; } go({ t: 'join', code: c }); });
+  async function joinCode(code) {
+    const n = myName(); if (!n) return;
+    onMsgLine('');
+    if (!(await netJoin(code, { t: 'join', name: n }, 'online'))) onMsgLine(ERRS.down, true);
+  }
+  async function quickPlay() {
+    const n = myName(); if (!n) return;
+    if (!net.quickTries) net.quickTries = 1;
+    const r = await api('/api/quick', { size: net.size });
+    if (r.error) { net.quickTries = 0; onMsgLine(ERRS[r.error] || ERRS.down, true); return; }
+    if (!(await netJoin(r.code, { t: 'join', name: n }, 'online'))) onMsgLine(ERRS.down, true);
+  }
+  $('quickBtn').addEventListener('click', () => { net.quickTries = 0; quickPlay(); });
+  $('hostBtn').addEventListener('click', async () => {
+    if (!myName()) return;
+    const r = await api('/api/create', { max: net.hostMax, open: net.open });
+    if (r.error) { onMsgLine(ERRS[r.error] || ERRS.down, true); return; }
+    joinCode(r.code);
+  });
+  $('codeBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { onMsgLine('Codes are four letters.', true); return; } joinCode(c); });
   $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeBtn').click(); });
-  $('roomList').addEventListener('click', e => { const b = e.target.closest('[data-join]'); if (b) go({ t: 'join', code: b.dataset.join }); });
-  $('roomsRefresh').addEventListener('click', () => netSend({ t: 'list' }));
+  $('roomList').addEventListener('click', e => { const b = e.target.closest('[data-join]'); if (b) joinCode(b.dataset.join); });
+  $('roomsRefresh').addEventListener('click', refreshRooms);
   $('lobbySports').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (b && !b.disabled) netSend({ t: 'sports', sports: PRESETS[b.dataset.preset] }); });
-  $('startBtn').addEventListener('click', () => netSend({ t: 'start', sports: net.lobby && net.lobby.sports }));
-  function leaveOnline() { net.leaving = true; netSend({ t: 'leave' }); store.del('online'); net.lobby = null; net.playing = false; net.seat = null; }
+  $('lobbyPlayers').addEventListener('click', e => { const b = e.target.closest('[data-kick]'); if (b) netSend({ t: 'kick', seat: +b.dataset.kick }); });
+  $('botsChip').addEventListener('click', () => { if (net.lobby) netSend({ t: 'bots', on: !net.lobby.bots }); });
+  $('startBtn').addEventListener('click', () => netSend({ t: 'start' }));
+  function leaveOnline() {
+    net.leaving = true; netSend({ t: 'leave' }); store.del('online');
+    if (net.ws) { const w = net.ws; net.ws = null; setTimeout(() => { try { w.close(); } catch (e) { /* gone */ } }, 200); }
+    net.lobby = null; net.playing = false; net.ended = false; net.seat = null; net.kind = null; net.bets = null; net.finalBets = null;
+  }
   $('leaveBtn').addEventListener('click', () => { leaveOnline(); openOnlineScreen(); });
   $('copyInvite').addEventListener('click', async () => {
     const url = location.origin + location.pathname + '?join=' + (net.lobby ? net.lobby.code : '');
@@ -890,12 +1030,18 @@
   });
   $('onlineBtn').addEventListener('click', openOnlineScreen);
   $('onlineBack').addEventListener('click', goHome);
+  // today's game stops its clock while the page is hidden (another app, the phone locked), as it always has
+  document.addEventListener('visibilitychange', () => {
+    if (net.kind !== 'daily' || !net.playing) return;
+    if (document.hidden && net.ws) { net.paused = true; const w = net.ws; net.ws = null; w.close(); }
+    else if (!document.hidden && net.paused) { const saved = store.get('dailyNet', null); net.paused = false; if (saved) netJoin(saved.code, { t: 'rejoin', token: saved.token }, 'daily'); }
+  });
   // an invite link (?join=CODE) or a seat to get back to after a refresh
   async function onlineBoot() {
     if (!onlineOk) return;
     const join = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
     const saved = store.get('online', null);
-    if (saved && await netConnect()) { net.want = 'rejoin'; netSend({ t: 'rejoin', code: saved.code, token: saved.token }); return; }
+    if (saved && saved.code && await netJoin(saved.code, { t: 'rejoin', token: saved.token }, 'online')) return;
     if (/^[A-Z]{4}$/.test(join)) { await openOnlineScreen(); $('codeIn').value = join; if ($('onName').value) $('codeBtn').click(); else onMsgLine('Put your name in, then Join.'); }
   }
 

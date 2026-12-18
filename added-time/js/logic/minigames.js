@@ -310,6 +310,7 @@
   const toPad = (x, y) => [SNKPAD.x0 + x * SNKPAD.s, SNKPAD.y0 + y * SNKPAD.s];
   const fromPad = (px, py) => [(px - SNKPAD.x0) / SNKPAD.s, (py - SNKPAD.y0) / SNKPAD.s];
   const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
+  const SNK_LINES = new WeakMap();      // table -> aims known to pot it (kept here, never sent to a phone)
   function snkSetup(r) {
     const R = SNK.R, H = SNK.L;
     for (let tries = 0; tries < 400; tries++) {
@@ -331,9 +332,15 @@
       const bx = cx + dx * f - dy / dd * off, by = cy + dy * f + dx / dd * off;
       const par = { kind: 'snooker', cue: [Math.round(cx), Math.round(cy)], obj: [Math.round(ox), Math.round(oy)], block: [Math.round(bx), Math.round(by)], col: COLOURS[Math.floor(r() * 6)], pocket: pi };
       // fair but not easy: a few lines pot it at a sensible weight, and the straight line doesn't
-      let ways = 0;
-      for (const a of snkCandidates(par)) if (snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.55), true).hit && ++ways >= 5) break;
-      if (ways >= 5) return par;
+      // (each try is capped, so a table that won't work is dropped quickly; the lines found are kept for the computer players)
+      const cands = snkRanked(par);
+      if (cands.length < 5) continue;
+      const hits = [];
+      for (let k = 0; k < cands.length && k < 24 && hits.length < 5; k++) {
+        const a = cands[k];
+        if (snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.55), true).hit) hits.push(a);
+      }
+      if (hits.length >= 5) { SNK_LINES.set(par, hits); return par; }
     }
     return { kind: 'snooker', cue: [900, 1500], obj: [300, 260], block: [640, 900], col: 'blue', pocket: 0 };
   }
@@ -347,6 +354,16 @@
       if (dx * dx + dy * dy < 4 * SNK.R * SNK.R + 400) out.push(a);           // the bounce line meets the red
     }
     return out;
+  }
+  /* The same aims, best first: those that send the red (along the line of centres) closest to straight at the pocket. */
+  function snkRanked(par) {
+    const P = POCKETS[par.pocket], px = P.x - par.obj[0], py = P.y - par.obj[1], pl = Math.sqrt(px * px + py * py) || 1;
+    return snkCandidates(par).map(a => {
+      const g = snkGuide(par, Math.cos(a), Math.sin(a));
+      if (!g.red) return [a, 9];
+      const ux = g.red[1][0] - par.obj[0], uy = g.red[1][1] - par.obj[1], ul = Math.sqrt(ux * ux + uy * uy) || 1;
+      return [a, 1 - (ux * px + uy * py) / (ul * pl)];
+    }).filter(x => x[1] < 0.02).sort((x, y) => x[1] - y[1]).map(x => x[0]);
   }
   function snkPts(dx, dy, power) { return [[Math.round(500 + 1000 * dx), Math.round(700 + 1000 * dy), 0], [Math.round(1000 * power), 0, 1]]; }
   function snkShot(par, pts) {
@@ -393,6 +410,7 @@
     const b = snkRay(par, a.end[0], a.end[1], rx, ry);
     return { pts: [par.cue, a.end, b.end], ghost: b.ghost || null, bounce: true, red: redGoes(b) };
   }
+  const nearEdge = b => b.x < 160 || b.x > SNK.W - 160 || b.y < 160 || b.y > SNK.L - 160;   // jaws are only here (corners and the middle pockets on the long sides)
   function snkSimulate(par, pts, quick) {
     const sh = snkShot(par, pts);
     const balls = [{ x: par.cue[0], y: par.cue[1], vx: 0, vy: 0, in: null }, { x: par.obj[0], y: par.obj[1], vx: 0, vy: 0, in: null }];
@@ -409,8 +427,10 @@
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
         if (sp > 0) { const ns = Math.max(0, sp - 520 * dt); b.vx *= ns / sp; b.vy *= ns / sp; }
         b.x += b.vx * dt; b.y += b.vy * dt;
-        for (const j of JAWS) {
-          const jx = b.x - j.x, jy = b.y - j.y, jd = Math.sqrt(jx * jx + jy * jy), m = R + SNK.jawR;
+        if (nearEdge(b)) for (const j of JAWS) {
+          const jx = b.x - j.x, jy = b.y - j.y, m = R + SNK.jawR;
+          if (jx > m || jx < -m || jy > m || jy < -m) continue;
+          const jd = Math.sqrt(jx * jx + jy * jy);
           if (jd < m && jd > 0) {
             const nx = jx / jd, ny = jy / jd, vn = b.vx * nx + b.vy * ny;
             if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (b === balls[1]) { rattle++; if (keyJaw == null) keyJaw = frames.length; } }
@@ -493,7 +513,12 @@
       return pts;
     }
     // snooker: find the lines that pot it, take one, and miss it by a bit
-    const hits = snkCandidates(par).filter(a => snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.55), true).hit);
+    let hits = SNK_LINES.get(par);
+    if (!hits) {                                   // a table set up elsewhere: find some lines, but not all of them
+      const c = snkRanked(par); hits = [];
+      for (let k = 0; k < c.length && k < 24 && hits.length < 5; k++) if (snkSimulate(par, snkPts(Math.cos(c[k]), Math.sin(c[k]), 0.55), true).hit) hits.push(c[k]);
+      SNK_LINES.set(par, hits);
+    }
     const a = (hits.length ? hits[Math.floor(r() * hits.length)] : r() * 6.28) + g() * (0.006 - 0.0042 * sk);
     return snkPts(Math.cos(a), Math.sin(a), Math.max(0.15, Math.min(1, 0.55 + g() * (0.22 - 0.12 * sk))));
   }

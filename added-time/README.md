@@ -1,52 +1,68 @@
 # Added Time
 
 A pass-the-bomb sports knowledge game, played around a clockwork tabletop toy.
-Open `index.html` (it runs from a plain folder or any static host; no build, no login, no network calls).
+It runs on Cloudflare: the page is static files, and every game (today's game and every online table) runs on the
+server, so no phone ever holds the answers or the clock. Pass-the-phone ("No signal? Pass one phone round") is the one
+game that runs on the phone, and only it fetches the answer files.
 
 ```
 added-time/
   index.html            page shell
   css/style.css         toy-box print styling
   fonts/                Alfa Slab One + Archivo Narrow (OFL), self-hosted
-  data/categories*.js   ALL category data (10 files): answers, aliases, flags, decoys, sources
+  data/categories*.js   ALL category data (10 files): answers, aliases, flags, decoys, sources (server; pass-the-phone fetches them)
+  data/public.js        sports, names and topic counts for the page, no answers (made by tools/public-data.js)
   data/characters.js    ten computer players, the Sub, and their lines
-  js/logic/             SERVER SIDE: rules, timer, answer lists, answer checking. No DOM, runs in Node
-    matcher.js          forgiving answer matching
-    schedule.js         daily categories, game queues for chosen sports, round types
-    ai.js               computer players' thinking
-    engine.js           rules, hidden timer, cards, scoring, 2 to 10 seats; emits events
-    room.js             one game: fixed-step clock, action log, replay, per-seat filtered messages
+  js/logic/             the rules: timer, answer lists, answer checking. No DOM, runs on the server
+    matcher.js schedule.js ai.js engine.js room.js minigames.js
   js/view/              SCREEN SIDE: everything you see and hear
-    ui.js               a small local "host" that runs the room, and the screen, which only reads its own messages
-    render.js figures.js themes.js audio.js store.js
-  tests/logic.test.js   matcher, schedule, data and engine checks      (node tests/logic.test.js)
-  tests/room.test.js    seats, leaks, replay, whole games at 2/6/10    (node tests/room.test.js)
-  tests/party.js        how long games last at 2, 6 and 10 seats       (node tests/party.js 40)
-  tests/sim.js          solo balance                                   (node tests/sim.js 200)
-  tests/people.js       scripted people who only see their seat's messages (used by the tests)
+    ui.js               the screen (and a small local host, for pass-the-phone only)
+    render.js figures.js themes.js audio.js store.js swipe.js
+  server/core.js        ONE ONLINE TABLE: lobby, game, the Sub, bets, reactions, rematch, kicking, closing down
+  server/names.js       nickname cleaning and the offensive-name filter
+  server/server.js      the same tables on Node, for your own network and the tests
+  cloud/                Cloudflare: worker.js (Worker + Durable Objects), wrangler.jsonc, build.js
+  tests/                logic, room, minigames, server (Node or Cloudflare) and browsers.js (real browsers)
 ```
 
-## Online (server built, phone screens not yet)
+## Online, on Cloudflare
 
-Online tables are real people only, no computer players. `server/server.js` (Node 20+, one dependency, `ws`) serves the
-page and runs every table itself, so no phone holds the answers or the clock: `cd server && npm install && npm start`
-(port 8080, or `PORT`). One WebSocket per phone at `/ws`: make a table and get a four-letter code, others join with it
-(up to 10), the host starts. Each phone only ever acts for the seat the server gave it. A dropped phone is marked away
-(the Sub covers) and gets its seat back with its token. The message list is at the top of `server.js`.
-`node tests/server.test.js` plays a whole game with three phones over real sockets, including a drop and rejoin.
-Home has two big buttons: Today's game and Online. Party (pass the phone) has moved under Online as "No signal? Pass
-one phone round", and Practice is now just you against the computer. Practice and the Second chance try-out are hidden: add `?dev`
-to the link to see them.
+- **The address**: the Worker is called `play`, so the game is at `play.addedtime.workers.dev`.
+- **How it runs**: static files for the page; `/api/*` and `/ws/*` go to the Worker. Each table is its own Durable
+  Object (`TableDO`) running `server/core.js`; one more (`HubDO`) keeps the room list and hands out codes. A table
+  only keeps its clock running while the game is on and someone is connected. In the lobby, or with nobody there,
+  it sleeps (WebSocket hibernation: no cost), and it wipes itself once nobody is coming back:
+  an unused code after 2 minutes, an empty lobby straight away (a dropped seat is held 20 seconds for a refresh),
+  a game nobody is connected to after 3 minutes (clock stopped meanwhile), a finished game 3 minutes after full time,
+  and a paused daily after 26 hours.
+- **Free allowance** (Workers Free): 13,000 GB-s of Durable Object time a day is about 29 hours of tables actively
+  ticking, so roughly 170 ten-minute online games or 350 five-minute daily games a day; 100,000 requests a day.
+- **Deploy**: `cd cloud && npm install && npx wrangler deploy` (it runs on the `addedtime` account). `npm run check`
+  builds without deploying. Local: `npm run dev` (add `--var FAST:4` to run everything four times quicker for testing).
+- **Node instead**: `cd server && npm install && npm start` serves the page and runs tables on one machine (port 8080).
 
-Phone screens (Online on the home screen; they only work when the page is opened from this server):
-- **Quick play**: pick 1 v 1, 3 to 5 or 6 to 10 and you're seated at the next open listed table that size. It kicks off
-  30 seconds after a second person sits down, or as soon as it's full.
-- **Host a room**: up to 2 to 10 players, listed (anyone can join from the list) or code only. The host picks the
-  sports (Everything; Football, NBA, NFL; Niche only) and kicks off. Copy invite link gives a `?join=CODE` link.
-- **Join by code**, and **Open rooms**: the listed rooms with their code, host, players and whether they're playing.
-- A refresh or a dropped signal puts you back in your seat; the Sub covers for you meanwhile.
-- During your second chance, every other phone shows the same set-up and countdown, then plays back your exact shot.
-  VAR votes come up on each voter's own phone.
+API: `GET /api/rooms`, `POST /api/quick {size}`, `POST /api/create {max, open}`, `POST /api/daily`, then a WebSocket
+to `/ws/<code>` and `join` / `daily` / `rejoin`. Every message is listed at the top of `server/core.js`.
+
+What's in it:
+- **Quick play**: 1 v 1, 3 to 5 or 6 to 10; you're seated at the next open listed table that size. It kicks off 30
+  seconds after a second person sits down, or as soon as it's full. Real people only.
+- **Host a room**: 2 to 10 seats, listed or code only. The host picks the sports, can remove someone from the lobby
+  (they can't walk back in from the same connection), and kicks off. Copy invite link gives a `?join=CODE` link.
+- **Computer players**: a code-only room has a host toggle, "Fill empty seats with computer players", off by
+  default. Quick play and listed rooms are always real people only.
+- **The Sub**: drop out (closed tab, lost signal) and the Sub plays your turns; open the game again and you're back
+  in your seat. If everyone drops, the clock stops until someone is back.
+- **Bets**: once you're out you get a pretend £100 and bet on who gets booked next (not the one holding the ball),
+  £10, £25, £50 or all in, paying the number still in to 1. Everyone hears about each bet. Best punter is named at full time.
+- **Reactions**: eight presets (Get in!, Ooh!, Bottled it, ...) as a bubble over your figure on every phone, one
+  every 1.5 seconds.
+- **Names**: cleaned (no control, invisible or direction characters, 16 letters) and offensive ones turned away,
+  including l33t spellings, spaced-out letters and repeats, without catching Scunthorpe, Dickie Bird or Nigel.
+- **Rematch**: at full time, Rematch opens the same table again as a lobby; whoever taps it first hosts. Anyone who
+  hasn't joined when it kicks off is let go.
+- **Today's game** runs on the server too. Leave the page (or lock the phone) and its clock stops; come back and carry
+  on where you left off.
 
 Second-chance games, reworked:
 - **Darts**: the dart lands where you lift your finger, as drawn on the board. Only a very soft flick dips, and a
@@ -58,9 +74,6 @@ Second-chance games, reworked:
   9 times in 10.
   Hit the colour first: foul. 10 seconds for this one.
 - Confetti on every hit; the penalty has floodlights and a night sky.
-
-Hosting: any Node 18+ host that keeps a process running and allows WebSockets (Render, Railway, Fly.io, a VPS):
-`cd server && npm install && npm start`, with PORT set by the host.
 
 Rules for tables of people: 10 seconds a turn (7 in Quick Feet), topped up on every pass; a wrong answer is a card
 (yellow, then red) and the ball moves on with the same topic, unless VAR is called and the rest of the table votes it in. The topic changes when the ball gets back to someone who got it wrong, after two wrong answers, or when the answers run out.
@@ -76,15 +89,15 @@ keyboard. The sports picker starts with nothing picked: tap the sports you want.
   and only a person who is present. Every event carries the seat it is about.
 - **The split.** `js/logic/` plus `data/` is the server: the rules, the hidden timer, the answer lists and the checking.
   `room.js` runs one game at a fixed 30 steps a second and logs every action as `{step, seat, action, args}`.
-  The same config and log rebuild the game exactly (`Room.restore`), which is also how a refreshed daily carries on.
+  The same config and log rebuild the game exactly (`Room.restore`), which is how a table carries on after the server restarts.
 - **What a screen gets.** Each seat gets its own JSON messages: `sync` (full state), `ev` (an event and the new state)
   and `tension` (0 to 1 in steps of 0.1, for the rattles and ticking). There are no answers, no decoys, no time left,
   nothing the computer players know or plan, and no seed. Ambiguity choices, nutmeg targets, VAR and Dummies go
   only to the seat concerned. Answers already given are shown, because everyone at the table heard them.
   `tests/room.test.js` checks every message at every seat for those keys.
-- **On this page** the room runs locally (`host` in ui.js), and the screen talks to it through a link that turns every
-  message into JSON text and back, as a network would. To go online: run `room.js` on a server, swap the local link for
-  a socket, and send `setStatus(seat, 'away')` when a socket closes.
+- **Where the room runs.** Online and today's game: on the server (`server/core.js`), which sends each phone only its
+  own seat's messages and marks a seat away when its socket closes. Pass-the-phone: locally (`host` in ui.js), through
+  a link that turns every message into JSON text and back, as a network would.
 - **Endings.** One person against the computer: clear the table and a tougher one is set up (as before). Two or more
   people: one table, last one standing; the game also ends once every person is out.
 - **Lengths** (scripted people, a mix of casual, fan and expert; `node tests/party.js 8`; 10-second turns, a card for
@@ -357,6 +370,27 @@ has played there, so it's the same answers as current NFL teams), as were teams 
 Euros winners (10), both under 12.
 
 ## Testing done
+
+Online on Cloudflare (18 December 2026):
+- `node tests/server.test.js` (Node, 73 checks) and `BASE=http://127.0.0.1:8787 node tests/server.test.js` against the
+  Cloudflare build in `wrangler dev --var FAST:12` (70 checks): rooms by code, the list, quick play, kicking, computer
+  players, the rude-name filter, a whole game, dropping out and back, bets, reactions, rematch, today's game on the
+  server (pauses when you leave), every kind of table closing, and no answers, decoys, time left or seed on the wire.
+- `node tests/browsers.js` with real browsers (Chromium), `wrangler dev --var FAST:2`: 2 players (quick play 1 v 1,
+  one drops out), 6 players (2 on a slow 400 ms / 40 KB/s connection, 2 drop out) and 10 players (3 slow, 3 drop out).
+  One dropout closes the tab and opens the game again; the others lose the signal for ten seconds. All passed: same
+  table and same winner on every phone, everyone back in their seat mid-game, bets and reactions reaching everyone,
+  rematch, no page errors, nothing secret in any message.
+- Snooker set-up for the second chance: about 20 ms on average (was 300 ms), 90 ms at worst (was 930 ms), so one
+  table's snooker no longer holds up anything else. Hit rates now: first-timer 39%, practised 80%.
+- Security review: seats come only from the connection; every action, bet, reaction and name is checked on the
+  server; actions are limited to 6 a second per seat (the game log can't be flooded) and messages to 40 a second per
+  connection; request bodies over 2 KB are never read; sockets and room creation only from the game's own page;
+  addresses are only kept hashed, salted per table, and wiped with it; the page gets a strict Content-Security-Policy.
+  Known gaps: the answer files are still downloadable for pass-the-phone (by choice), so a determined online player
+  could look answers up in another tab; and anyone can open quick-play seats with fake players, which the host can't
+  remove (only rooms you host have Remove).
+
 
 - Power-ups: room tests cover earning (once a round), the hint going only to its user and fitting a real answer,
   the clock stopping during a pick, three options from three sports kept private, the pick becoming the next round

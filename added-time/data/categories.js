@@ -555,7 +555,9 @@
 
   const api = { SPORTS, CATEGORIES, CHECKED };
   if (typeof module !== 'undefined' && module.exports) {
-    for (const f of ['./categories2.js', './categories3.js', './categories4.js', './categories5.js', './categories6.js', './categories7.js', './categories8.js', './categories9.js', './categories10.js']) CATEGORIES.push(...require(f));
+    // written out one by one, so a bundler (the Cloudflare build) can follow them
+    CATEGORIES.push(...require('./categories2.js'), ...require('./categories3.js'), ...require('./categories4.js'), ...require('./categories5.js'), ...require('./categories6.js'),
+      ...require('./categories7.js'), ...require('./categories8.js'), ...require('./categories9.js'), ...require('./categories10.js'));
     module.exports = api;
   }
   else root.AT_DATA = api;
