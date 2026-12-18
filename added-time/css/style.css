@@ -343,3 +343,31 @@ h1 {
 .lobbyPlayers li.away { opacity: .6; }
 .lobbyPlayers .kick { display: block; margin-top: 4px; border: 0; background: none; padding: 0; font: 700 12px var(--body); color: var(--red); text-decoration: underline; cursor: pointer; }
 #rematchLine:empty { display: none; }
+
+/* ---------- a finished round's full list ---------- */
+#ansBtn { border: 2px solid var(--card); background: transparent; color: var(--card); font: 700 12px var(--body); text-transform: uppercase; letter-spacing: .06em; padding: 0 8px; height: 30px; }
+#ansSheet { position: absolute; inset: 0; z-index: 20; background: rgba(18,12,8,.78); display: flex; align-items: flex-start; justify-content: center; padding: 16px 12px; overflow-y: auto; overscroll-behavior: contain; }
+#ansSheet[hidden] { display: none; }
+#ansSheet .sheet { max-width: 560px; }
+#ansList details { border-top: 2px solid var(--ink); padding: 6px 0; }
+#ansList summary { cursor: pointer; font: 400 18px/1.15 var(--display); color: var(--ink); list-style-position: outside; padding: 2px 0; }
+#ansList summary small { display: block; font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .12em; color: var(--red); }
+#ansList .ansCount { font: 600 14px var(--body); color: #5e4d38; white-space: nowrap; }
+.ansGrid { list-style: none; margin: 6px 0 2px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 2px 10px; font-size: 15px; }
+.ansGrid li { margin: 0; padding: 1px 0 1px 16px; position: relative; color: #5e4d38; }
+.ansGrid li.got { color: var(--ink); font-weight: 700; }
+.ansGrid li.got::before { content: ''; position: absolute; left: 2px; top: 6px; width: 8px; height: 8px; background: var(--green); border-radius: 50%; }
+#ansClose { margin-top: 10px; width: 100%; border: 2px solid var(--ink); background: var(--red); color: var(--card); padding: 10px 16px; font: 400 18px var(--display); box-shadow: 0 4px 0 var(--ink); }
+
+/* ---------- the sports picker: quick picks on top of the toy box ---------- */
+.picker { margin: 4px 0 8px; }
+.picker .pickShort { margin-bottom: 6px; }
+.setup .picker .chip.big3 { flex: 1 1 0; font: 400 16px var(--display); padding: 8px 6px; background: var(--card); }
+.setup .picker .chip.big3[aria-pressed="true"] { background: var(--red); color: var(--card); }
+.picker .pickCtl { flex-wrap: wrap; gap: 6px; }
+.picker.readonly .pickShort, .picker.readonly .pickCtl { display: none; }
+.picker.readonly .tile { cursor: default; }
+.picker.readonly .tile:active { transform: none; }
+#lobbySportsNote { font: 600 13px var(--body); text-transform: none; letter-spacing: 0; color: #5e4d38; }
+#lobbyNeed { margin: 0 0 6px; }
+#lobbyNeed.short { color: var(--red); font-weight: 700; }

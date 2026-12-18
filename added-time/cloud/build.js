@@ -8,8 +8,11 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'public');
 fs.rmSync(OUT, { recursive: true, force: true });
 const copy = (rel) => { const to = path.join(OUT, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(ROOT, rel), to); };
 copy('index.html');
-for (const dir of ['css', 'fonts', 'js/logic', 'js/view']) for (const f of fs.readdirSync(path.join(ROOT, dir))) copy(dir + '/' + f);
-for (const f of fs.readdirSync(path.join(ROOT, 'data'))) if (f !== 'daily-played.js') copy('data/' + f);
+for (const dir of ['css', 'fonts', 'js/view']) for (const f of fs.readdirSync(path.join(ROOT, dir))) copy(dir + '/' + f);
+// of the rules, only the calendar and the swipe games run on the phone; the rest (answers, checking, timer) is server-only
+for (const f of ['schedule.js', 'minigames.js']) copy('js/logic/' + f);
+// only what the page needs: the answers stay inside the Worker
+for (const f of ['public.js', 'characters.js']) copy('data/' + f);
 
 // headers for every file: no framing, no guessing types, scripts and sockets only from here
 fs.writeFileSync(path.join(OUT, '_headers'), `/*

@@ -6,6 +6,7 @@
           POST /api/quick   {size}         a seat at a quick-play table ('2', '3-5', '6-10')   -> {code}
           POST /api/create  {max, open}    a new room you host        -> {code}
           POST /api/daily                  today's game, run here     -> {code}
+          POST /api/local                  pass-the-phone or practice, run here   -> {code}
    Then a WebSocket to /ws/<code>, and {t:'join'|'daily'|'rejoin', ...} (see server/core.js). */
 'use strict';
 const http = require('http');
@@ -22,7 +23,7 @@ const ENV = { data, characters: CH.CHARACTERS, sub: CH.SUB };
 const MAX_MSG = 16 * 1024, RATE = 40, TICK_MS = 50;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
-const SERVED = /^\/(index\.html|css\/[\w.-]+|js\/(logic|view)\/[\w.-]+|data\/[\w.-]+\.js|fonts\/[\w.-]+)$/;
+const SERVED = /^\/(index\.html|css\/[\w.-]+|js\/view\/[\w.-]+|js\/logic\/(schedule|minigames)\.js|data\/(public|characters)\.js|fonts\/[\w.-]+)$/;
 const NAME_OK = /^([BCDFGHJKLMNPQRSTVWXZ]{4}|d[0-9a-f]{24})$/;
 
 function createServer(opts) {
@@ -75,6 +76,7 @@ function createServer(opts) {
       if (p === '/api/quick') r = await hub.quick(b.size);
       else if (p === '/api/create') r = await hub.create({ max: b.max, open: b.open });
       else if (p === '/api/daily') r = { code: 'd' + crypto.randomBytes(12).toString('hex'), init: { kind: 'daily', max: 6 } };
+      else if (p === '/api/local') r = { code: 'd' + crypto.randomBytes(12).toString('hex'), init: { kind: 'local', max: 10 } };
       else return json(res, 404, { error: 'nothing' });
       if (r.error) return json(res, 503, { error: r.error });
       if (r.init) makeTable(r.code).core.init(Object.assign({ code: r.code }, r.init));

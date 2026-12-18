@@ -7,7 +7,7 @@
 <title>Added Time</title>
 <meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table, online tables of 2 to 10 real people (or one phone passed round) with a sports picker, ten computer opponents and eighteen sports.">
 <link rel="preload" href="fonts/alfa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=34">
+<link rel="stylesheet" href="css/style.css?v=35">
 </head>
 <body>
 <div id="app">
@@ -22,6 +22,7 @@
       <span id="holderLine">&nbsp;</span>
       <span id="myCards" aria-label="Your cards"></span>
       <span id="scoreBox"><b id="score">0</b> pts</span>
+      <button id="ansBtn" type="button" hidden>Answers</button>
       <button id="muteBtn" type="button" aria-label="Mute sound"></button>
     </div>
   </header>
@@ -40,6 +41,14 @@
     </div>
   </div>
 
+  <div id="ansSheet" hidden role="dialog" aria-modal="true" aria-labelledby="ansHead">
+    <div class="sheet">
+      <h2 id="ansHead">The answers</h2>
+      <p class="small">Each round's full list, once it's over. The ones named at your table are marked.</p>
+      <div id="ansList"></div>
+      <button id="ansClose" type="button" class="big">Back</button>
+    </div>
+  </div>
   <div id="panic" aria-hidden="true"><i></i><i></i><i></i><i></i><b>Get rid!</b></div>
   <footer id="dock">
     <div id="choices" hidden></div>
@@ -92,7 +101,7 @@
               <button type="button" class="chip" data-size="6-10" aria-pressed="false">6 to 10</button>
             </div>
             <button id="quickBtn" type="button" class="bigBtn">Find a game</button>
-            <p class="small">Drops you into the next open table that size. It kicks off 30 seconds after a second player sits down, or as soon as it's full.</p>
+            <p class="small">Drops you into the next open table that size, with topics from every sport. It kicks off 30 seconds after a second player sits down, or as soon as it's full.</p>
           </div>
 
           <div class="onBlock">
@@ -137,12 +146,22 @@
       <div class="row"><button id="copyInvite" type="button" class="chip">Copy invite link</button><span id="lobbyOpen" class="small"></span></div>
       <span class="lab">At the table <b id="lobbyCount"></b></span>
       <ul id="lobbyPlayers" class="lobbyPlayers"></ul>
-      <span class="lab">Sports</span>
-      <div id="lobbySports" class="row seg" role="group" aria-label="Sports">
-        <button type="button" class="chip" data-preset="all">Everything</button>
-        <button type="button" class="chip" data-preset="big">Football, NBA, NFL</button>
-        <button type="button" class="chip" data-preset="niche">Niche only</button>
+      <span class="lab">Sports <small id="lobbySportsNote"></small></span>
+      <div class="picker" id="lobbyPicker">
+        <div class="row seg pickShort" role="group" aria-label="Quick picks">
+          <button type="button" class="chip big3" data-only="football" aria-pressed="false">Football</button>
+          <button type="button" class="chip big3" data-only="nba" aria-pressed="false">NBA</button>
+          <button type="button" class="chip big3" data-only="nfl" aria-pressed="false">NFL</button>
+        </div>
+        <div class="row pickCtl">
+          <button type="button" class="chip" data-pick="surprise">Surprise me</button>
+          <button type="button" class="chip" data-pick="niche">Niche only</button>
+          <button type="button" class="chip" data-pick="all">All</button>
+          <button type="button" class="chip" data-pick="none">Clear</button>
+        </div>
+        <div class="toybox"></div>
       </div>
+      <p id="lobbyNeed" class="small" aria-live="polite"></p>
       <div id="botRow" class="row" hidden>
         <button id="botsChip" type="button" class="chip" aria-pressed="false">Fill empty seats with computer players</button>
       </div>
@@ -172,14 +191,21 @@
         <span id="seatNote" class="small"></span>
       </div>
       <div id="nameBox" class="names" hidden></div>
-      <div class="row">
-        <span class="lab">Sports</span>
-        <button id="pickSurprise" type="button" class="chip">Surprise me</button>
-        <button id="pickNiche" type="button" class="chip">Niche only</button>
-        <button id="pickAll" type="button" class="chip">All</button>
-        <button id="pickNone" type="button" class="chip">Clear</button>
+      <span class="lab">Sports</span>
+      <div class="picker" id="setupPicker">
+        <div class="row seg pickShort" role="group" aria-label="Quick picks">
+          <button type="button" class="chip big3" data-only="football" aria-pressed="false">Football</button>
+          <button type="button" class="chip big3" data-only="nba" aria-pressed="false">NBA</button>
+          <button type="button" class="chip big3" data-only="nfl" aria-pressed="false">NFL</button>
+        </div>
+        <div class="row pickCtl">
+          <button type="button" class="chip" data-pick="surprise">Surprise me</button>
+          <button type="button" class="chip" data-pick="niche">Niche only</button>
+          <button type="button" class="chip" data-pick="all">All</button>
+          <button type="button" class="chip" data-pick="none">Clear</button>
+        </div>
+        <div class="toybox"></div>
       </div>
-      <div id="toybox" class="toybox"></div>
       <label class="boostRow"><input id="boostBox" type="checkbox"> Start with power-ups: every person gets a power-up and a second chance</label>
       <p class="small" id="passNote">Pass the phone to whoever has the ball; the answer box is theirs. The daily game doesn't change: same sports and same table for everyone.</p>
       <div class="setupFoot">
@@ -221,6 +247,7 @@
       <div class="buttons">
         <button id="shareBtn" class="big">Copy result</button>
         <button id="rematchBtn" hidden>Rematch</button>
+        <button id="endAnsBtn" hidden>See the answers</button>
         <button id="againBtn">Play again</button>
         <button id="homeBtn" class="plain">Home</button>
       </div>
@@ -233,20 +260,16 @@
   </section>
 </div>
 
-<script src="data/public.js?v=34"></script>
-<script src="data/characters.js?v=34"></script>
-<script src="js/logic/matcher.js?v=34"></script>
-<script src="js/logic/schedule.js?v=34"></script>
-<script src="js/logic/minigames.js?v=34"></script>
-<script src="js/logic/ai.js?v=34"></script>
-<script src="js/logic/engine.js?v=34"></script>
-<script src="js/logic/room.js?v=34"></script>
-<script src="js/view/store.js?v=34"></script>
-<script src="js/view/audio.js?v=34"></script>
-<script src="js/view/themes.js?v=34"></script>
-<script src="js/view/figures.js?v=34"></script>
-<script src="js/view/render.js?v=34"></script>
-<script src="js/view/swipe.js?v=34"></script>
-<script src="js/view/ui.js?v=34"></script>
+<script src="data/public.js?v=35"></script>
+<script src="data/characters.js?v=35"></script>
+<script src="js/logic/schedule.js?v=35"></script>
+<script src="js/logic/minigames.js?v=35"></script>
+<script src="js/view/store.js?v=35"></script>
+<script src="js/view/audio.js?v=35"></script>
+<script src="js/view/themes.js?v=35"></script>
+<script src="js/view/figures.js?v=35"></script>
+<script src="js/view/render.js?v=35"></script>
+<script src="js/view/swipe.js?v=35"></script>
+<script src="js/view/ui.js?v=35"></script>
 </body>
 </html>

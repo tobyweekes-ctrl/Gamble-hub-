@@ -95,8 +95,10 @@ async function until(fn, ms, every) { const t0 = Date.now(); while (Date.now() -
     ok(/^[A-Z]{4}$/.test(code), 'room code ' + code);
     await Promise.all(ps.slice(1).map(async p => { await p.pg.goto(base + '/?join=' + code, { timeout: 60000 }); await p.pg.waitForSelector('#lobbyScreen:not([hidden])', { timeout: 60000 }); }));
     ok(await until(async () => (await host.pg.$$eval('#lobbyPlayers li:not(.seatFree)', l => l.length)) === N, 20000), 'all ' + N + ' in the lobby');
-    await host.pg.click('[data-preset="big"]');
-    ok(await until(async () => (await ps[N - 1].pg.getAttribute('[data-preset="big"]', 'aria-pressed')) === 'true', 15000), 'the host\u2019s sports reach everyone');
+    for (const id of ['football', 'nba', 'nfl']) await host.pg.click('#lobbyPicker [data-only="' + id + '"]');
+    const tilesOf = pg => pg.$$eval('#lobbyPicker .tile', l => l.filter(t => t.getAttribute('aria-pressed') === 'true').map(t => t.dataset.id).join());
+    ok(await until(async () => (await tilesOf(ps[N - 1].pg)) === 'football,nba,nfl', 15000), 'the host\u2019s sports reach everyone');
+    ok(await ps[N - 1].pg.$eval('#lobbyPicker', el => el.classList.contains('readonly')), 'only the host can change them');
     await host.pg.screenshot({ path: process.env.SHOTS ? process.env.SHOTS + '/lobby-' + N + '.png' : '/dev/null' }).catch(() => {});
     await host.pg.click('#startBtn');
   }

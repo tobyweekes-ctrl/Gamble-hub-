@@ -5,6 +5,32 @@
 const { createServer } = require('../server/server.js');
 const { findSecrets } = require('./people.js');
 const N = require('../server/names.js');
+const DATA = require('../data/categories.js');
+const ANSWERS = {}; for (const c of DATA.CATEGORIES) ANSWERS[c.id] = new Set(c.answers.map(a => a.split('|')[0].trim()));
+
+/* An answer of the round being played may reach a phone only once it's been given (or as the choices after an
+   ambiguous guess, which name only what the player typed). The full list only comes after the round is over. */
+function answerLeaks(m, cur) {
+  const out = [], ev = m.ev || {};
+  if (ev.reveal) {
+    const r = ev.reveal;
+    if (ev.type === 'round' ? !(m.state && m.state.round && r.n < m.state.round.n) : ev.type !== 'over') out.push('reveal too early: round ' + r.n);
+  }
+  const st = m.state, rd = st && st.round;
+  if (!rd) return out;
+  const names = ANSWERS[rd.cat.id] || new Set();
+  const allowed = new Set(rd.said.concat(rd.bannedNames));
+  if (ev.type === 'accept' && ev.name) allowed.add(ev.name);
+  (ev.options || []).forEach(o => typeof o === 'string' && allowed.add(o));
+  ((st.mine && st.mine.pending && st.mine.pending.options) || []).forEach(o => typeof o === 'string' && allowed.add(o));
+  const walk = (v, path) => {
+    if (path === '.ev.reveal') return;
+    if (typeof v === 'string') { if (names.has(v) && !allowed.has(v)) out.push('answer "' + v + '" at ' + path); return; }
+    if (v && typeof v === 'object') for (const k of Object.keys(v)) walk(v[k], path + '.' + k);
+  };
+  walk(m, '');
+  return out;
+}
 
 let fails = 0, passes = 0;
 const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL', msg); } };
@@ -27,7 +53,7 @@ async function api(p, b) {
 }
 
 class Phone {
-  constructor(name) { this.name = name; this.inbox = []; this.state = null; this.leaks = []; this.seat = null; this.id = 0; this.quiet = false; }
+  constructor(name) { this.name = name; this.inbox = []; this.state = null; this.leaks = []; this.seat = null; this.id = 0; this.quiet = false; this.reveals = []; this.bySeat = {}; }
   connect(code) {
     this.code = code;
     return new Promise(res => {
@@ -37,14 +63,17 @@ class Phone {
       this.ws.onmessage = e => {
         const raw = String(e.data), m = JSON.parse(raw); this.inbox.push(m);
         if (/"(answers|decoys|aliases|entries|timeLeft|seed|known|plan)"/.test(raw)) this.leaks.push(raw.slice(0, 80));
-        if (m.t === 'joined') { this.seat = m.seat; this.code = m.code; this.token = m.token; }
+        if (m.t === 'joined') { this.seat = m.seat; this.seats = m.seats || [m.seat]; this.code = m.code; this.token = m.token; }
         if (m.t === 'msg') {
-          this.leaks.push(...findSecrets(m.m, m.m.kind));
-          if (m.m.state) this.state = m.m.state;
-          const ev = m.m.ev;
+          this.leaks.push(...findSecrets(m.m, m.m.kind), ...answerLeaks(m.m));
+          if (m.m.ev && m.m.ev.reveal) this.reveals.push(m.m.ev.reveal);
+          const mine = m.seat == null ? this.seat : m.seat;          // a pass-the-phone table: one phone, several seats
+          if (m.seat != null) this.bySeat[m.seat] = (this.bySeat[m.seat] || 0) + 1;
+          if (m.m.state && mine === this.seat) this.state = m.m.state;
+          const ev = m.m.ev, who = m.seat != null ? { seat: mine } : {};
           // play like someone who never knows: a wrong guess on their own ball, and vote no on every VAR
-          if (ev && ev.type === 'turn' && ev.seat === this.seat && !this.quiet) setTimeout(() => this.send({ t: 'act', id: ++this.id, action: 'submit', args: ['no idea at all'] }), 20);
-          if (ev && ev.type === 'varStart' && ev.voters.includes(this.seat)) this.send({ t: 'act', id: ++this.id, action: 'varVote', args: [false] });
+          if (ev && ev.type === 'turn' && ev.seat === mine && !this.quiet) setTimeout(() => this.send(Object.assign({ t: 'act', id: ++this.id, action: 'submit', args: ['no idea at all'] }, who)), 20);
+          if (ev && ev.type === 'varStart' && ev.voters.includes(mine)) this.send(Object.assign({ t: 'act', id: ++this.id, action: 'varVote', args: [false] }, who));
         }
       };
     });
@@ -68,6 +97,10 @@ async function seat(name, code) { const p = new Phone(name); await p.connect(cod
   ok((await fetch(BASE + '/')).status === 200, 'the page is served');
   ok((await fetch(BASE + '/server/core.js')).status === 404, 'the server code is not served');
   ok((await fetch(BASE + '/../README.md')).status === 404, 'no climbing out of the folder');
+  for (const f of ['/data/categories.js', '/data/categories2.js', '/data/categories10.js', '/js/logic/engine.js', '/js/logic/matcher.js', '/js/logic/ai.js', '/js/logic/room.js'])
+    ok((await fetch(BASE + f)).status === 404, 'not served (answers and checking stay on the server): ' + f);
+  for (const f of ['/data/public.js', '/data/characters.js', '/js/logic/schedule.js', '/js/logic/minigames.js', '/js/view/ui.js'])
+    ok((await fetch(BASE + f)).status === 200, 'the page has what it needs: ' + f);
 
   /* ---- a room by code ---- */
   const { code } = await api('/api/create', { max: 4, open: false });
@@ -203,7 +236,44 @@ async function seat(name, code) { const p = new Phone(name); await p.connect(cod
   ok(me2.state.result && me2.state.result.mode === 'daily', 'with a result to keep');
   ok(![me, me2].some(p => p.leaks.length), 'nothing secret reached the phone in today\u2019s game');
 
-  [b, b2, h1, j1, k1, ...q, late, wrong, back, intruder, me2].forEach(p => p.close());
+  ok(me2.reveals.length > 0 || me.reveals.length > 0, 'each finished round\u2019s list arrives afterwards');
+
+  /* ---- pass-the-phone and practice, on the server ---- */
+  const lo = await api('/api/local', {});
+  ok(/^d[0-9a-f]{24}$/.test(lo.code), 'a pass-the-phone game gets its own private table');
+  const ph = new Phone('phone'); await ph.connect(lo.code);
+  ph.send({ t: 'local', cfg: { seats: [{ kind: 'human', name: 'Ann' }, { kind: 'bot', chId: 'reg' }, { kind: 'human', name: 'Bo<b>' }, { kind: 'bot', chId: 'dilys' }], sports: ['football', 'nba'] } });
+  ok(await ph.until(() => ph.state && ph.state.round), 'it starts');
+  ok(JSON.stringify(ph.seats) === '[0,2]' && ph.bySeat[0] > 0 && ph.bySeat[2] > 0, 'one phone gets the messages for both people, each marked with its seat');
+  ok(ph.state.seats.map(x => x.name).join() === 'Ann,Reg,Bob,Dilys' && ph.state.mode === 'party', 'names cleaned, computer players seated');
+  ok(['football', 'nba'].includes(ph.state.round.cat.sport), 'the picked sports are played');
+  ph.send({ t: 'act', id: 99, seat: 1, action: 'submit', args: ['Reg answers'] });
+  ok(await ph.until(() => ph.got(m => m.t === 'error' && m.why === 'noseat')), 'a phone can\u2019t play a computer player\u2019s seat');
+  ph.send({ t: 'local', cfg: { seats: [{ kind: 'human', name: 'Again' }, { kind: 'bot', chId: 'reg' }] } });
+  ok(await ph.until(() => ph.inbox.filter(m => m.t === 'error').length >= 2), 'and can\u2019t set the table up twice');
+  const lt = srv && srv.tables.get(lo.code), ltok = ph.token;
+  ph.quiet = true; ph.close(); await wait(200);
+  if (lt) ok(lt.timer === null, 'close the page and the clock stops');
+  const ph2 = new Phone('phone'); await ph2.connect(lo.code); ph2.send({ t: 'rejoin', token: ltok });
+  ok(await ph2.until(() => ph2.state && ph2.bySeat[0] && ph2.bySeat[2]), 'come back and both people get their seats back');
+  ok(await ph2.until(() => ph2.state.phase === 'over', 120000), 'the game reaches the end');
+  ok(ph2.reveals.length > 0, 'with each finished round\u2019s list after it');
+  ok(![ph, ph2].some(p => p.leaks.length), 'no answer reached the phone before its round was over: ' + [ph, ph2].flatMap(p => p.leaks).slice(0, 3).join(', '));
+  const bad = [
+    [{ seats: [{ kind: 'human', name: 'Sh1tface' }, { kind: 'human', name: 'Al' }] }, 'name'],
+    [{ seats: Array.from({ length: 11 }, (x, i) => ({ kind: 'human', name: 'P' + i })) }, 'seats'],
+    [{ seats: [{ kind: 'bot', chId: 'reg' }, { kind: 'bot', chId: 'dilys' }] }, 'seats'],
+    [{ seats: [{ kind: 'human', name: 'Al' }, { kind: 'bot', chId: 'nobody' }] }, 'seats'],
+    [{ seats: [{ kind: 'human', name: 'Al' }, { kind: 'human', name: 'al' }] }, 'samename']
+  ];
+  for (const [cfg, why] of bad) {
+    const t = await api('/api/local', {}); const pb = new Phone('bad'); await pb.connect(t.code); pb.send({ t: 'local', cfg });
+    ok(await pb.until(() => pb.got(m => m.t === 'error' && m.why === why)), 'a table that doesn\u2019t add up is turned away: ' + why);
+    pb.close();
+  }
+  for (const p of [a, b2, c, me, me2]) ok(!p.leaks.length, 'no answer reached ' + p.name + ' early: ' + p.leaks.slice(0, 2).join(', '));
+
+  [b, b2, h1, j1, k1, ...q, late, wrong, back, intruder, me2, ph2].forEach(p => p.close());
   if (srv) srv.close();
   console.log(`\n${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);

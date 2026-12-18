@@ -13,9 +13,11 @@
    Phone -> table (JSON):
      {t:'join', name}                     take a seat in the lobby
      {t:'daily', day}                     (daily tables) start today's game: you and five computer players
+     {t:'local', cfg}                     (local tables) a game for the people on one phone: pass-the-phone or practice.
+                                          This connection plays every human seat; messages for each come as {t:'msg', seat, m}
      {t:'rejoin', token}                  your seat back, after a refresh or a dropped signal
      {t:'start'} {t:'sports', sports} {t:'bots', on} {t:'kick', seat}      host only, in the lobby
-     {t:'act', id, action, args}          a game action for your own seat
+     {t:'act', id, action, args, seat}    a game action for your own seat (seat: only on a local table, one of yours)
      {t:'react', k}                       one of REACTIONS
      {t:'rematch'}                        after full time: same table again
      {t:'leave'}
@@ -33,6 +35,7 @@ const LOBBY_GRACE = 20;           // s: a seat in the lobby is held this long fo
 const EMPTY_GRACE = 180;          // s: a game with nobody connected waits this long, clock stopped, then closes
 const OVER_KEEP = 180;            // s: the result (and the rematch button) stay up this long
 const DAILY_KEEP = 26 * 3600;     // s: today's game, paused, can be picked up again for this long
+const LOCAL_KEEP = 30 * 60;       // s: a pass-the-phone or practice game, paused, waits this long
 const REACTIONS = ['Get in!', 'Ooh!', 'Bottled it', 'Never in doubt', 'Ref!', 'Unlucky', 'Hurry up!', 'Ha!'];
 const REACT_GAP = 1500;           // ms between reactions from one seat
 
@@ -51,7 +54,7 @@ class Table {
   /* A new table. o: {code, kind:'online'|'daily', max, min, open, quick} */
   init(o) {
     const max = Math.min(MAX_SEATS, Math.max(2, Math.floor(+o.max) || 6));
-    this.s = { code: String(o.code), kind: o.kind === 'daily' ? 'daily' : 'online', max, min: Math.min(max, Math.max(2, Math.floor(+o.min) || 2)),
+    this.s = { code: String(o.code), kind: o.kind === 'daily' || o.kind === 'local' ? o.kind : 'online', max, own: null, min: Math.min(max, Math.max(2, Math.floor(+o.min) || 2)),
       open: !!o.open, quick: !!o.quick, bots: false, sports: null, host: 0, players: [], banned: [], phase: 'lobby', goAt: null,
       closeAt: this.io.now() + 120 * this.ms,        // a code nobody uses goes after two minutes
       prev: null, overAt: null };
@@ -81,7 +84,12 @@ class Table {
   /* ---------------- connections ---------------- */
   seatOf(cid) { return cid ? this.s.players.findIndex(p => p.cid === cid) : -1; }
   connected() { return this.s.players.filter(p => p.cid); }
-  to(seat, m) { const p = this.s.players[seat]; if (p && p.cid) this.io.send(p.cid, m); }
+  // which game seats a player plays: their own, or on a local table every human seat on that phone
+  seatsFor(i) { return this.s.kind === 'local' ? (i === 0 ? this.s.own || [] : []) : [i]; }
+  to(seat, m) {
+    if (this.s.kind === 'local') { const p = this.s.players[0]; if (p && p.cid) this.io.send(p.cid, m.t === 'msg' ? Object.assign({ seat }, m) : m); return; }
+    const p = this.s.players[seat]; if (p && p.cid) this.io.send(p.cid, m);
+  }
   toAll(m) { for (const p of this.s.players) if (p.cid) this.io.send(p.cid, m); }
   err(cid, why) { this.io.send(cid, { t: 'error', why }); }
 
@@ -92,6 +100,7 @@ class Table {
     switch (m.t) {
       case 'join': return this.join(cid, ip, m);
       case 'daily': return this.daily(cid, m);
+      case 'local': return this.local(cid, m);
       case 'rejoin': return this.rejoin(cid, m);
       case 'leave': return this.leave(cid);
       case 'start': return this.start(seat, cid);
@@ -114,7 +123,7 @@ class Table {
     const p = this.s.players[seat]; p.cid = null; p.goneAt = this.io.now();
     if (this.s.phase === 'lobby') { this.lobby(); return; }       // held for LOBBY_GRACE in case it's a refresh
     if (this.s.phase === 'playing') {
-      this.room.disconnect(seat);
+      for (const g of this.seatsFor(seat)) this.room.disconnect(g);
       if (this.s.kind === 'online') this.room.act(seat, 'setStatus', ['away']);   // the Sub plays their turns
       if (!this.connected().length) this.pause();
     }
@@ -124,7 +133,7 @@ class Table {
   /* Nobody here: stop the clock (it costs nothing while stopped), and close if nobody comes back. */
   pause() {
     this.io.ticking(false);
-    this.s.closeAt = this.io.now() + (this.s.kind === 'daily' ? DAILY_KEEP : EMPTY_GRACE) * this.ms;
+    this.s.closeAt = this.io.now() + (this.s.kind === 'daily' ? DAILY_KEEP : this.s.kind === 'local' ? LOCAL_KEEP : EMPTY_GRACE) * this.ms;
     this.schedule(); this.io.save(true);
   }
 
@@ -164,6 +173,42 @@ class Table {
     this.begin(cfg);
   }
 
+  /* Pass-the-phone or practice: the people on one phone (each named, with a look) and computer players.
+     The phone says who sits where; everything else (the topics, the answers, the clock) is decided here. */
+  local(cid, m) {
+    const s = this.s;
+    if (s.kind !== 'local' || s.players.length) return this.err(cid, 'nocode');
+    const c = m.cfg && typeof m.cfg === 'object' ? m.cfg : {};
+    const list = Array.isArray(c.seats) ? c.seats : [];
+    if (list.length < 2 || list.length > MAX_SEATS) return this.err(cid, 'seats');
+    const byId = {}; for (const ch of this.env.characters) byId[ch.id] = ch;
+    const humans = list.filter(x => x && x.kind === 'human').length;
+    if (!humans) return this.err(cid, 'seats');
+    const seats = [], names = new Set(), own = [];
+    for (let i = 0; i < list.length; i++) {
+      const x = list[i] || {};
+      if (x.kind === 'bot') {
+        const ch = byId[x.chId];
+        if (!ch || names.has(ch.name.toLowerCase())) return this.err(cid, 'seats');
+        names.add(ch.name.toLowerCase()); seats.push({ kind: 'bot', chId: ch.id });
+      } else if (x.kind === 'human') {
+        let nm = humans === 1 ? 'You' : N.clean(x.name) || 'Player ' + (own.length + 1);
+        if (N.rude(nm)) return this.err(cid, 'name');
+        if (names.has(nm.toLowerCase())) return this.err(cid, 'samename');
+        names.add(nm.toLowerCase()); own.push(i); seats.push({ kind: 'human', name: nm, look: cleanLook(x.look) });
+      } else return this.err(cid, 'seats');
+    }
+    const p = { name: 'Phone', token: this.io.token(), cid, ip: null };
+    s.players.push(p); s.own = own;
+    const today = new Date(this.io.now());
+    const cfg = { seats, mode: humans > 1 ? 'party' : 'practice', day: S.dayNumber(today), date: S.dateKey(today), seed: 1 + this.io.int(2147483646),
+      sports: cleanSports(c.sports), boost: !!c.boost, memory: c.memory && typeof c.memory === 'object' ? c.memory : null };
+    try { if (JSON.stringify(cfg.memory || null).length > 40000) cfg.memory = null; } catch (e) { cfg.memory = null; }
+    this.io.send(cid, { t: 'joined', code: s.code, seat: own[0], seats: own, token: p.token, local: true });
+    const why = this.begin(cfg);
+    if (why) { this.err(cid, why); this.shut('nosports'); }
+  }
+
   rejoin(cid, m) {
     const s = this.s, token = String(m.token || '');
     if (!token) return this.err(cid, 'nocode');
@@ -181,9 +226,11 @@ class Table {
     const p = s.players[seat];
     if (p.cid && p.cid !== cid) this.io.drop(p.cid);
     p.cid = cid; p.goneAt = null;
-    this.io.send(cid, { t: 'joined', code: s.code, seat, token, daily: s.kind === 'daily' ? this.room && this.room.cfg.day : undefined });
+    const local = s.kind === 'local';
+    this.io.send(cid, { t: 'joined', code: s.code, seat: local ? s.own[0] : seat, seats: local ? s.own : undefined, local: local || undefined, token,
+      daily: s.kind === 'daily' ? this.room && this.room.cfg.day : undefined });
     if (s.phase === 'lobby') { this.lobby(); return; }
-    this.room.connect(seat, msg => this.to(seat, { t: 'msg', m: msg }));           // a full picture of the table first
+    for (const g of this.seatsFor(seat)) this.room.connect(g, msg => this.to(g, { t: 'msg', m: msg }));           // a full picture of the table first
     if (s.phase === 'playing') {
       if (s.kind === 'online') this.room.act(seat, 'setStatus', ['here']);
       s.closeAt = null;
@@ -270,12 +317,13 @@ class Table {
 
   attach() {
     const room = this.room;
-    this.s.players.forEach((p, i) => { if (p.cid) room.connect(i, msg => this.to(i, { t: 'msg', m: msg })); });
+    this.s.players.forEach((p, i) => { if (p.cid) for (const g of this.seatsFor(i)) room.connect(g, msg => this.to(g, { t: 'msg', m: msg })); });
   }
 
   /* ---------------- the game ---------------- */
   act(seat, cid, m) {
     if (seat < 0) return this.err(cid, 'noseat');
+    if (this.s.kind === 'local') { seat = m.seat; if (!this.s.own.includes(seat)) return this.err(cid, 'noseat'); }
     if (!this.room || this.s.phase !== 'playing') return this.err(cid, 'notstarted');
     const action = String(m.action || '');
     if (action === 'setStatus') return;                                 // the server decides who is here
@@ -307,7 +355,7 @@ class Table {
 
   /* ---------------- reactions ---------------- */
   react(seat, k) {
-    if (seat < 0 || !Number.isInteger(k) || k < 0 || k >= REACTIONS.length || this.s.phase === 'lobby') return;
+    if (seat < 0 || this.s.kind !== 'online' || !Number.isInteger(k) || k < 0 || k >= REACTIONS.length || this.s.phase === 'lobby') return;
     const now = this.io.now();
     if (now - (this.reactAt[seat] || 0) < REACT_GAP) return;
     this.reactAt[seat] = now;

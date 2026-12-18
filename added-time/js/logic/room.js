@@ -6,7 +6,9 @@
    - Every action is logged as {step, seat, action, args}. A game can be rebuilt from its config and log
      (Room.restore), which is how a refreshed daily game carries on where it was.
    - Each seat gets its own messages: {kind:'sync'|'ev'|'tension', ...}. They carry only what that seat may know.
-     No answers, no decoys, no time left, nothing the computer players know or plan, no seed. */
+     No answers, no decoys, no time left, nothing the computer players know or plan, no seed.
+   - The one exception: once a round is over (the next topic goes up, or full time), every seat is sent that round's
+     whole list, as ev.reveal = {n, title, sport, all, got}. Never while it can still be played. */
 (function (root) {
   const isNode = typeof module !== 'undefined' && module.exports;
   const E = isNode ? require('./engine.js') : root.AT.engine;
@@ -45,6 +47,7 @@
       this.clients = new Map();
       this.silent = false;
       this.lastTension = -1;
+      this.curRound = null;
       this.game.on(ev => this.dispatch(ev));
     }
 
@@ -119,7 +122,20 @@
       if (this.silent) return;
       for (const [seat, send] of this.clients) send(make(seat));
     }
-    dispatch(ev) { this.broadcast(seat => ({ kind: 'ev', ev: this.viewEvent(ev, seat), state: this.publicState(seat) })); }
+    dispatch(ev) {
+      // a round has finished when the next one goes up, or at full time: only then is its list shown
+      let reveal = null;
+      if (ev.type === 'round' || ev.type === 'over') {
+        const g = this.game;
+        if (this.curRound && (ev.type === 'over' || this.curRound !== g.round)) reveal = revealOf(this.curRound);
+        this.curRound = ev.type === 'over' ? null : g.round;
+      }
+      this.broadcast(seat => {
+        const v = this.viewEvent(ev, seat);
+        if (reveal) v.reveal = reveal;
+        return { kind: 'ev', ev: v, state: this.publicState(seat) };
+      });
+    }
 
     viewEvent(ev, me) {
       const g = this.game, out = { type: ev.type };
@@ -167,6 +183,10 @@
     }
   }
 
+  function revealOf(rd) {
+    const names = rd.index.entries.map(e => e.name);
+    return { n: rd.n, title: rd.cat.title, sport: rd.cat.sport, all: names, got: [...rd.used].map(i => names[i]) };
+  }
   function catView(c) { return { id: c.id, title: c.title, hint: c.hint || '', sport: c.sport, short: !!c.short }; }
 
   /* A link that behaves like a network: everything crosses as JSON text, both ways. */

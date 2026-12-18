@@ -1,6 +1,6 @@
 /* Added Time on Cloudflare.
    - The page: static files (cloud/public, made by build.js).
-   - /api/rooms, /api/quick, /api/create, /api/daily: the room list (one HubDO) hands out codes.
+   - /api/rooms, /api/quick, /api/create, /api/daily, /api/local: the room list (one HubDO) hands out codes.
    - /ws/<code>: a WebSocket to that table's own TableDO, which runs server/core.js: lobby, game, Sub, reactions, rematch.
    A table only keeps its clock running while someone is connected and the game is on; otherwise it sleeps (no cost)
    and closes itself (storage wiped) once nobody is coming back. */
@@ -54,6 +54,7 @@ export default {
       if (p === '/api/quick') r = await hub.quick(String(b.size || ''), who);
       else if (p === '/api/create') r = await hub.create({ max: b.max, open: b.open !== false }, who);
       else if (p === '/api/daily') r = (await hub.allow(who, 'daily')) ? { code: 'd' + hex(12), init: { kind: 'daily', max: 6 } } : { error: 'busy' };
+      else if (p === '/api/local') r = (await hub.allow(who, 'local')) ? { code: 'd' + hex(12), init: { kind: 'local', max: 10 } } : { error: 'busy' };
       else return json({ error: 'nothing' }, 404);
       if (r.error) return json({ error: r.error }, r.error === 'busy' ? 429 : 503);
       if (r.init) await env.TABLE.getByName(r.code).init(Object.assign({ code: r.code }, r.init));
@@ -191,7 +192,7 @@ export class HubDO extends DurableObject {
     if (n - c.at > 60000) { c.at = n; c.n = 0; }
     c.n++; this.counts.set(k, c);
     if (this.counts.size > 5000) this.counts.clear();
-    return c.n <= (kind === 'quick' ? 30 : 12);
+    return c.n <= (kind === 'quick' ? 30 : kind === 'local' ? 20 : 12);
   }
   async list() { return this.hub.list(); }
   async quick(size, who) { if (!this.allow(who, 'quick')) return { error: 'busy' }; return this.hub.quick(size); }
