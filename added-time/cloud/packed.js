@@ -20,7 +20,7 @@ const ASSETS = {
     // a file asked for by version (?v=35) never changes, so the browser keeps it; fonts change seldom; the page itself is always checked
     const url = new URL(req.url);
     if (url.searchParams.has('v')) h.set('Cache-Control', 'public, max-age=31536000, immutable');
-    else if (p.startsWith('/fonts/')) h.set('Cache-Control', 'public, max-age=604800');
+    else if (p.startsWith('/fonts/') || p.startsWith('/img/')) h.set('Cache-Control', 'public, max-age=604800');
     if (req.headers.get('If-None-Match') === f.etag) return new Response(null, { status: 304, headers: h });
     return new Response(req.method === 'HEAD' ? null : body(f, p), { headers: h });
   }

@@ -22,8 +22,8 @@ const ROOT = path.join(__dirname, '..');
 const ENV = { data, characters: CH.CHARACTERS, sub: CH.SUB };
 const MAX_MSG = 16 * 1024, RATE = 40, TICK_MS = 50;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json' };
-const SERVED = /^\/(index\.html|css\/[\w.-]+|js\/view\/[\w.-]+|js\/logic\/(schedule|minigames)\.js|data\/(public|characters)\.js|fonts\/[\w.-]+)$/;
+  '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const SERVED = /^\/(index\.html|css\/[\w.-]+|js\/view\/[\w.-]+|js\/logic\/(schedule|minigames)\.js|data\/(public|characters)\.js|fonts\/[\w.-]+|img\/[\w.-]+\.(png|jpg)|robots\.txt|sitemap\.xml)$/;
 const NAME_OK = /^([BCDFGHJKLMNPQRSTVWXZ]{4}|d[0-9a-f]{24})$/;
 
 function createServer(opts) {

@@ -1,25 +1,28 @@
 # Added Time
 
 A pass-the-bomb sports knowledge game, played around a clockwork tabletop toy.
-It runs on Cloudflare: the page is static files, and every game (today's game and every online table) runs on the
-server, so no phone ever holds the answers or the clock. Pass-the-phone ("No signal? Pass one phone round") is the one
-game that runs on the phone, and only it fetches the answer files.
+It runs on Cloudflare, and every game runs on the server: today's game, online tables, and pass-the-phone and practice
+too. No phone ever holds the answers, the checking or the clock. A phone gets a round's topic and hint, then accepted
+or rejected for each answer, and the round's full list only once that round is over.
 
 ```
 added-time/
   index.html            page shell
   css/style.css         toy-box print styling
   fonts/                Alfa Slab One + Archivo Narrow (OFL), self-hosted
-  data/categories*.js   ALL category data (10 files): answers, aliases, flags, decoys, sources (server; pass-the-phone fetches them)
-  data/public.js        sports, names and topic counts for the page, no answers (made by tools/public-data.js)
+  data/categories*.js   ALL category data (10 files): answers, aliases, flags, decoys, sources (server only, never served)
+  data/public.js        sports, names, topic counts and seat limits for the page, no answers (made by tools/public-data.js)
   data/characters.js    ten computer players, the Sub, and their lines
   js/logic/             the rules: timer, answer lists, answer checking. No DOM, runs on the server
-    matcher.js schedule.js ai.js engine.js room.js minigames.js
+    matcher.js ai.js engine.js room.js     server only
+    schedule.js minigames.js               also on the page (the calendar, the swipe games)
   js/view/              SCREEN SIDE: everything you see and hear
-    ui.js               the screen (and a small local host, for pass-the-phone only)
+    ui.js               the screen: it sends a seat's actions and shows what the server sends
     render.js figures.js themes.js audio.js store.js swipe.js
-  server/core.js        ONE ONLINE TABLE: lobby, game, the Sub, reactions, rematch, kicking, closing down
-  server/names.js       nickname cleaning and the offensive-name filter
+  server/core.js        ONE TABLE: online (lobby, the Sub, reactions, rematch, kicking), daily, or local (pass-the-phone)
+  server/names.js       cleaning names and typed answers, and the offensive-word filter
+  img/                  share picture and icons (made by tools/make-images.js); robots.txt, sitemap.xml
+  tools/                public-data.js, make-images.js, check-no-answers.js (scans the built site for answers)
   server/server.js      the same tables on Node, for your own network and the tests
   cloud/                Cloudflare: worker.js (Worker + Durable Objects), wrangler.jsonc, build.js
   tests/                logic, room, minigames, server (Node or Cloudflare) and browsers.js (real browsers)
@@ -44,8 +47,35 @@ added-time/
   builds without deploying. Local: `npm run dev` (add `--var FAST:4` to run everything four times quicker for testing).
 - **Node instead**: `cd server && npm install && npm start` serves the page and runs tables on one machine (port 8080).
 
-API: `GET /api/rooms`, `POST /api/quick {size}`, `POST /api/create {max, open}`, `POST /api/daily`, then a WebSocket
-to `/ws/<code>` and `join` / `daily` / `rejoin`. Every message is listed at the top of `server/core.js`.
+API: `GET /api/rooms`, `POST /api/quick {size}`, `POST /api/create {max, open}`, `POST /api/daily`, `POST /api/local`,
+then a WebSocket to `/ws/<code>` and `join` / `daily` / `local` / `rejoin`. Every message is listed at the top of
+`server/core.js`.
+
+- **Answers stay on the server**: the page loads only `data/public.js` (sports and counts), the characters, the
+  calendar and the swipe games. The answer files and the engine, matcher, computer-player and room code are never
+  served (`cloud/build.js` copies only what the page needs; `tools/check-no-answers.js` scans the built site).
+  When a round ends (the next topic goes up, or full time) every seat is sent its whole list (`ev.reveal`), shown
+  under **Answers** during the game and **See the answers** at full time, with the ones named at the table marked.
+  Still sent mid-round, by design: the answers already given, the choices after an ambiguous guess (which only name
+  what you typed), and a power-up hint (first letters, to the person who used it).
+- **Pass-the-phone and practice**: a private table (`kind: 'local'`). The phone says who sits where (names, looks,
+  computer players) and the sports; the server picks the topics, checks the answers and keeps the clock. One
+  connection plays every person's seat, and each message says which seat it's for. Close the page and the clock
+  stops; open it again within 30 minutes and you carry on.
+- **Sports picker**: a toy box of tiles, one per sport with its topic count, with Surprise me, Niche only, All and
+  Clear, and Football, NBA and NFL as quick picks on top (from everything, one tap plays just that sport; after that
+  they add and take away). Used for pass-the-phone and by the host of a room; the others see the host's choice.
+  Quick play always uses every sport.
+- **Public safety**: names are cleaned (no control, invisible or direction characters, 16 at most) and offensive
+  ones turned away, including look-alike letters from other alphabets and l33t spellings. A typed answer that's
+  offensive is shown only to whoever typed it; the rest of the table sees "(not shown)". Each address gets 200 API
+  calls and 100 new connections a minute (Cloudflare's Rate Limiting binding); each connection 40 messages a second
+  and 16 KB a message (bigger closes it); each seat 6 game actions a second; reactions one every 1.5 seconds;
+  30 connections a table, 10 seats, 400 open rooms. Every table handler is guarded, so a fault is logged and the
+  table carries on.
+- **Search and sharing**: a proper title and description, a canonical address, share tags with a 1200 x 630 picture
+  drawn by the game (`img/share.jpg`), icons, `robots.txt` (keeps `/api` and `/ws` out) and `sitemap.xml`.
+  The Google Search Console verification tag goes in `index.html`, at the comment that says so.
 
 What's in it:
 - **Quick play**: 1 v 1, 3 to 5 or 6 to 10; you're seated at the next open listed table that size. It kicks off 30
@@ -371,6 +401,22 @@ has played there, so it's the same answers as current NFL teams), as were teams 
 Euros winners (10), both under 12.
 
 ## Testing done
+
+Answers on the server, picker, safety, search (18 December 2026, evening):
+- `node tests/server.test.js`: 118 checks on Node; 114 against the Cloudflare build (`wrangler dev --var FAST:12`,
+  rate limits on). New: no answer file or server-only code served; every message on every table scanned for any
+  answer of the round in play (only answers already given, or ambiguous choices, may appear) and each round's list
+  arriving only after it; a pass-the-phone game from set-up to full time, dropped and picked up again; bad set-ups
+  turned away; junk of every kind in the lobby and mid-game (no faults); a flood of 800 messages from one phone
+  (mostly dropped, the game carries on for everyone else); an oversized message; an offensive typed answer hidden
+  from the table; look-alike letters in names; no real answer mistaken for an offensive one.
+- Browsers on the Cloudflare build: 2 players (one drops out), 6 (2 slow, 2 drop out), 10 (3 slow, 3 drop out):
+  all passed, the host's sports picks reaching every phone. A pass-the-phone game (3 people, 3 computer players) and
+  today's game: no answer file fetched, round lists shown after each round, no page errors.
+- `tools/check-no-answers.js` on the built site: 7,336 answer names checked, no list anywhere; the only hits are
+  everyday words (sport names, "Georgia" the font).
+- Found and fixed: one oversized message could take the whole Node server down.
+- Known gap left: anyone can open quick-play seats with fake players (the rate limits slow it, but don't stop it).
 
 Online on Cloudflare (18 December 2026):
 - `node tests/server.test.js` (Node, 73 checks) and `BASE=http://127.0.0.1:8787 node tests/server.test.js` against the

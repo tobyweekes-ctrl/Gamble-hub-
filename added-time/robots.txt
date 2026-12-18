@@ -1,0 +1,6 @@
+# Added Time. Everything here can be indexed except the game server's own addresses.
+User-agent: *
+Disallow: /api/
+Disallow: /ws/
+
+Sitemap: https://play.addedtime.workers.dev/sitemap.xml

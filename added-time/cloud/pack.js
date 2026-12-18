@@ -3,7 +3,9 @@
 // Run after build.js:  node build.js && node pack.js && npx wrangler deploy -c wrangler.packed.jsonc
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const PUB = path.join(__dirname, 'public');
-const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2' };
+const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', woff2: 'font/woff2', png: 'image/png', jpg: 'image/jpeg',
+  txt: 'text/plain; charset=utf-8', xml: 'application/xml; charset=utf-8' };
+const BINARY = t => t.startsWith('font') || t.startsWith('image');
 const headers = {};
 for (const line of fs.readFileSync(path.join(PUB, '_headers'), 'utf8').split('\n')) {
   const m = line.match(/^\s+([\w-]+):\s*(.+)$/);
@@ -20,7 +22,7 @@ const files = {};
     const buf = fs.readFileSync(full);
     const rel = '/' + path.relative(PUB, full).split(path.sep).join('/');
     files[rel] = { type, etag: '"' + crypto.createHash('sha1').update(buf).digest('hex').slice(0, 16) + '"',
-      b64: type.startsWith('font') ? buf.toString('base64') : null, text: type.startsWith('font') ? null : buf.toString('utf8') };
+      b64: BINARY(type) ? buf.toString('base64') : null, text: BINARY(type) ? null : buf.toString('utf8') };
   }
 })(PUB);
 fs.writeFileSync(path.join(__dirname, 'packed.gen.js'),

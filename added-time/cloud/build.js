@@ -7,7 +7,8 @@ require('../tools/public-data.js');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'public');
 fs.rmSync(OUT, { recursive: true, force: true });
 const copy = (rel) => { const to = path.join(OUT, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(path.join(ROOT, rel), to); };
-copy('index.html');
+copy('index.html'); copy('robots.txt'); copy('sitemap.xml');
+for (const f of fs.readdirSync(path.join(ROOT, 'img'))) copy('img/' + f);
 for (const dir of ['css', 'fonts', 'js/view']) for (const f of fs.readdirSync(path.join(ROOT, dir))) copy(dir + '/' + f);
 // of the rules, only the calendar and the swipe games run on the phone; the rest (answers, checking, timer) is server-only
 for (const f of ['schedule.js', 'minigames.js']) copy('js/logic/' + f);
