@@ -37,7 +37,10 @@ added-time/
   and a paused daily after 26 hours.
 - **Free allowance** (Workers Free): 13,000 GB-s of Durable Object time a day is about 29 hours of tables actively
   ticking, so roughly 170 ten-minute online games or 350 five-minute daily games a day; 100,000 requests a day.
-- **Deploy**: `cd cloud && npm install && npx wrangler deploy` (it runs on the `addedtime` account). `npm run check`
+- **Live**: https://play.addedtime.workers.dev (deployed 18 December 2026).
+- **Deploy**: `cd cloud && npm install && node build.js && node pack.js && npx wrangler deploy -c wrangler.packed.jsonc`.
+  This version builds the page files into the Worker, so the whole deploy is one upload. The plain
+  `npx wrangler deploy` serves them as Cloudflare static files instead, which also works from a normal computer. `npm run check`
   builds without deploying. Local: `npm run dev` (add `--var FAST:4` to run everything four times quicker for testing).
 - **Node instead**: `cd server && npm install && npm start` serves the page and runs tables on one machine (port 8080).
 

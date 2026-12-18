@@ -1,0 +1,18 @@
+{
+  // Added Time on Cloudflare. The page is served as static files; /api and /ws go to the Worker.
+  // Every table is its own Durable Object (TableDO), and one more (HubDO) keeps the list of rooms.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "play",
+  "main": "packed.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "HUB", "class_name": "HubDO" },
+      { "name": "TABLE", "class_name": "TableDO" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HubDO", "TableDO"] }],
+  "observability": { "enabled": true }
+}

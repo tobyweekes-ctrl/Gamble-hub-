@@ -20,7 +20,7 @@ const ok = (c, msg) => { if (c) passes++; else { fails++; console.log('FAIL', ms
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
 async function phone(br, i) {
-  const ctx = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, hasTouch: true });
+  const ctx = await br.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, hasTouch: true, ignoreHTTPSErrors: /^https:/.test(base) });
   const pg = await ctx.newPage();
   const p = { i, ctx, pg, errors: [], leaks: 0, frames: 0, name: 'P' + (i + 1) };
   p.watch = page => {
@@ -66,7 +66,8 @@ const S = pg => pg.evaluate(() => { const s = window.__AT && window.__AT.state; 
 async function until(fn, ms, every) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return true; } catch (e) { /* page busy */ } await wait(every || 300); } return false; }
 
 (async () => {
-  const br = await chromium.launch();
+  const px = /^https:/.test(base) && (process.env.HTTPS_PROXY || process.env.https_proxy);
+  const br = await chromium.launch(px ? { proxy: { server: px } } : {});
   const t0 = Date.now();
   const ps = [];
   for (let i = 0; i < N; i++) ps.push(await phone(br, i));

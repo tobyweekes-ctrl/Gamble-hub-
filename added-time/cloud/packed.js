@@ -1,0 +1,27 @@
+// Worker entry that serves the page from packed.gen.js instead of the ASSETS binding.
+import app, { TableDO, HubDO } from './worker.js';
+import { FILES, HEADERS } from './packed.gen.js';
+export { TableDO, HubDO };
+
+const bytes = {};
+function body(f, p) {
+  if (f.text != null) return f.text;
+  return bytes[p] || (bytes[p] = Uint8Array.from(atob(f.b64), c => c.charCodeAt(0)));
+}
+const ASSETS = {
+  async fetch(req) {
+    let p = new URL(req.url).pathname;
+    if (p.endsWith('/')) p += 'index.html';
+    const f = FILES[p];
+    if (!f || (req.method !== 'GET' && req.method !== 'HEAD')) return new Response('Not found', { status: 404, headers: HEADERS });
+    const h = new Headers(HEADERS);
+    h.set('Content-Type', f.type);
+    h.set('ETag', f.etag);
+    if (req.headers.get('If-None-Match') === f.etag) return new Response(null, { status: 304, headers: h });
+    return new Response(req.method === 'HEAD' ? null : body(f, p), { headers: h });
+  }
+};
+
+export default {
+  fetch(req, env, ctx) { return app.fetch(req, Object.assign({}, env, { ASSETS }), ctx); }
+};
