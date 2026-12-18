@@ -13,6 +13,11 @@
       { "name": "TABLE", "class_name": "TableDO" }
     ]
   },
+  // per address, per minute: API calls (the room list is checked every 5 s while it's open) and new connections to tables
+  "ratelimits": [
+    { "name": "RL_API", "namespace_id": "4101", "simple": { "limit": 200, "period": 60 } },
+    { "name": "RL_WS", "namespace_id": "4102", "simple": { "limit": 100, "period": 60 } }
+  ],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HubDO", "TableDO"] }],
   "observability": { "enabled": true }
 }

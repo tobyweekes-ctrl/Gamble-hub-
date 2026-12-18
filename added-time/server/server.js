@@ -38,16 +38,18 @@ function createServer(opts) {
 
   const tables = new Map();            // code -> {core, timer, alarm}
   const sockets = new Map();           // cid -> ws
+  // nothing a phone sends may take the server down: a fault is logged and the table carries on
+  const guard = (code, fn) => { try { fn(); } catch (e) { console.log('table fault', code, String(e && e.stack || e).slice(0, 500)); if (opts.onFault) opts.onFault(e); } };
   function makeTable(code) {
     const h = { core: null, timer: null, alarm: null, last: 0 };
     const io = {
       send: (cid, m) => { const ws = sockets.get(cid); if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); },
       drop: cid => { const ws = sockets.get(cid); if (ws) { ws._table = null; try { ws.close(4000); } catch (e) { /* gone */ } } },
       ticking: on => {
-        if (on && !h.timer) { h.last = Date.now(); h.timer = setInterval(() => { const n = Date.now(); h.core.tick((n - h.last) / 1000 * speed); h.last = n; }, Math.max(8, TICK_MS / Math.min(speed, 6))); }
+        if (on && !h.timer) { h.last = Date.now(); h.timer = setInterval(() => { const n = Date.now(); guard(code, () => h.core.tick((n - h.last) / 1000 * speed)); h.last = n; }, Math.max(8, TICK_MS / Math.min(speed, 6))); }
         if (!on && h.timer) { clearInterval(h.timer); h.timer = null; }
       },
-      alarm: at => { clearTimeout(h.alarm); h.alarm = at == null ? null : setTimeout(() => h.core.alarm(), Math.max(0, (at - now()) / speed)); },
+      alarm: at => { clearTimeout(h.alarm); h.alarm = at == null ? null : setTimeout(() => guard(code, () => h.core.alarm()), Math.max(0, (at - now()) / speed)); },
       save: () => {},
       report: info => hub.report(code, info),
       gone: () => { clearInterval(h.timer); clearTimeout(h.alarm); tables.delete(code); },
@@ -105,9 +107,10 @@ function createServer(opts) {
         let msg; try { msg = JSON.parse(raw); } catch (e) { return; }
         const t = tables.get(ws._table);
         if (!t) { ws.send(JSON.stringify({ t: 'error', why: 'nocode' })); return; }
-        t.core.message(cid, ip, msg);
+        guard(ws._table, () => t.core.message(cid, ip, msg));
       });
-      ws.on('close', () => { sockets.delete(cid); const t = ws._table && tables.get(ws._table); if (t) t.core.closed(cid); });
+      ws.on('error', () => { try { ws.terminate(); } catch (e) { /* gone */ } });     // a message too big, a broken frame: that connection goes, nothing else
+      ws.on('close', () => { sockets.delete(cid); const t = ws._table && tables.get(ws._table); if (t) guard(ws._table, () => t.core.closed(cid)); });
     });
   });
 

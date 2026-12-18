@@ -47,7 +47,8 @@ function cleanSports(x) {
 
 class Table {
   constructor(io, env) {
-    this.io = io; this.env = env;
+    this.io = io;
+    this.env = Object.assign({ hide: N.rudeText }, env);   // hide: a typed answer the rest of the table shouldn't see
     this.ms = 1000 / (env.speed || 1);          // a second, in io.now() terms (shorter only in tests)
     this.s = null; this.room = null; this.lastSave = 0; this.reactAt = {}; this.actRate = {}; }
 
@@ -332,7 +333,7 @@ class Table {
     if (n - rate.at > this.ms) { rate.at = n; rate.k = 0; }
     if (++rate.k > 6) return this.io.send(cid, { t: 'ack', id: typeof m.id === 'number' ? m.id : null, r: { ok: false, why: 'slow' } });
     let args = Array.isArray(m.args) ? m.args : [];
-    if (action === 'submit') args = [String(args[0] == null ? '' : args[0]).slice(0, 80)];
+    if (action === 'submit') args = [N.cleanText(args[0])];
     const r = this.room.act(seat, action, args);
     this.io.send(cid, { t: 'ack', id: typeof m.id === 'number' ? m.id : null, r });
     this.io.save();

@@ -90,8 +90,14 @@ async function seat(name, code) { const p = new Phone(name); await p.connect(cod
   // names
   ok(['Fuck', 'sh1t', 'C u n t', 'n1gger', 'rapist'].every(N.rude), 'offensive names are caught');
   ok(!['Scunthorpe', 'Dickie Bird', 'Nigel', 'Therapist', 'Pakistan'].some(N.rude), 'ordinary names get through');
+  ok(['f\u0443ck', 'fvck', '\uff26\uff35\uff23\uff2b', 'f\u200bu\u200bc\u200bk', 'N i g g e r', 'Sh!thead', 'h1tl3r', 'k.k.k'].every(N.rude), 'look-alike letters, wide letters, hidden characters and spacing are caught');
+  ok(N.clean('A\u202eB\u200bC\u0000D<script>') === 'ABCDscript', 'names lose control, direction and invisible characters, and markup');
+  ok(N.clean('x'.repeat(50)).length === 16, 'names are 16 characters at most');
+  const DATA_ALL = DATA.CATEGORIES.flatMap(c => c.answers.flatMap(a => a.split('|').filter(x => !x.startsWith('!'))));
+  ok(!DATA_ALL.some(N.rudeText), 'no real answer is mistaken for an offensive one');
 
-  const srv = EXT ? null : createServer({ speed: 12 });
+  let faults = 0;
+  const srv = EXT ? null : createServer({ speed: 12, onFault: () => faults++ });
   if (srv) { await new Promise(r => srv.listen(0, r)); BASE = 'http://localhost:' + srv.server.address().port; } else BASE = EXT;
 
   ok((await fetch(BASE + '/')).status === 200, 'the page is served');
@@ -273,7 +279,64 @@ async function seat(name, code) { const p = new Phone(name); await p.connect(cod
   }
   for (const p of [a, b2, c, me, me2]) ok(!p.leaks.length, 'no answer reached ' + p.name + ' early: ' + p.leaks.slice(0, 2).join(', '));
 
-  [b, b2, h1, j1, k1, ...q, late, wrong, back, intruder, me2, ph2].forEach(p => p.close());
+  /* ---- someone trying to break it ---- */
+  const fz = await api('/api/create', { max: 10, open: false });
+  const fh = await seat('Host', fz.code), fg = await seat('Guest', fz.code);
+  const junk = [null, 0, -1, 1e308, NaN, 'x'.repeat(1000), [], [[[]]], {}, { __proto__: { admin: true } }, { constructor: 'x' }, true, '__proto__', 'constructor', 99, 2.5];
+  const types = ['join', 'daily', 'local', 'rejoin', 'leave', 'start', 'sports', 'bots', 'kick', 'act', 'react', 'rematch', 'ping', '__proto__', 'toString', 'hasOwnProperty'];
+  const fuzz = (p, seatSafe) => {
+    for (const t of types) for (const v of junk) {
+      if ((t === 'leave' || t === 'kick') && !seatSafe) continue;
+      p.send({ t, name: v, token: v, seat: v, sports: v, on: v, k: v, id: v, action: v, args: v, cfg: v, day: v, look: v });
+      p.send({ t: 'act', action: typeof v === 'string' ? v : 'submit', args: [v, v], seat: v });
+      p.send({ t: 'act', action: ['chanceSwipe', 'chooseNutmeg', 'chooseAmbiguous', 'varVote', 'usePower', 'choosePick', 'useDummy', 'useVar'][(junk.indexOf(v)) % 8], args: [v] });
+    }
+  };
+  fh.quiet = true; fg.quiet = true;                  // they hold the ball and wait, so the game runs on
+  fh.send({ t: 'bots', on: true });
+  const bad1 = new Phone('junk'); await bad1.connect(fz.code);
+  fuzz(bad1, true); await wait(400);
+  ok(faults === 0, 'junk of every kind in the lobby faults nothing (' + faults + ' faults)');
+  fh.send({ t: 'sports', sports: ['football'] }); fh.send({ t: 'start' });
+  ok(await fg.until(() => fg.state && fg.state.round, 10000), 'the room still starts');
+  fuzz(fg, false); fuzz(bad1, false); await wait(800);
+  ok(faults === 0, 'junk of every kind mid-game faults nothing (' + faults + ' faults)');
+  const stepNow = () => fg.state && fg.state.seats.map(x => x.passes).join() + fg.inbox.length;
+  const before = stepNow(); await wait(1500);
+  ok(stepNow() !== before, 'and the game carries on');
+  // a flood: hundreds of messages from one phone in a moment
+  for (let k = 0; k < 600; k++) fg.send({ t: 'act', id: k, action: 'submit', args: ['flood ' + k] });
+  for (let k = 0; k < 200; k++) fg.send({ t: 'react', k: k % 8 });
+  await wait(1200);
+  const acks = fg.inbox.filter(m => m.t === 'ack' && typeof m.id === 'number' && m.id < 600).length;
+  ok(acks <= 50, 'a flood is mostly dropped (' + acks + ' of 600 answered)');
+  ok(fh.inbox.filter(m => m.t === 'react' && m.seat === fg.seat).length <= 2, 'reactions stay rationed in a flood');
+  const fresh = fh.inbox.length; await wait(1200);
+  ok(fh.inbox.length > fresh, 'everyone else\u2019s game keeps going through it');
+  // a message far too big
+  const big = new Phone('big'); await big.connect(fz.code); big.send({ t: 'join', name: 'y'.repeat(100000) });
+  await wait(500);
+  ok(!big.token && big.ws.readyState !== 1, 'an oversized message closes that connection, nothing else');
+  // an offensive typed answer: the rest of the table never sees it
+  const oz = await api('/api/create', { max: 6, open: false });
+  const oh = await seat('Olly', oz.code), og = await seat('Gina', oz.code);
+  oh.quiet = true; og.quiet = true;
+  oh.send({ t: 'bots', on: true }); await oh.until(() => oh.last('lobby').bots); oh.send({ t: 'start' });
+  const turnOf = p => p.state && p.state.phase === 'live' && p.state.holder === p.seat;
+  await oh.until(() => turnOf(oh) || turnOf(og), 30000);
+  const typer = turnOf(oh) ? oh : og, watcher = typer === oh ? og : oh;
+  typer.send({ t: 'act', id: 5000, action: 'submit', args: ['fucking n1gg3r'] });
+  await wait(600);
+  const rej = p => p.inbox.filter(m => m.t === 'msg' && m.m.ev && m.m.ev.type === 'reject' && m.m.ev.seat === typer.seat).map(m => m.m.ev.text);
+  ok(rej(watcher).includes('(not shown)') && !rej(watcher).some(t => /fuck|n1gg/.test(t)), 'an offensive answer is hidden from the rest of the table: ' + rej(watcher).slice(-2).join(' / '));
+  ok(rej(typer).some(t => /fuck/.test(t)), 'only whoever typed it sees it');
+  ok(faults === 0, 'no faults through all of that');
+  // a full room
+  const full = await api('/api/create', { max: 2, open: false });
+  const f1 = await seat('One', full.code), f2 = await seat('Two', full.code); const f3 = new Phone('Three'); await f3.connect(full.code); f3.send({ t: 'join', name: 'Three' });
+  ok(await f3.until(() => f3.got(m => m.t === 'error' && m.why === 'tablefull')), 'a full room turns the next one away');
+
+  [b, b2, h1, j1, k1, ...q, late, wrong, back, intruder, me2, ph2, fh, fg, bad1, big, f1, f2, f3, oh, og].forEach(p => p.close());
   if (srv) srv.close();
   console.log(`\n${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);

@@ -156,6 +156,10 @@
         case 'dummyEarned': case 'dummy': if (mine) out.dummies = ev.dummies; break;
         case 'over': out.result = g.resultFor(me); break;
       }
+      // what someone typed goes to the whole table; an offensive one is shown only to whoever typed it
+      const hide = this.env.hide;
+      if (hide && !mine && typeof out.text === 'string' && hide(out.text)) out.text = '(not shown)';
+      if (hide && !mine && ev.type === 'accept' && typeof out.said === 'string' && hide(out.said)) { out.said = '(not shown)'; if (out.name === ev.said) out.name = '(not shown)'; }
       return out;
     }
 

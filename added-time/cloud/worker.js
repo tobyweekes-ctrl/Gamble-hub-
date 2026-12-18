@@ -38,10 +38,20 @@ async function readJson(req) {
   try { const o = JSON.parse(t || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
 }
 
+// One address can only ask so often (the Rate Limiting binding, per Cloudflare location): enough for a household
+// on one wifi, nowhere near enough to flood the tables. A limiter that isn't there or fails lets the request through.
+async function tooMany(rl, ip) {
+  if (!rl || !ip) return false;
+  try { return !(await rl.limit({ key: ip })).success; } catch (e) { return false; }
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
     const ip = req.headers.get('CF-Connecting-IP') || '';
+    if ((p.startsWith('/api/') || p.startsWith('/ws/')) && await tooMany(p.startsWith('/ws/') ? env.RL_WS : env.RL_API, ip)) {
+      return p.startsWith('/ws/') ? new Response('Slow down', { status: 429 }) : json({ error: 'busy' }, 429);
+    }
     const hub = env.HUB.getByName('hub');
     if (p.startsWith('/api/')) {
       if (p === '/api/rooms' && req.method === 'GET') return json({ rooms: await hub.list() });
@@ -98,7 +108,7 @@ export class TableDO extends DurableObject {
       send: (cid, m) => { const ws = this.socks.get(cid); if (ws) { try { ws.send(JSON.stringify(m)); } catch (e) { /* closing */ } } },
       drop: cid => { const ws = this.socks.get(cid); this.socks.delete(cid); if (ws) { try { ws.close(4000, 'bye'); } catch (e) { /* gone */ } } },
       ticking: on => {
-        if (on && !this.timer) { this.last = Date.now(); this.timer = setInterval(() => { const n = Date.now(); this.core.tick((n - this.last) / 1000 * this.fast); this.last = n; }, TICK_MS); }
+        if (on && !this.timer) { this.last = Date.now(); this.timer = setInterval(() => { const n = Date.now(); this.guard(() => this.core.tick((n - this.last) / 1000 * this.fast)); this.last = n; }, TICK_MS); }
         if (!on && this.timer) { clearInterval(this.timer); this.timer = null; this.save(true); }
       },
       alarm: at => {
@@ -149,7 +159,7 @@ export class TableDO extends DurableObject {
   async webSocketMessage(ws, raw) {
     const a = ws.deserializeAttachment() || {};
     if (!a.cid) return;
-    if (typeof raw !== 'string' || raw.length > MAX_MSG) return;
+    if (typeof raw !== 'string' || raw.length > MAX_MSG) { try { ws.close(1009, 'too big'); } catch (e) { /* gone */ } return; }
     const n = Date.now(), r = this.rate.get(a.cid) || { at: n, k: 0 };
     if (n - r.at > 1000) { r.at = n; r.k = 0; }
     this.rate.set(a.cid, r);
@@ -157,8 +167,11 @@ export class TableDO extends DurableObject {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (!this.socks.has(a.cid)) this.socks.set(a.cid, ws);
     if (!this.core.s) { try { ws.send(JSON.stringify({ t: 'error', why: 'nocode' })); } catch (e) { /* gone */ } return; }
-    this.core.message(a.cid, a.who, m);
+    this.guard(() => this.core.message(a.cid, a.who, m));
   }
+
+  // Nothing a phone sends may take the table down: a fault is logged and the table carries on
+  guard(fn) { try { fn(); } catch (e) { console.log('table fault', this.core.s && this.core.s.code, String(e && e.stack || e).slice(0, 500)); } }
 
   async webSocketClose(ws) { this.lost(ws); try { ws.close(); } catch (e) { /* already closed */ } }
   async webSocketError(ws) { this.lost(ws); }
@@ -167,12 +180,12 @@ export class TableDO extends DurableObject {
     if (!a.cid) return;
     // (after a sleep the closing socket may not be in socks any more: the table still needs to hear it went)
     this.socks.delete(a.cid); this.rate.delete(a.cid);
-    if (this.core.s) this.core.closed(a.cid);
+    if (this.core.s) this.guard(() => this.core.closed(a.cid));
   }
 
   async alarm() {
     this.alarmAt = undefined; this.inAlarm = true;
-    try { if (this.core.s) this.core.alarm(); } finally { this.inAlarm = false; }
+    try { if (this.core.s) this.guard(() => this.core.alarm()); } finally { this.inAlarm = false; }
   }
 }
 
