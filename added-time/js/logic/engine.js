@@ -132,9 +132,12 @@
       if (this.qi >= this.queue.length) this.queue = this.queue.concat(S.gameQueue(this.data, this.sports, this.r, { order: this.queue.map(q => q.cat.id) })); // marathon games only: everything's been played, oldest first
       const q = this.queue[this.qi];
       const index = M.buildIndex(q.cat);
-      const banned = new Set(q.type === 'nobig' ? index.entries.filter(e => e.big).map(e => e.idx) : []);
+      const type = q.type === 'nobig' ? 'classic' : q.type;   // no banned answers any more; old schedules still say nobig
+      const banned = new Set();
       this.round = {
-        n: this.qi + 1, cat: q.cat, type: q.type, index, banned, used: new Set(), custom: new Set(), said: new Set(),
+        n: this.qi + 1, cat: q.cat, type, t: 0,
+        fuse: this.solo ? Infinity : 30 + this.r() * 30,   // hidden fuse: at a table, whoever holds the ball after 30-60 s of play on a topic is booked
+        index, banned, used: new Set(), custom: new Set(), said: new Set(),
         whistles: 0, maxWhistles: 1, known: {}, wrongBy: new Set(), wrongs: 0,  // a new topic after every card
         powerGiven: false, pickedBy: q.pickedBy != null ? q.pickedBy : null
       };
@@ -144,7 +147,7 @@
       const st = this.starter != null ? this.starter : 0;
       this.holder = this.seats[st].out ? this.nextFrom(st, 1) : st;
       this.emit('round', {
-        seat: this.holder, n: this.round.n, cat: q.cat, rtype: q.type, typeName: TYPE_NAMES[q.type],
+        seat: this.holder, n: this.round.n, cat: q.cat, rtype: type, typeName: TYPE_NAMES[type],
         bannedNames: [...banned].map(i => index.entries[i].name), sport: q.cat.sport, pickedBy: this.round.pickedBy
       });
     }
@@ -199,8 +202,8 @@
     tick(dt) {
       if (this.phase === 'idle' || this.phase === 'over') return;
       if (this.phase === 'live' || this.phase === 'ambiguous') {
-        this.timeLeft -= dt; this.turnTime += dt; this.periodT = (this.periodT || 0) + dt;
-        if (this.timeLeft <= 0) { this.whistle(); return; }
+        this.timeLeft -= dt; this.turnTime += dt; this.periodT = (this.periodT || 0) + dt; this.round.t += dt;
+        if (this.timeLeft <= 0 || this.round.t >= this.round.fuse) { this.whistle(); return; }   // the clock, or the topic's hidden fuse
         while (this.phase === 'live' && this.plan.length && this.plan[0].t <= this.turnTime) this.aiStep(this.plan.shift());
         return;
       }

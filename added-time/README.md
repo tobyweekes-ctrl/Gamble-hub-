@@ -58,15 +58,19 @@ Rules for tables of people: 10 seconds a turn (7 in Quick Feet), topped up on ev
   a socket, and send `setStatus(seat, 'away')` when a socket closes.
 - **Endings.** One person against the computer: clear the table and a tougher one is set up (as before). Two or more
   people: one table, last one standing; the game also ends once every person is out.
-- **Lengths** (scripted people, a mix of casual, fan and expert; `node tests/party.js 40`):
+- **Lengths** (scripted people, a mix of casual, fan and expert; `node tests/party.js 8`; 10-second turns, a card for
+  a wrong answer with the topic carrying on, and the hidden topic fuse):
 
   | Table | Typical length | Middle half | Rounds |
   |---|---|---|---|
-  | 2 seats, 2 people | 1 min 15 s | 1:05 to 1:40 | 2 |
-  | 6 seats, 3 people + 3 computer | 5 min | 4:45 to 5:30 | 10 |
-  | 6 seats, 6 people | 6 min 20 s | 6:00 to 6:35 | 11 |
-  | 10 seats, 4 people + 6 computer | 9 min 25 s | 9:00 to 10:00 | 19 |
-  | 10 seats, 10 people | 11 min 10 s | 10:45 to 11:40 | 19 |
+  | 2 seats, 2 people | 6 min 30 s | 5:29 to 7:22 | 7 |
+  | 6 seats, 3 people + 3 computer | 8 min | 6:39 to 8:56 | 10 |
+  | 6 seats, 6 people | 12 min 15 s | 10:57 to 12:42 | 13 |
+  | 10 seats, 4 people + 6 computer | 14 min 55 s | 13:24 to 16:08 | 18 |
+  | 10 seats, 10 people | 21 min 30 s | 21:07 to 21:55 | 24 |
+
+- **Hidden topic fuse** (tables with two or more people): each topic gets a secret 30 to 60 seconds of play. When it
+  runs out, whoever holds the ball is booked and a new topic starts. Nothing on screen gives it away.
 
 ## Practice table and sports picker
 
@@ -177,8 +181,9 @@ last game's opener, and is never a hard list. The memory goes into the game's co
 exactly. The pick-the-next-category power-up still offers any sport, but only topics this phone hasn't had (the oldest
 ones once fewer than three are left).
 
-Round types: Classic, No Big Ones (only on lists with enough left after the ban), Switch (30% chance per pass that
-direction flips), Quick Feet (only on easy lists). Never the same type twice in a row, including into the overflow.
+Round types: Classic, Switch (30% chance per pass that
+direction flips), Quick Feet (only on easy lists). No answers are banned any more (the old No Big Ones rounds,
+kept in past dailies, now play as Classic). Never the same type twice in a row, including into the overflow.
 
 ## Category data and sources
 

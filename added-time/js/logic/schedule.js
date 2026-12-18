@@ -35,7 +35,6 @@
   function allowedTypes(cat) {
     const t = ['classic', 'switch'];
     const big = bigCount(cat);
-    if (!cat.short && big >= 2 && cat.answers.length - big >= 10) t.push('nobig');
     if (cat.difficulty === 1) t.push('quick');
     return t;
   }
