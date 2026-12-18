@@ -2,6 +2,21 @@
    Pure functions, no DOM. */
 (function (root) {
   const PARTICLES = new Set(['van', 'von', 'de', 'di', 'da', 'der', 'den', 'le', 'la', 'del', 'dos', 'du']);
+  // Stars known by their first name alone. Keyed by first name, with the surname it must go with,
+  // so "LeBron" finds LeBron James but "Kevin" doesn't pick a Kevin.
+  const FIRST_NAMES = { lebron: 'james', kobe: 'bryant', giannis: 'antetokounmpo', dirk: 'nowitzki', kareem: 'abduljabbar',
+    wilt: 'chamberlain', hakeem: 'olajuwon', steph: 'curry', stephen: 'curry', luka: 'doncic', zion: 'williamson', kawhi: 'leonard',
+    shaquille: 'oneal', wemby: 'wembanyama', victor: 'wembanyama', tiger: 'woods', serena: 'williams', venus: 'williams', usain: 'bolt',
+    zlatan: 'ibrahimovic', thierry: 'henry', kylian: 'mbappe', erling: 'haaland', cristiano: 'ronaldo', peyton: 'manning',
+    rafa: 'nadal', novak: 'djokovic', roger: 'federer', ronnie: 'osullivan', jalen: 'hurts', patrick: 'mahomes' };
+  const FIRST_ALIAS = { steph: 'stephen', shaq: 'shaquille' };
+  // the one-word names a full name answers to ("LeBron James" -> lebron)
+  function firstNames(name) {
+    const toks = norm(name).split(' ');
+    if (toks.length < 2) return [];
+    const first = toks[0], last = toks.slice(1).join('');
+    return Object.keys(FIRST_NAMES).filter(k => FIRST_NAMES[k] === last && (k === first || FIRST_ALIAS[k] === first));
+  }
   const NUM_WORDS = { zero: 0, nought: 0, nil: 0, none: 0, miss: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
     eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19,
     twenty: 20, thirty: 30, forty: 40, fourty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100 };
@@ -85,7 +100,7 @@
     const entries = cat.answers.map(parseEntry);
     const keys = []; // {k, weak, e}
     for (const e of entries) {
-      const strong = new Set([compact(e.name), ...e.aliases.map(compact)]);
+      const strong = new Set([compact(e.name), ...e.aliases.map(compact), ...(cat.people ? firstNames(e.name) : [])]);
       strong.forEach(k => k && keys.push({ k, weak: false, e }));
       if (cat.people) {
         const toks = norm(e.name).split(' ');
@@ -99,7 +114,7 @@
     }
     const decoys = (cat.decoys || []).map(d => {
       const [name, reason] = d.split('|');
-      return { name: name.trim(), reason: reason ? reason.trim() : null, k: compact(name) };
+      return { name: name.trim(), reason: reason ? reason.trim() : null, k: compact(name), ks: [compact(name), ...firstNames(name)] };
     });
     return { cat, entries, keys, decoys };
   }
@@ -122,7 +137,7 @@
     if (weakHits.size) return { matches: [...weakHits] };
 
     // decoys checked exactly before fuzzy, so "Jimmy White" isn't fuzzed into something real
-    const exactDecoy = index.decoys.find(d => d.k === q);
+    const exactDecoy = index.decoys.find(d => d.ks.includes(q));
     if (exactDecoy) return { matches: [], decoy: exactDecoy };
 
     let best = 99, found = new Set(), shortWeak = false;
