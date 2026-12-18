@@ -85,6 +85,35 @@ class Phone {
   ok(a.state.result && b2.state.result && c.state.result, 'every phone gets the result');
   ok([a, b, b2, c].every(p => !p.leaks.length), 'nothing secret reached a phone: ' + [a, b, b2, c].flatMap(p => p.leaks).slice(0, 3).join(', '));
 
+  // hosting, the room list and quick play
+  {
+    const h = new Phone(url, 'Hal'), j = new Phone(url, 'Jo'), k = new Phone(url, 'Kit'), q1 = new Phone(url, 'Q1'), q2 = new Phone(url, 'Q2'), q3 = new Phone(url, 'Q3'), q4 = new Phone(url, 'Q4');
+    await Promise.all([h, j, k, q1, q2, q3, q4].map(p => p.open));
+    h.send({ t: 'create', name: 'Hal', max: 2, open: true });
+    ok(await h.until(() => h.code), 'host a room for two');
+    j.send({ t: 'list' });
+    ok(await j.until(() => j.inbox.some(m => m.t === 'rooms' && m.rooms.some(r => r.code === h.code && r.n === 1 && r.max === 2 && !r.playing))), 'it shows in the list');
+    j.send({ t: 'join', code: h.code, name: 'Jo' });
+    k.send({ t: 'join', code: h.code, name: 'Kit' });
+    ok(await k.until(() => k.inbox.some(m => m.t === 'error' && m.why === 'tablefull')), 'a room for two takes two');
+    h.send({ t: 'sports', sports: ['football'] });
+    ok(await j.until(() => j.inbox.some(m => m.t === 'lobby' && m.sports && m.sports[0] === 'football')), 'the host picks the sports, everyone sees');
+    h.send({ t: 'start', sports: ['football'] });
+    ok(await j.until(() => j.state && j.state.round && j.state.round.cat.sport === 'football'), 'and it plays them');
+    const priv = new Phone(url, 'P'); await priv.open; priv.send({ t: 'create', name: 'P', max: 4, open: false });
+    await priv.until(() => priv.code); k.inbox = []; k.send({ t: 'list' });
+    await k.until(() => k.inbox.some(m => m.t === 'rooms'));
+    ok(!k.inbox.find(m => m.t === 'rooms').rooms.some(r => r.code === priv.code), 'a private room is not listed');
+    [q1, q2, q3].forEach(p => { p.quiet = true; p.send({ t: 'quick', name: p.name, size: '3-5' }); });
+    ok(await q3.until(() => q3.code), 'quick play finds a seat');
+    ok(q1.code === q2.code && q2.code === q3.code, 'quick play fills one table');
+    ok(await q1.until(() => q1.inbox.some(m => m.t === 'lobby' && m.startsIn != null)), 'and counts down once two are in');
+    ok(await q1.until(() => q1.state && q1.state.round, 10000), 'then starts on its own');
+    q4.send({ t: 'quick', name: 'Q4', size: '3-5' });
+    ok(await q4.until(() => q4.code) && q4.code !== q1.code, 'a started table takes no one: a new one opens');
+    [h, j, k, q1, q2, q3, q4, priv].forEach(p => p.ws.close());
+  }
+
   [a, b2, c, late, wrong].forEach(p => p.ws.close());
   srv.close();
   console.log(`\n${passes} passed, ${fails} failed`);

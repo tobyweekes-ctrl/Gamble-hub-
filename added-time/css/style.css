@@ -277,3 +277,57 @@ h1 {
 @keyframes drip { from { transform: translateY(0); } to { transform: translateY(22px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { #dock.sweat #answer, #dock.sweat::before, #dock.sweat::after { animation: none; } }
 #choices button.varCall { background: var(--mustard); color: var(--ink); }
+
+/* Your turn, last three seconds: unmissable. Red heartbeat at the edges, sweat running down, the table shaking. */
+#panic { position: fixed; inset: 0; pointer-events: none; z-index: 30; opacity: 0; transition: opacity .15s; }
+#app.panic #panic { opacity: 1; }
+#panic::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 calc(40px + var(--p) * 90px) calc(10px + var(--p) * 30px) rgba(205, 30, 20, calc(.35 + var(--p) * .5)); animation: beat calc(.75s - var(--p) * .4s) ease-in-out infinite; }
+#panic i { position: absolute; top: -30px; width: 16px; height: 24px; border-radius: 50% 50% 50% 50% / 62% 62% 38% 38%; background: #bfe3f0; border: 2px solid #17110c; box-shadow: inset -3px -4px 0 #8cc4da; animation: run 1.3s ease-in infinite; }
+#panic i:nth-child(1) { left: 6%; } #panic i:nth-child(2) { left: 30%; animation-delay: .45s; } #panic i:nth-child(3) { right: 28%; animation-delay: .2s; } #panic i:nth-child(4) { right: 5%; animation-delay: .7s; }
+#panic b { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-6deg); font: 400 clamp(34px, 11vw, 64px)/1 var(--display, serif); color: #fff3e0; -webkit-text-stroke: 2px #17110c; text-shadow: 0 4px 0 #b3261e; animation: shout calc(.75s - var(--p) * .4s) ease-in-out infinite; }
+#app.panic #stage { animation: shake .12s linear infinite; }
+@keyframes beat { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@keyframes run { 0% { transform: translateY(0); opacity: 1; } 100% { transform: translateY(70vh); opacity: 0; } }
+@keyframes shout { 0%, 100% { transform: translate(-50%, -50%) rotate(-6deg) scale(1); } 50% { transform: translate(-50%, -50%) rotate(-3deg) scale(1.12); } }
+@keyframes shake { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-3px, 1px); } 50% { transform: translate(2px, -2px); } 75% { transform: translate(-1px, 2px); } }
+@media (prefers-reduced-motion: reduce) { #panic::before, #panic i, #panic b, #app.panic #stage { animation: none; } #panic i { display: none; } }
+
+/* ---------- online: find a table, and the room before kick-off ---------- */
+.sheet.online { max-width: 520px; }
+.onCols { display: flex; flex-direction: column; min-width: 0; }
+.onLeft { display: contents; }
+.onCols > *, .onLeft > * { min-width: 0; }
+.onLeft > .onBlock:nth-of-type(1) { order: 2; } .onLeft > .onBlock:nth-of-type(3) { order: 3; }
+.onRight { order: 4; margin-top: 12px; padding-top: 10px; border-top: 2px dashed rgba(42,33,24,.35); }
+.onLeft > .onBlock:nth-of-type(2) { order: 5; }
+.onLeft > label, .onLeft > .onInput { order: 1; }
+.onBlock { margin-top: 12px; padding-top: 10px; border-top: 2px dashed rgba(42,33,24,.35); }
+.onInput { width: 100%; height: 46px; border: 2px solid var(--ink); background: #fff8e6; padding: 0 12px; font: 600 18px var(--body); color: var(--ink); }
+.onInput.code { font: 400 26px var(--display); letter-spacing: .3em; text-transform: uppercase; flex: 1 1 auto; width: auto; min-width: 0; }
+.codeRow { flex-wrap: nowrap !important; }
+.seg .chip[aria-pressed="true"] { background: var(--ink); color: var(--card); }
+.bigBtn { width: 100%; margin-top: 4px; min-height: 50px; border: 2px solid var(--ink); background: var(--red); color: var(--card); font: 400 21px var(--display); box-shadow: 0 4px 0 var(--ink); }
+.codeRow .bigBtn { width: auto; margin: 0; padding: 0 18px; }
+.bigBtn.alt { background: var(--mustard); color: var(--ink); }
+.bigBtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.bigBtn:disabled { opacity: .45; }
+.onRight { display: flex; flex-direction: column; min-height: 0; }
+.roomsHead { display: flex; align-items: center; justify-content: space-between; }
+.roomsHead .lab { width: auto; }
+.roomList { list-style: none; margin: 6px 0 0; padding: 6px; background: #6b4a2e; border: 3px solid var(--ink); box-shadow: inset 0 0 0 3px #8a6440; max-height: 44vh; overflow-y: auto; display: grid; gap: 6px; }
+.roomList li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; background: var(--card); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.roomList li.busy { background: var(--card2); opacity: .7; }
+.roomList .rc { font: 400 22px var(--display); letter-spacing: .12em; color: var(--red); }
+.roomList .rw { min-width: 0; }
+.roomList .rw b { display: block; font: 700 16px var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.roomList .rw small { font: 600 13px var(--body); color: #5e4d38; }
+.roomList button { border: 2px solid var(--ink); background: var(--red); color: var(--card); padding: 7px 14px; font: 400 16px var(--display); box-shadow: 0 3px 0 var(--ink); }
+.roomList .tag2 { font: 700 12px var(--body); text-transform: uppercase; letter-spacing: .08em; color: #5e4d38; }
+.roomList .empty { display: block; text-align: center; color: var(--card); background: none; border: none; box-shadow: none; font: 600 15px var(--body); padding: 18px 8px; }
+.bigCode { display: inline-block; padding: 0 8px; background: var(--ink); color: var(--card); letter-spacing: .14em; transform: rotate(-2deg); }
+.lobbyPlayers { list-style: none; margin: 6px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.lobbyPlayers li { padding: 8px 10px; border: 2px solid var(--ink); background: var(--card2); font: 700 16px var(--body); box-shadow: 0 3px 0 var(--ink); }
+.lobbyPlayers li.me { background: #fff8e6; }
+.lobbyPlayers li.seatFree { border-style: dashed; box-shadow: none; background: transparent; color: #8a7558; font-weight: 600; }
+.lobbyPlayers small { display: block; font: 700 11px var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--red); }
+.buttons .big.online { background: var(--ink); }

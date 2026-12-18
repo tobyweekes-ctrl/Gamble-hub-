@@ -597,7 +597,7 @@
   $('lidExport').addEventListener('click', exportVar);
 
   /* ---------------- screens ---------------- */
-  function show(id) { ['titleScreen', 'howScreen', 'endScreen', 'setupScreen'].forEach(s => $(s).hidden = s !== id); }
+  function show(id) { ['titleScreen', 'howScreen', 'endScreen', 'setupScreen', 'onlineScreen', 'lobbyScreen'].forEach(s => $(s).hidden = s !== id); }
 
   function statsLine() {
     const sts = store.get('stats', { streak: 0, lastDay: null, best: 0, played: 0 });
@@ -699,8 +699,13 @@
   }
   const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
 
+  let endedOnline = false;
   function showEnd(r, revisit) {
     running = false;
+    endedOnline = !!net.playing;
+    if (endedOnline) leaveOnline();
+    app.classList.remove('panic'); dock.classList.remove('sweat');
+    $('againBtn').textContent = endedOnline ? 'Find another game' : 'Play again';
     host.close(); for (const i in locals) if (locals[i].link) locals[i].link.close(); locals = {}; link = null;
     if (!revisit && r.mode === 'daily') {
       if (!store.get('daily-' + r.day, null)) {
@@ -739,12 +744,158 @@
   $('playBtn').addEventListener('click', startDaily);
   $('practiceBtn').addEventListener('click', () => openSetup(false));
   $('partyBtn').addEventListener('click', () => openSetup(true));
-  $('againBtn').addEventListener('click', startPractice);
+  $('againBtn').addEventListener('click', () => (endedOnline ? openOnlineScreen() : startPractice()));
   $('homeBtn').addEventListener('click', goHome);
   $('setupBack').addEventListener('click', goHome);
   $('howBtn').addEventListener('click', () => show('howScreen'));
   document.querySelectorAll('.closeBtn').forEach(b => b.addEventListener('click', () => { show('titleScreen'); }));
   function goHome() { show('titleScreen'); statsLine(); startHome(); }
+
+  /* ---------------- online: real people at one table on the server ---------------- */
+  // The server runs the table; this phone only sends its own actions and shows what the server sends its seat.
+  const net = { ws: null, seat: null, code: null, lobby: null, id: 0, size: '3-5', hostMax: 6, open: true, want: null, retry: 0, playing: false, leaving: false };
+  const ERRS = { nocode: 'No room with that code. Check the letters.', started: 'That game has already kicked off.', tablefull: 'That room is full.',
+    full: 'The server is full right now. Try again in a minute.', needtwo: 'You need at least two at the table.', nothost: 'Only the host can kick off.', seated: 'You are already at a table.' };
+  const onlineOk = /^https?:$/.test(location.protocol);
+  function onMsgLine(t, bad) { $('onMsg').textContent = t || ''; $('onMsg').classList.toggle('short', !!bad); }
+  function netSend(m) { if (net.ws && net.ws.readyState === 1) { net.ws.send(JSON.stringify(m)); return true; } return false; }
+  function netConnect() {
+    return new Promise(res => {
+      if (net.ws && net.ws.readyState === 1) return res(true);
+      if (!onlineOk) return res(false);
+      let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+      let ws; try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); } catch (e) { return fin(false); }
+      net.ws = ws;
+      ws.onopen = () => { net.retry = 0; fin(true); };
+      ws.onerror = () => fin(false);
+      ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } netMessage(m); };
+      ws.onclose = () => {
+        fin(false);
+        if (net.ws !== ws) return;
+        net.ws = null;
+        const saved = store.get('online', null);
+        if (!net.leaving && saved && (net.playing || net.lobby)) {          // lost signal: get the seat back
+          if (net.playing) log('Lost the signal. Getting your seat back...', 'sys');
+          const wait = Math.min(8000, 500 * Math.pow(2, net.retry++));
+          setTimeout(() => netConnect().then(ok => ok && netSend({ t: 'rejoin', code: saved.code, token: saved.token })), wait);
+        }
+      };
+      setTimeout(() => fin(false), 5000);
+    });
+  }
+  const netLink = { act(action, ...args) { return { ok: netSend({ t: 'act', id: ++net.id, action, args }) }; }, close() {} };
+
+  function netMessage(m) {
+    if (m.t === 'rooms') return renderRooms(m.rooms);
+    if (m.t === 'error') {
+      if (m.why === 'nocode' && net.want === 'rejoin') { store.del('online'); net.want = null; return; }
+      net.want = null; onMsgLine(ERRS[m.why] || 'That didn\u2019t work.', true); $('lobbyLine').textContent = ERRS[m.why] || ''; return;
+    }
+    if (m.t === 'joined') { net.seat = m.seat; net.code = m.code; net.want = null; store.set('online', { code: m.code, token: m.token }); return; }
+    if (m.t === 'lobby') {
+      net.lobby = m;
+      if (!m.started) { renderLobby(); if ($('lobbyScreen').hidden && !running) show('lobbyScreen'); }
+      return;
+    }
+    if (m.t === 'msg') {
+      if (!net.playing) openOnline();
+      if (m.m.state) locals[me].st = m.m.state;
+      onMessage(m.m);
+    }
+  }
+
+  function openOnline() {
+    audio.init(); audio.startCrowd();
+    show(null); home = null;
+    logEl.innerHTML = ''; clearChoices(); input.value = ''; varBtn.hidden = true; dmyBtn.hidden = true; powBtn.hidden = true; $('hintLine').hidden = true;
+    if (link && link !== netLink) link.close();
+    host.close();
+    mode = 'party'; me = net.seat; tension = 0; shownT = 0; party = false;
+    locals = {}; locals[me] = { st: null, link: netLink }; link = netLink;
+    net.playing = true; running = true;
+    setInputState();
+  }
+
+  async function openOnlineScreen() {
+    show('onlineScreen');
+    $('onName').value = store.get('onlineName', '') || $('onName').value;
+    sizeChips(); openChips(); $('hostN').textContent = net.hostMax;
+    renderRooms(null);
+    if (!onlineOk) { onMsgLine('Online play needs the Added Time server: this copy of the game isn\u2019t running on it. See the README to host it.', true); disableOnline(true); return; }
+    onMsgLine('Connecting...');
+    const ok = await netConnect();
+    disableOnline(!ok);
+    onMsgLine(ok ? '' : 'Can\u2019t reach the game server. Online play only works when the game is opened from the Added Time server (see the README), and needs a signal.', !ok);
+    if (ok) { netSend({ t: 'list' }); listTimer(); }
+  }
+  let listIv = null;
+  function listTimer() { clearInterval(listIv); listIv = setInterval(() => { if ($('onlineScreen').hidden) { clearInterval(listIv); return; } netSend({ t: 'list' }); }, 4000); }
+  function disableOnline(off) { ['quickBtn', 'hostBtn', 'codeBtn'].forEach(id => { $(id).disabled = off; }); }
+  function myName() {
+    const n = $('onName').value.replace(/[<>]/g, '').trim().slice(0, 16);
+    if (!n) { onMsgLine('Put your name in first.', true); $('onName').focus(); return null; }
+    store.set('onlineName', n); return n;
+  }
+  function sizeChips() { document.querySelectorAll('[data-size]').forEach(b => b.setAttribute('aria-pressed', b.dataset.size === net.size ? 'true' : 'false')); }
+  function openChips() { document.querySelectorAll('[data-open]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.open === '1') === net.open ? 'true' : 'false')); }
+  function renderRooms(rooms) {
+    const el = $('roomList');
+    if (!rooms) { el.innerHTML = '<li class="empty">Looking for rooms...</li>'; return; }
+    if (!rooms.length) { el.innerHTML = '<li class="empty">No open rooms right now. Host one, or use Quick play and others will find you.</li>'; return; }
+    el.innerHTML = rooms.map(r => {
+      const full = r.n >= r.max, busy = r.playing || full;
+      return '<li class="' + (busy ? 'busy' : '') + '"><span class="rc">' + esc(r.code) + '</span><span class="rw"><b>' + esc(r.host) + '\u2019s room</b><small>' + r.n + ' of ' + r.max + ' \u00b7 ' + (r.playing ? 'playing' : 'waiting to start') + '</small></span>'
+        + (busy ? '<span class="tag2">' + (r.playing ? 'Playing' : 'Full') + '</span>' : '<button type="button" data-join="' + esc(r.code) + '">Join</button>') + '</li>';
+    }).join('');
+  }
+  function renderLobby() {
+    const L = net.lobby; if (!L) return;
+    const amHost = L.host === net.seat;
+    $('lobbyCode').textContent = L.code;
+    $('lobbyKicker').textContent = L.quick ? 'Quick play' : amHost ? 'Your room' : 'Room';
+    $('lobbyOpen').textContent = L.open ? 'Listed: anyone can join' : 'Code only';
+    $('lobbyCount').textContent = L.players.length + ' of ' + L.max;
+    $('lobbyPlayers').innerHTML = L.players.map((n, i) => '<li class="' + (i === net.seat ? 'me' : '') + '">' + (i === L.host ? '<small>Host</small>' : i === net.seat ? '<small>You</small>' : '') + esc(n) + '</li>').join('')
+      + '<li class="seatFree">Empty seat</li>'.repeat(Math.max(0, Math.min(L.max - L.players.length, 4)));
+    const preset = !L.sports ? 'all' : L.sports.join() === 'football,nba,nfl' ? 'big' : 'niche';
+    document.querySelectorAll('#lobbySports .chip').forEach(b => { b.setAttribute('aria-pressed', b.dataset.preset === preset ? 'true' : 'false'); b.disabled = !amHost || L.quick; });
+    $('startBtn').hidden = !amHost || L.quick;
+    $('startBtn').disabled = L.players.length < 2;
+    $('lobbyLine').textContent = L.startsIn != null ? 'Kicking off in ' + L.startsIn + 's...'
+      : L.players.length < 2 ? (L.quick ? 'Waiting for someone to join...' : 'Waiting for players. Send them the code.')
+      : amHost ? 'Kick off when everyone\u2019s in.' : 'Waiting for ' + L.players[L.host] + ' to kick off.';
+  }
+  const PRESETS = { all: null, big: ['football', 'nba', 'nfl'], niche: COUNTS.filter(c => c.niche).map(c => c.id) };
+  document.querySelectorAll('[data-size]').forEach(b => b.addEventListener('click', () => { net.size = b.dataset.size; sizeChips(); }));
+  document.querySelectorAll('[data-open]').forEach(b => b.addEventListener('click', () => { net.open = b.dataset.open === '1'; openChips(); }));
+  $('hostMinus').addEventListener('click', () => { net.hostMax = Math.max(2, net.hostMax - 1); $('hostN').textContent = net.hostMax; });
+  $('hostPlus').addEventListener('click', () => { net.hostMax = Math.min(10, net.hostMax + 1); $('hostN').textContent = net.hostMax; });
+  async function go(m) { const n = myName(); if (!n) return; if (!(await netConnect())) { onMsgLine('Can\u2019t reach the game server.', true); return; } net.leaving = false; onMsgLine(''); m.name = n; netSend(m); }
+  $('quickBtn').addEventListener('click', () => go({ t: 'quick', size: net.size }));
+  $('hostBtn').addEventListener('click', () => go({ t: 'create', max: net.hostMax, open: net.open }));
+  $('codeBtn').addEventListener('click', () => { const c = $('codeIn').value.trim().toUpperCase(); if (!/^[A-Z]{4}$/.test(c)) { onMsgLine('Codes are four letters.', true); return; } go({ t: 'join', code: c }); });
+  $('codeIn').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeBtn').click(); });
+  $('roomList').addEventListener('click', e => { const b = e.target.closest('[data-join]'); if (b) go({ t: 'join', code: b.dataset.join }); });
+  $('roomsRefresh').addEventListener('click', () => netSend({ t: 'list' }));
+  $('lobbySports').addEventListener('click', e => { const b = e.target.closest('[data-preset]'); if (b && !b.disabled) netSend({ t: 'sports', sports: PRESETS[b.dataset.preset] }); });
+  $('startBtn').addEventListener('click', () => netSend({ t: 'start', sports: net.lobby && net.lobby.sports }));
+  function leaveOnline() { net.leaving = true; netSend({ t: 'leave' }); store.del('online'); net.lobby = null; net.playing = false; net.seat = null; }
+  $('leaveBtn').addEventListener('click', () => { leaveOnline(); openOnlineScreen(); });
+  $('copyInvite').addEventListener('click', async () => {
+    const url = location.origin + location.pathname + '?join=' + (net.lobby ? net.lobby.code : '');
+    let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch (e) { /* no clipboard */ }
+    $('copyInvite').textContent = ok ? 'Copied' : url;
+  });
+  $('onlineBtn').addEventListener('click', openOnlineScreen);
+  $('onlineBack').addEventListener('click', goHome);
+  // an invite link (?join=CODE) or a seat to get back to after a refresh
+  async function onlineBoot() {
+    if (!onlineOk) return;
+    const join = (new URLSearchParams(location.search).get('join') || '').toUpperCase();
+    const saved = store.get('online', null);
+    if (saved && await netConnect()) { net.want = 'rejoin'; netSend({ t: 'rejoin', code: saved.code, token: saved.token }); return; }
+    if (/^[A-Z]{4}$/.test(join)) { await openOnlineScreen(); $('codeIn').value = join; if ($('onName').value) $('codeBtn').click(); else onMsgLine('Put your name in, then Join.'); }
+  }
 
   /* ---------------- the sports picker (a toy box of painted blocks) ---------------- */
   const MIN_P = AT.engine.MIN_SEATS, MAX_P = AT.engine.MAX_SEATS;
@@ -928,14 +1079,17 @@
       if (perf.n >= 120) { const avg = perf.sum / perf.n; if (avg > 24 && scene.maxDpr !== 1) { scene.maxDpr = (scene.maxDpr || 2) > 1.5 ? 1.5 : 1; scene.resize(); } perf.n = 0; perf.sum = 0; }
     }
     perf.lastNow = now;
-    if (running && host.room) {
-      host.advance(dt);
+    if (running && (host.room || net.playing)) {
+      if (host.room) host.advance(dt);
       shownT += (tension - shownT) * Math.min(1, dt * 6);       // the room sends tension in steps of 0.1; smooth it
       if (!st || (st.phase !== 'live' && st.phase !== 'ambiguous')) shownT = Math.min(shownT, tension);
       scene.frame(dt, shownT);
       // your own figure is behind the keyboard, so on your turn the answer box sweats instead
       const sweat = st && (st.phase === 'live' || st.phase === 'ambiguous') && isLocal(st.holder) ? shownT : 0;
       dock.classList.toggle('sweat', sweat > 0.05); dock.style.setProperty('--sweat', sweat.toFixed(2));
+      // and the whole screen panics: red pulsing edges, drips, the table shakes
+      if ((sweat > 0.05) !== app.classList.contains('panic') && sweat > 0.05 && navigator.vibrate) navigator.vibrate([60, 120, 60]);
+      app.classList.toggle('panic', sweat > 0.05); app.style.setProperty('--p', Math.max(0.45, sweat).toFixed(2));
       audio.crowd(shownT);
       // clockwork ticking that hurries as the end approaches (never a visible countdown)
       if (st && (st.phase === 'live' || st.phase === 'ambiguous')) {
@@ -968,6 +1122,7 @@
   startHome();
   show('titleScreen');
   requestAnimationFrame(loop);
+  onlineBoot();
 
   // Test hook (harmless in play). `room` is the host side, for automated checks only; the screen never uses it.
   root.__AT = {

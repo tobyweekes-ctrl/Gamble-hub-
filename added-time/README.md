@@ -34,7 +34,18 @@ page and runs every table itself, so no phone holds the answers or the clock: `c
 (up to 10), the host starts. Each phone only ever acts for the seat the server gave it. A dropped phone is marked away
 (the Sub covers) and gets its seat back with its token. The message list is at the top of `server.js`.
 `node tests/server.test.js` plays a whole game with three phones over real sockets, including a drop and rejoin.
-Still to build: the phone screens for making and joining a table (the game screen already reads the same messages).
+Phone screens (Online on the home screen; they only work when the page is opened from this server):
+- **Quick play**: pick 1 v 1, 3 to 5 or 6 to 10 and you're seated at the next open listed table that size. It kicks off
+  30 seconds after a second person sits down, or as soon as it's full.
+- **Host a room**: up to 2 to 10 players, listed (anyone can join from the list) or code only. The host picks the
+  sports (Everything; Football, NBA, NFL; Niche only) and kicks off. Copy invite link gives a `?join=CODE` link.
+- **Join by code**, and **Open rooms**: the listed rooms with their code, host, players and whether they're playing.
+- A refresh or a dropped signal puts you back in your seat; the Sub covers for you meanwhile.
+- During your second chance, every other phone shows the same set-up and countdown, then plays back your exact shot.
+  VAR votes come up on each voter's own phone.
+
+Hosting: any Node 18+ host that keeps a process running and allows WebSockets (Render, Railway, Fly.io, a VPS):
+`cd server && npm install && npm start`, with PORT set by the host.
 
 Rules for tables of people: 10 seconds a turn (7 in Quick Feet), topped up on every pass; a wrong answer is a card
 (yellow, then red) and the ball moves on with the same topic, unless VAR is called and the rest of the table votes it in. The topic changes when the ball gets back to someone who got it wrong, after two wrong answers, or when the answers run out.

@@ -7,7 +7,7 @@
 <title>Added Time</title>
 <meta name="claude:search" content="Added Time is a daily pass-the-bomb sports quiz. Name answers in a category to pass the ball round a clockwork tabletop of painted toy figures before the hidden whistle goes. Two cards and you are sent off. Includes a daily game, a practice table and a pass-the-phone party table for 2 to 10 players with a sports picker, ten computer opponents and eighteen sports.">
 <link rel="preload" href="fonts/alfa.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css?v=26">
+<link rel="stylesheet" href="css/style.css?v=28">
 </head>
 <body>
 <div id="app">
@@ -40,6 +40,7 @@
     </div>
   </div>
 
+  <div id="panic" aria-hidden="true"><i></i><i></i><i></i><i></i><b>Get rid!</b></div>
   <footer id="dock">
     <div id="choices" hidden></div>
     <form id="form" autocomplete="off">
@@ -60,6 +61,7 @@
         <p class="tag">Name one. Pass it on. Don't be holding it when he blows.</p>
         <div class="buttons mainBtns">
           <button id="playBtn" class="big">Today's game<small>Same table for everyone</small></button>
+          <button id="onlineBtn" class="big online">Online<small>Real people, anywhere</small></button>
           <button id="partyBtn" class="big party">Party<small>Pass the phone, 2 to 10</small></button>
         </div>
         <div class="moreBtns">
@@ -69,6 +71,82 @@
         </div>
         <button id="lidExport" class="plainLink" type="button" hidden>Export VAR check list</button>
         <p id="stats" class="stats"></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="onlineScreen" class="screen" hidden>
+    <div class="sheet setup online">
+      <p class="maker">Online</p>
+      <h2>Find a table</h2>
+      <div class="onCols">
+        <div class="onLeft">
+          <label class="lab" for="onName">Your name</label>
+          <input id="onName" class="onInput" type="text" maxlength="16" autocomplete="nickname" placeholder="Your name">
+
+          <div class="onBlock">
+            <span class="lab">Quick play</span>
+            <div class="row seg" role="group" aria-label="Table size">
+              <button type="button" class="chip" data-size="2" aria-pressed="false">1 v 1</button>
+              <button type="button" class="chip" data-size="3-5" aria-pressed="true">3 to 5</button>
+              <button type="button" class="chip" data-size="6-10" aria-pressed="false">6 to 10</button>
+            </div>
+            <button id="quickBtn" type="button" class="bigBtn">Find a game</button>
+            <p class="small">Drops you into the next open table that size. It kicks off 30 seconds after a second player sits down, or as soon as it's full.</p>
+          </div>
+
+          <div class="onBlock">
+            <span class="lab">Host a room</span>
+            <div class="row">
+              <span>Up to</span>
+              <button id="hostMinus" type="button" class="step" aria-label="One fewer player">&minus;</button>
+              <b id="hostN" class="num" aria-live="polite">6</b>
+              <button id="hostPlus" type="button" class="step" aria-label="One more player">+</button>
+              <span>players</span>
+            </div>
+            <div class="row seg" role="group" aria-label="Who can join">
+              <button type="button" class="chip" data-open="1" aria-pressed="true">Listed: anyone can join</button>
+              <button type="button" class="chip" data-open="0" aria-pressed="false">Code only</button>
+            </div>
+            <button id="hostBtn" type="button" class="bigBtn alt">Host a room</button>
+          </div>
+
+          <div class="onBlock">
+            <label class="lab" for="codeIn">Join by code</label>
+            <div class="row codeRow">
+              <input id="codeIn" class="onInput code" type="text" maxlength="4" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="ABCD">
+              <button id="codeBtn" type="button" class="bigBtn">Join</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="onRight">
+          <div class="roomsHead"><span class="lab">Open rooms</span><button id="roomsRefresh" type="button" class="chip">Refresh</button></div>
+          <ul id="roomList" class="roomList" aria-live="polite"></ul>
+        </div>
+      </div>
+      <p id="onMsg" class="needLine" aria-live="polite"></p>
+      <div class="footBtns"><button id="onlineBack" class="ghost" type="button">Home</button></div>
+    </div>
+  </section>
+
+  <section id="lobbyScreen" class="screen" hidden>
+    <div class="sheet setup lobby">
+      <p class="maker" id="lobbyKicker">Room</p>
+      <h2>Room <span id="lobbyCode" class="bigCode">----</span></h2>
+      <div class="row"><button id="copyInvite" type="button" class="chip">Copy invite link</button><span id="lobbyOpen" class="small"></span></div>
+      <span class="lab">At the table <b id="lobbyCount"></b></span>
+      <ul id="lobbyPlayers" class="lobbyPlayers"></ul>
+      <span class="lab">Sports</span>
+      <div id="lobbySports" class="row seg" role="group" aria-label="Sports">
+        <button type="button" class="chip" data-preset="all">Everything</button>
+        <button type="button" class="chip" data-preset="big">Football, NBA, NFL</button>
+        <button type="button" class="chip" data-preset="niche">Niche only</button>
+      </div>
+      <p id="lobbyLine" class="needLine" aria-live="polite"></p>
+      <div class="footBtns">
+        <button id="leaveBtn" class="ghost" type="button">Leave</button>
+        <button id="startBtn" class="big" type="button">Kick off</button>
       </div>
     </div>
   </section>
@@ -150,30 +228,30 @@
   </section>
 </div>
 
-<script src="data/categories.js?v=26"></script>
-<script src="data/categories2.js?v=26"></script>
-<script src="data/categories3.js?v=26"></script>
-<script src="data/categories4.js?v=26"></script>
-<script src="data/categories5.js?v=26"></script>
-<script src="data/categories6.js?v=26"></script>
-<script src="data/categories7.js?v=26"></script>
-<script src="data/categories8.js?v=26"></script>
-<script src="data/categories9.js?v=26"></script>
-<script src="data/categories10.js?v=26"></script>
-<script src="data/daily-played.js?v=26"></script>
-<script src="data/characters.js?v=26"></script>
-<script src="js/logic/matcher.js?v=26"></script>
-<script src="js/logic/schedule.js?v=26"></script>
-<script src="js/logic/minigames.js?v=26"></script>
-<script src="js/logic/ai.js?v=26"></script>
-<script src="js/logic/engine.js?v=26"></script>
-<script src="js/logic/room.js?v=26"></script>
-<script src="js/view/store.js?v=26"></script>
-<script src="js/view/audio.js?v=26"></script>
-<script src="js/view/themes.js?v=26"></script>
-<script src="js/view/figures.js?v=26"></script>
-<script src="js/view/render.js?v=26"></script>
-<script src="js/view/swipe.js?v=26"></script>
-<script src="js/view/ui.js?v=26"></script>
+<script src="data/categories.js?v=28"></script>
+<script src="data/categories2.js?v=28"></script>
+<script src="data/categories3.js?v=28"></script>
+<script src="data/categories4.js?v=28"></script>
+<script src="data/categories5.js?v=28"></script>
+<script src="data/categories6.js?v=28"></script>
+<script src="data/categories7.js?v=28"></script>
+<script src="data/categories8.js?v=28"></script>
+<script src="data/categories9.js?v=28"></script>
+<script src="data/categories10.js?v=28"></script>
+<script src="data/daily-played.js?v=28"></script>
+<script src="data/characters.js?v=28"></script>
+<script src="js/logic/matcher.js?v=28"></script>
+<script src="js/logic/schedule.js?v=28"></script>
+<script src="js/logic/minigames.js?v=28"></script>
+<script src="js/logic/ai.js?v=28"></script>
+<script src="js/logic/engine.js?v=28"></script>
+<script src="js/logic/room.js?v=28"></script>
+<script src="js/view/store.js?v=28"></script>
+<script src="js/view/audio.js?v=28"></script>
+<script src="js/view/themes.js?v=28"></script>
+<script src="js/view/figures.js?v=28"></script>
+<script src="js/view/render.js?v=28"></script>
+<script src="js/view/swipe.js?v=28"></script>
+<script src="js/view/ui.js?v=28"></script>
 </body>
 </html>
