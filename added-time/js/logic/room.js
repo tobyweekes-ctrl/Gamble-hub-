@@ -13,7 +13,7 @@
 
   const STEP = 1 / 30;
   const ACTIONS = {                       // action -> number of arguments after the seat
-    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, varVote: 1, useDummy: 0, setStatus: 1, chanceSwipe: 1, usePower: 1, choosePick: 1
+    submit: 1, chooseAmbiguous: 1, chooseNutmeg: 1, useVar: 0, varVote: 1, declineVar: 1, useDummy: 0, setStatus: 1, chanceSwipe: 1, usePower: 1, choosePick: 1
   };
   // Keys an event may carry to a player. Anything else stays on the server.
   const EV_KEYS = ['seat', 'from', 'to', 'nutmeg', 'dummy', 'sport', 'duration', 'card', 'red', 'exit', 'name', 'said', 'rare', 'viaVar',

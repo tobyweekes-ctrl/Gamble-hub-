@@ -38,6 +38,9 @@ Still to build: the phone screens for making and joining a table (the game scree
 
 Rules for tables of people: 10 seconds a turn (7 in Quick Feet), topped up on every pass; a wrong answer is a card
 (yellow, then red) and the ball moves on with the same topic, unless VAR is called and the rest of the table votes it in. The topic changes when the ball gets back to someone who got it wrong, after two wrong answers, or when the answers run out.
+After a wrong answer the player gets 5 seconds and two buttons: Call VAR (the others vote) or Fair enough (take the card
+now). On your own turn the answer box sweats and trembles in the last 3 seconds, since your own figure sits behind the
+keyboard. The sports picker starts with nothing picked: tap the sports you want.
 
 
 - **Seats.** A table has 2 to 10 seats. Each is a person (`human`) or a computer player (`bot`). A person can drop out

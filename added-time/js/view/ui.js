@@ -46,6 +46,7 @@
   // Pass the phone: other people on this device, each with their own link and their own private messages.
   let locals = {}, party = false;
   const isLocal = i => !!locals[i];
+  const dock = $('dock');
   const actor = () => st && isLocal(st.holder) ? st.holder : me;       // whose hands the phone is in
   const mineOf = i => (locals[i] && locals[i].st && locals[i].st.mine) || (st && st.mine) || {};
 
@@ -219,7 +220,7 @@
         scene.say(i, e.text, 'no', 1.8); scene.react(i, 'wrong'); audio.wrong();
         const reasonText = e.why === 'used' ? 'already had' : e.why === 'banned' ? 'banned this round' : (e.reason || 'not on the list');
         log(nameOf(i) + ': ' + e.text + ' \u2014 ' + reasonText, 'no');
-        if (isLocal(i)) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); if (i === me) varBtn.hidden = !e.canVar; }
+        if (isLocal(i)) { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); if (i === me) offerVar(i, e); }
         else if (Math.random() < 0.5) { const l = quip(i, 'wrong'); if (l) setTimeout(() => scene.say(i, l, 'line', 1.4), 900); }
         break;
       }
@@ -345,7 +346,7 @@
     const e = m.ev;
     if (e.type === 'ambiguous') showAmbiguous(e.text, e.options);
     else if (e.type === 'nutmeg') { audio.rare(); showNutmeg(e.options); }
-    else if (e.type === 'reject') varBtn.hidden = !e.canVar;
+    else if (e.type === 'reject') offerVar(seat, e);
     else if (e.type === 'dummyEarned') { log(nameOf(seat) + ' has earned a Dummy.', 'sys'); audio.ratchet(); }
     else if (e.type === 'hint') gotHint(e.hint);
     else if (e.type === 'pick') showPick(e.options);
@@ -523,6 +524,18 @@
     choices.appendChild(mkBtn('Yes', () => vote(true)));
     choices.appendChild(mkBtn('No', () => vote(false)));
     choices.dataset.kind = 'var'; choices.hidden = false;
+  }
+  /* After a wrong answer: call VAR, or take the card. Hidden again when the ball moves on. */
+  function offerVar(seat, e) {
+    varBtn.hidden = !e.canVar;
+    if (!e.canVar) return;
+    clearChoices();
+    choices.innerHTML = '<p>' + (party ? esc(nameOf(seat)) + ': ' : '') + '\u201c' + esc(e.text) + '\u201d not having it. Call VAR? The rest of the table votes.</p>';
+    const call = mkBtn('Call VAR', () => { clearChoices(); if (act('useVar').ok) { varBtn.hidden = true; input.value = ''; } });
+    call.classList.add('varCall');
+    choices.appendChild(call);
+    choices.appendChild(mkBtn('Fair enough', () => { clearChoices(); varBtn.hidden = true; act('declineVar'); }));
+    choices.dataset.kind = 'appeal'; choices.hidden = false;
   }
   function pickNutmeg(j) { clearChoices(); scene.highlight = null; act('chooseNutmeg', j); }
   function clearChoices() { choices.hidden = true; choices.innerHTML = ''; delete choices.dataset.kind; }
@@ -749,6 +762,7 @@
   function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
   function openSetup(asParty) {
     pick = loadPick();
+    pick.sports = [];   // every sport starts off; tap the ones you want
     if (asParty === true && pick.people < 2) { pick.people = 2; pick.seats = Math.max(pick.seats, 2); }
     if (asParty === false) pick.people = 1;
     $('boostBox').checked = !!pick.boost;
@@ -869,7 +883,7 @@
     const need = AT.engine.categoriesNeeded(pick.seats), have = picked();
     const enough = have >= need && pick.sports.length > 0;
     $('needLine').textContent = clash ? 'Two players are called ' + clash.trim() + '. Change one name.'
-      : !pick.sports.length ? 'Pick at least one sport.'
+      : !pick.sports.length ? 'Tap the sports you want to play.'
       : enough ? have + ' categories picked. ' + pick.seats + ' players need ' + need + '.'
       : 'Not enough: ' + pick.seats + ' players need ' + need + ' categories, these sports have ' + have + '. Add another.';
     $('needLine').classList.toggle('short', !enough || !!clash);
@@ -919,6 +933,9 @@
       shownT += (tension - shownT) * Math.min(1, dt * 6);       // the room sends tension in steps of 0.1; smooth it
       if (!st || (st.phase !== 'live' && st.phase !== 'ambiguous')) shownT = Math.min(shownT, tension);
       scene.frame(dt, shownT);
+      // your own figure is behind the keyboard, so on your turn the answer box sweats instead
+      const sweat = st && (st.phase === 'live' || st.phase === 'ambiguous') && isLocal(st.holder) ? shownT : 0;
+      dock.classList.toggle('sweat', sweat > 0.05); dock.style.setProperty('--sweat', sweat.toFixed(2));
       audio.crowd(shownT);
       // clockwork ticking that hurries as the end approaches (never a visible countdown)
       if (st && (st.phase === 'live' || st.phase === 'ambiguous')) {

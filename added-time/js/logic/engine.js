@@ -23,7 +23,7 @@
     nutmeg: 8,       // a person gets this long to pick a nutmeg victim, then it picks itself
     chance: 6,       // the second-chance swipe game: one shot within this long
     chanceShow: 4.6, // the shot, a slow-motion finish if it's close, and a short replay, watched by everyone
-    appeal: 2.5,     // after a wrong answer, this long to call VAR before the ball moves on
+    appeal: 5,       // after a wrong answer, this long to call VAR (or say fair enough) before the ball moves on
     varVote: 12,     // VAR: this long for everyone to vote, then missing votes don't count
     pick: 8          // power-up: this long to choose the next category (the clock is stopped), then the first is taken
   };
@@ -314,6 +314,13 @@
     }
 
     /* VAR: everyone else at the table votes. More yes than no, and the answer stands. */
+    /* "Fair enough": no VAR, take the card now. */
+    declineVar(seat) {
+      if (this.phase !== 'appeal' || !this.pending || this.pending.seat !== seat || !this.controlledByPerson(seat)) return false;
+      this.wrongOut(seat);
+      return true;
+    }
+
     useVar(seat) {
       const me = this.seats[seat];
       if (!me || me.varUsed || !me.lastRejected || this.phase !== 'appeal' || !this.pending || this.pending.seat !== seat || !this.controlledByPerson(seat)) return false;
