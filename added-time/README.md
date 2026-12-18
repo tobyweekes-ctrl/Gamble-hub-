@@ -34,6 +34,9 @@ page and runs every table itself, so no phone holds the answers or the clock: `c
 (up to 10), the host starts. Each phone only ever acts for the seat the server gave it. A dropped phone is marked away
 (the Sub covers) and gets its seat back with its token. The message list is at the top of `server.js`.
 `node tests/server.test.js` plays a whole game with three phones over real sockets, including a drop and rejoin.
+Home has two big buttons: Today's game and Online. Party (pass the phone) has moved under Online as "No signal? Pass
+one phone round", and Practice is now just you against the computer.
+
 Phone screens (Online on the home screen; they only work when the page is opened from this server):
 - **Quick play**: pick 1 v 1, 3 to 5 or 6 to 10 and you're seated at the next open listed table that size. It kicks off
   30 seconds after a second person sits down, or as soon as it's full.

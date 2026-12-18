@@ -743,10 +743,10 @@
   });
   $('playBtn').addEventListener('click', startDaily);
   $('practiceBtn').addEventListener('click', () => openSetup(false));
-  $('partyBtn').addEventListener('click', () => openSetup(true));
+  $('onlinePass').addEventListener('click', () => openSetup(true));
   $('againBtn').addEventListener('click', () => (endedOnline ? openOnlineScreen() : startPractice()));
   $('homeBtn').addEventListener('click', goHome);
-  $('setupBack').addEventListener('click', goHome);
+  $('setupBack').addEventListener('click', () => (setupFromOnline ? openOnlineScreen() : goHome()));
   $('howBtn').addEventListener('click', () => show('howScreen'));
   document.querySelectorAll('.closeBtn').forEach(b => b.addEventListener('click', () => { show('titleScreen'); }));
   function goHome() { show('titleScreen'); statsLine(); startHome(); }
@@ -821,11 +821,11 @@
     $('onName').value = store.get('onlineName', '') || $('onName').value;
     sizeChips(); openChips(); $('hostN').textContent = net.hostMax;
     renderRooms(null);
-    if (!onlineOk) { onMsgLine('Online play needs the Added Time server: this copy of the game isn\u2019t running on it. See the README to host it.', true); disableOnline(true); return; }
+    if (!onlineOk) { onMsgLine('Online play needs the Added Time server: this copy of the game isn\u2019t running on it. See the README to host it. You can still pass one phone round.', true); disableOnline(true); return; }
     onMsgLine('Connecting...');
     const ok = await netConnect();
     disableOnline(!ok);
-    onMsgLine(ok ? '' : 'Can\u2019t reach the game server. Online play only works when the game is opened from the Added Time server (see the README), and needs a signal.', !ok);
+    onMsgLine(ok ? '' : 'Can\u2019t reach the game server. Online play only works when the game is opened from the Added Time server (see the README), and needs a signal. You can still pass one phone round.', !ok);
     if (ok) { netSend({ t: 'list' }); listTimer(); }
   }
   let listIv = null;
@@ -909,13 +909,17 @@
     const looks = Array.isArray(p.looks) ? p.looks.slice(0, MAX_P).map(l => (l && typeof l === 'object' ? { hair: l.hair | 0, hat: l.hat | 0, kit: l.kit | 0, col: l.col | 0, skin: l.skin | 0 } : null)) : [];
     return { sports: sports.length ? sports : COUNTS.map(c => c.id), seats, people, names, looks, boost: !!p.boost };
   }
-  let pick = null;
+  let pick = null, setupFromOnline = false;
   function picked() { return COUNTS.filter(c => pick.sports.includes(c.id)).reduce((a, c) => a + c.count, 0); }
   function openSetup(asParty) {
     pick = loadPick();
     pick.sports = [];   // every sport starts off; tap the ones you want
     if (asParty === true && pick.people < 2) { pick.people = 2; pick.seats = Math.max(pick.seats, 2); }
     if (asParty === false) pick.people = 1;
+    // pass-the-phone now lives under Online; Practice is just you against the computer
+    setupFromOnline = asParty === true;
+    $('peopleRow').hidden = !setupFromOnline; $('passNote').hidden = !setupFromOnline;
+    $('setupBack').textContent = setupFromOnline ? 'Back' : 'Home';
     $('boostBox').checked = !!pick.boost;
     buildToybox(); refreshSetup(); show('setupScreen');
   }
