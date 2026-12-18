@@ -47,8 +47,11 @@ Phone screens (Online on the home screen; they only work when the page is opened
 Second-chance games, reworked:
 - **Darts**: the dart lands where you lift your finger, as drawn on the board. Only a very soft flick dips, and a
   bowed one drifts a little. Bright pub: wallpaper, bunting, neon, a crowd that jumps when it goes in.
-- **Snooker**: seen from above. You're snookered (a colour sits in the way), so it's a cushion shot. Drag to aim
-  (an aim line shows to the first cushion and a little after), let go to lock it, then tap as the power meter swings.
+- **Snooker**: seen from above, on a short table that fits the screen. You're snookered (a colour sits in the way),
+  so it's a cushion shot. Drag to aim: the line shows the white off the cushion (at the angle it really comes off)
+  to the next ball, a ghost ball where it meets the red, and the red's path from there. Let go to lock the aim, then
+  tap as the power meter swings. Line the red's path up with the glowing pocket at medium power and it goes in about
+  9 times in 10.
   Hit the colour first: foul. 10 seconds for this one.
 - Confetti on every hit; the penalty has floodlights and a night sky.
 

@@ -492,24 +492,24 @@
     const potted = res && res.hit && v.impacted;
     // the arena: a deep blue hall, a crowd up top, a hot light over the table
     const hall = c.createLinearGradient(0, 0, 0, PH); hall.addColorStop(0, '#10183a'); hall.addColorStop(1, '#1d1240'); c.fillStyle = hall; c.fillRect(0, 0, PW, PH);
-    crowdBand(c, 0, 150, 23, potted ? 1 : 0, v.clock);
-    const bottom = PH - 150;
-    // rail and cloth (only the baulk half shows; the rest runs off under the power meter)
-    const a0 = tp(-70, -70), a1 = tp(K.W + 70, 0);
-    c.fillStyle = '#6b2f17'; roundRect(c, a0[0], a0[1], a1[0] - a0[0], bottom - a0[1] + 60, 22); c.fill();
+    crowdBand(c, 0, 128, 23, potted ? 1 : 0, v.clock);
+    // the whole (short) table: rail, cushions, cloth
+    const a0 = tp(-62, -62), a1 = tp(K.W + 62, K.L + 62), cl0 = tp(0, 0), cl1 = tp(K.W, K.L), bottom = a1[1];
+    c.fillStyle = '#6b2f17'; roundRect(c, a0[0], a0[1], a1[0] - a0[0], a1[1] - a0[1], 22); c.fill();
     c.strokeStyle = '#3a1608'; c.lineWidth = 5; c.stroke();
-    const rg = c.createLinearGradient(0, a0[1], 0, a0[1] + 40); rg.addColorStop(0, 'rgba(255,200,150,.35)'); rg.addColorStop(1, 'rgba(255,200,150,0)'); c.fillStyle = rg; c.fillRect(a0[0] + 10, a0[1] + 4, a1[0] - a0[0] - 20, 20);
-    const cl0 = tp(0, 0), cl1 = tp(K.W, 0);
-    const cloth = c.createRadialGradient(500, 560, 60, 500, 600, 720); cloth.addColorStop(0, '#2fc463'); cloth.addColorStop(1, '#147a3a');
-    c.fillStyle = cloth; c.fillRect(cl0[0], cl0[1], cl1[0] - cl0[0], bottom + 60 - cl0[1]);
-    c.strokeStyle = '#0f5a2a'; c.lineWidth = 8; c.strokeRect(cl0[0] - 4, cl0[1] - 4, cl1[0] - cl0[0] + 8, bottom + 70 - cl0[1]);
-    // baulk line and the D
-    const bl = tp(0, 737)[1];
-    c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 3; c.beginPath(); c.moveTo(cl0[0], bl); c.lineTo(cl1[0], bl); c.stroke();
-    const dC = tp(889, 737); c.beginPath(); c.arc(dC[0], dC[1], 292 * S, Math.PI, 0, true); c.stroke();
+    const rg = c.createLinearGradient(0, a0[1], 0, a0[1] + 30); rg.addColorStop(0, 'rgba(255,200,150,.35)'); rg.addColorStop(1, 'rgba(255,200,150,0)'); c.fillStyle = rg; c.fillRect(a0[0] + 10, a0[1] + 4, a1[0] - a0[0] - 20, 18);
+    c.fillStyle = '#0f6a30'; c.fillRect(cl0[0] - 12, cl0[1] - 12, cl1[0] - cl0[0] + 24, cl1[1] - cl0[1] + 24);
+    const cloth = c.createRadialGradient(500, (cl0[1] + cl1[1]) / 2, 60, 500, (cl0[1] + cl1[1]) / 2, 680); cloth.addColorStop(0, '#34cc69'); cloth.addColorStop(1, '#16803d');
+    c.fillStyle = cloth; c.fillRect(cl0[0], cl0[1], cl1[0] - cl0[0], cl1[1] - cl0[1]);
+    // diamonds on the rail, a line and a spot, for the look of it
+    c.fillStyle = '#f3e6c4';
+    for (let k = 1; k < 4; k++) { const x = a0[0] + (a1[0] - a0[0]) * k / 4; c.beginPath(); c.arc(x, a0[1] + 15, 4, 0, 7); c.fill(); c.beginPath(); c.arc(x, a1[1] - 15, 4, 0, 7); c.fill(); }
+    for (let k = 1; k < 8; k++) { if (k === 4) continue; const y = a0[1] + (a1[1] - a0[1]) * k / 8; c.beginPath(); c.arc(a0[0] + 15, y, 4, 0, 7); c.fill(); c.beginPath(); c.arc(a1[0] - 15, y, 4, 0, 7); c.fill(); }
+    const bl = tp(0, K.L * 0.78)[1];
+    c.strokeStyle = 'rgba(255,255,255,.45)'; c.lineWidth = 3; c.beginPath(); c.moveTo(cl0[0], bl); c.lineTo(cl1[0], bl); c.stroke();
     // pockets, with brass plates; the one to use glows
     MG.POCKETS.forEach((p, i) => {
-      const q = tp(p.x, p.y); if (q[1] > bottom + 40) return;
+      const q = tp(p.x, p.y);
       if (i === par.pocket) { const g = 0.45 + 0.4 * Math.sin(v.clock * 5); c.fillStyle = 'rgba(255,216,106,' + g + ')'; c.beginPath(); c.arc(q[0], q[1], 62, 0, 7); c.fill(); }
       c.fillStyle = '#c9a14a'; c.beginPath(); c.arc(q[0], q[1], 36, 0, 7); c.fill();
       c.fillStyle = '#050403'; c.beginPath(); c.arc(q[0], q[1], 27, 0, 7); c.fill();
@@ -527,11 +527,13 @@
       const g = MG.snkGuide(par, v.aim[0], v.aim[1]);
       c.save(); c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 4; c.setLineDash([10, 12]); c.lineCap = 'round';
       c.beginPath(); g.pts.forEach((p, k) => { const q = tp(p[0], p[1]); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); }); c.stroke(); c.setLineDash([]);
+      if (g.bounce) { const q = tp(g.pts[1][0], g.pts[1][1]); c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.arc(q[0], q[1], 7, 0, 7); c.fill(); }
+      if (g.red) { const q0 = tp(g.red[0][0], g.red[0][1]), q1 = tp(g.red[1][0], g.red[1][1]); c.strokeStyle = 'rgba(255,120,110,.95)'; c.lineWidth = 4; c.setLineDash([6, 9]); c.beginPath(); c.moveTo(q0[0], q0[1]); c.lineTo(q1[0], q1[1]); c.stroke(); c.setLineDash([]); }
       if (g.ghost) { const q = tp(g.ghost[0], g.ghost[1]); c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1], K.R * S * 1.25, 0, 7); c.stroke(); }
       c.restore();
     }
     const R = K.R * S * 1.25;
-    const ball = (p, col) => { const q = tp(p[0], p[1]); if (q[1] > bottom + 50) return; c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(q[0] + 4, q[1] + 6, R, R * 0.8, 0, 0, 7); c.fill(); ball3d(c, q[0], q[1], R, col, null); };
+    const ball = (p, col) => { const q = tp(p[0], p[1]); c.fillStyle = 'rgba(0,0,0,.35)'; c.beginPath(); c.ellipse(q[0] + 4, q[1] + 6, R, R * 0.8, 0, 0, 7); c.fill(); ball3d(c, q[0], q[1], R, col, null); };
     if (blk && !ins[2]) ball(blk, BALLCOL[par.col] || '#2a64c8');
     if (!ins[1]) ball(red, '#d42a1e');
     if (!ins[0]) ball(cue, '#f7f3e6');
@@ -548,7 +550,7 @@
       c.fillStyle = '#4aa3ff'; c.fillRect(gap - 2, -5, 6, 10);
       c.restore();
     }
-    drawMeter(v, c, bottom);
+    drawMeter(v, c, bottom - 6);
   }
   function drawMeter(v, c, top) {
     // the power meter and what to do next
@@ -559,7 +561,7 @@
     c.strokeStyle = CREAM; c.lineWidth = 4; roundRect(c, x0, y - 18, x1 - x0, 36, 18); c.stroke();
     if (live) { const px = x0 + (x1 - x0) * v.power(); c.fillStyle = '#fff'; c.strokeStyle = INK; c.lineWidth = 4; c.beginPath(); c.moveTo(px, y - 30); c.lineTo(px - 16, y - 52); c.lineTo(px + 16, y - 52); c.closePath(); c.fill(); c.stroke(); c.fillRect(px - 4, y - 24, 8, 48); }
     let msg = '';
-    if (!v.res && v.mode === 'aim') msg = !v.mine ? '' : !v.aim ? 'Drag to aim. Off a cushion: the colour\u2019s in the way.' : v.locked ? 'Tap to strike. Drag again to re-aim.' : 'Let go to lock the aim.';
+    if (!v.res && v.mode === 'aim') msg = !v.mine ? '' : !v.aim ? 'Drag to aim. The colour\u2019s in the way: go off a cushion.' : v.locked ? 'Tap to strike. Drag again to re-aim.' : 'Let go to lock the aim.';
     if (msg) { c.fillStyle = CREAM; c.font = '600 31px "Archivo Narrow", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(msg, PW / 2, y + 46); }
   }
 

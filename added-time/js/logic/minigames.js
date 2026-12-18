@@ -269,7 +269,8 @@
 
   /* ---------------- snooker ---------------- */
   // Millimetres, table seen from above: x across (0..1778), y along (0..3569), the baulk end at y = 0.
-  const SNK = { W: 1778, L: 3569, R: 26.25, pocketR: 50, jawR: 9, mouthC: 52, mouthM: 54 };
+  // a short table that fits the screen whole, so you see every bounce; pockets a little generous
+  const SNK = { W: 1778, L: 1986, R: 26.25, pocketR: 50, jawR: 9, mouthC: 62, mouthM: 62 };
   const POCKETS = [
     { x: 0, y: 0, corner: true }, { x: SNK.W, y: 0, corner: true },
     { x: 0, y: SNK.L / 2, corner: false }, { x: SNK.W, y: SNK.L / 2, corner: false },
@@ -288,7 +289,7 @@
   }
   function nearPocket(x, y) {
     for (const p of POCKETS) {
-      if (p.corner) { if (Math.abs(x - p.x) < 90 && Math.abs(y - p.y) < 90 && Math.abs(x - p.x) + Math.abs(y - p.y) < 120) return p; }
+      if (p.corner) { if (Math.abs(x - p.x) < 100 && Math.abs(y - p.y) < 100 && Math.abs(x - p.x) + Math.abs(y - p.y) < 135) return p; }
       else if (Math.abs(x - p.x) < 40 && Math.abs(y - p.y) < SNK.mouthM + 10) return p;
     }
     return null;
@@ -296,7 +297,7 @@
   function potted(x, y) {
     for (const p of POCKETS) {
       const dx = x - p.x, dy = y - p.y;
-      if (p.corner ? dx * dx + dy * dy < 54 * 54 : (dx * dx < 26 * 26 && dy * dy < 50 * 50)) return p;
+      if (p.corner ? dx * dx + dy * dy < 64 * 64 : (dx * dx < 30 * 30 && dy * dy < 60 * 60)) return p;
     }
     return null;
   }
@@ -305,18 +306,18 @@
      the red and put it in the marked pocket. Hit the colour first and it's a foul.
      Seen from above, the baulk half of the table. You line it up, then pick the power.
      The shot travels as two points: [500 + 1000*dx, 700 + 1000*dy, 0] the aim, [1000*power, 0, 1] the power. */
-  const SNKPAD = { x0: 55.5, y0: 190, s: 0.5 };                // table mm -> pad units (top-down view)
+  const SNKPAD = { x0: 55.5, y0: 172, s: 0.5 };                // table mm -> pad units (top-down view)
   const toPad = (x, y) => [SNKPAD.x0 + x * SNKPAD.s, SNKPAD.y0 + y * SNKPAD.s];
   const fromPad = (px, py) => [(px - SNKPAD.x0) / SNKPAD.s, (py - SNKPAD.y0) / SNKPAD.s];
   const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
   function snkSetup(r) {
-    const R = SNK.R, H = SNK.L / 2;
+    const R = SNK.R, H = SNK.L;
     for (let tries = 0; tries < 400; tries++) {
-      const pi = Math.floor(r() * 4), P = POCKETS[pi];       // corners at the top, middles at the bottom of the view
+      const pi = Math.floor(r() * 6), P = POCKETS[pi];
       // the red: 180 to 480 mm out from the pocket, on a line the pocket will take
       const dist = 180 + r() * 300;
       let ux, uy;
-      if (P.corner) { const a = 0.25 + r() * 0.5; ux = P.x === 0 ? a : -a; uy = 1 - Math.abs(ux) * 0.6; }
+      if (P.corner) { const a = 0.25 + r() * 0.5; ux = P.x === 0 ? a : -a; uy = (P.y === 0 ? 1 : -1) * (1 - Math.abs(ux) * 0.6); }
       else { ux = P.x === 0 ? 1 : -1; uy = (r() - 0.5) * 0.9; }
       let ul = Math.sqrt(ux * ux + uy * uy); ux /= ul; uy /= ul;
       const ox = P.x + ux * dist, oy = P.y + uy * dist;
@@ -324,30 +325,26 @@
       // the white: well away, somewhere in the half
       const cx = 140 + r() * (SNK.W - 280), cy = 160 + r() * (H - 320);
       const dx = ox - cx, dy = oy - cy, dd = Math.sqrt(dx * dx + dy * dy);
-      if (dd < 650) continue;
+      if (dd < 600) continue;
       // the colour: on the straight line from the white to the red, a little off dead centre
       const f = 0.4 + r() * 0.25, off = (r() - 0.5) * 18;
       const bx = cx + dx * f - dy / dd * off, by = cy + dy * f + dx / dd * off;
       const par = { kind: 'snooker', cue: [Math.round(cx), Math.round(cy)], obj: [Math.round(ox), Math.round(oy)], block: [Math.round(bx), Math.round(by)], col: COLOURS[Math.floor(r() * 6)], pocket: pi };
       // fair but not easy: a few lines pot it at a sensible weight, and the straight line doesn't
       let ways = 0;
-      for (const a of snkCandidates(par)) if (snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.62), true).hit && ++ways > 30) break;
-      if (ways >= 3 && ways <= 30) return par;
+      for (const a of snkCandidates(par)) if (snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.55), true).hit && ++ways >= 5) break;
+      if (ways >= 5) return par;
     }
-    return { kind: 'snooker', cue: [900, 1200], obj: [300, 260], block: [640, 820], col: 'blue', pocket: 0 };
+    return { kind: 'snooker', cue: [900, 1500], obj: [300, 260], block: [640, 900], col: 'blue', pocket: 0 };
   }
   /* Aims worth trying: off a cushion (with the cushion's 0.75 bounce) to somewhere near the red. Cheap geometry first. */
   function snkCandidates(par) {
-    const out = [], R = SNK.R;
+    const out = [];
     for (let k = 0; k < 1440; k++) {
-      const a = k / 1440 * 6.2831853, fx = Math.cos(a), fy = Math.sin(a), g = snkGuide(par, fx, fy);
-      if (g.ghost) continue;
-      const w = g.pts[1];
-      let rx = fx, ry = fy;
-      if (w[0] <= R + 0.5 || w[0] >= SNK.W - R - 0.5) rx = -fx * 0.75; else ry = -fy * 0.75;
-      const rl = Math.sqrt(rx * rx + ry * ry); rx /= rl; ry /= rl;
-      const ox = par.obj[0] - w[0], oy = par.obj[1] - w[1], along = ox * rx + oy * ry;
-      if (along > 0 && Math.abs(ox * ry - oy * rx) < 2 * R + 40) out.push(a);
+      const a = k / 1440 * 6.2831853, g = snkGuide(par, Math.cos(a), Math.sin(a));
+      if (!g.bounce || !g.ghost) continue;
+      const dx = g.ghost[0] - par.obj[0], dy = g.ghost[1] - par.obj[1];
+      if (dx * dx + dy * dy < 4 * SNK.R * SNK.R + 400) out.push(a);           // the bounce line meets the red
     }
     return out;
   }
@@ -359,25 +356,42 @@
     fx /= fd; fy /= fd;
     const power = Math.max(0, Math.min(1, pts[1][0] / 1000));
     if (power < 0.03) return null;
-    return { fx, fy, power, speed: 450 + power * 3300 };     // mm/s
+    return { fx, fy, power, speed: 600 + power * 3600 };     // mm/s
   }
   /* What the aim line shows while lining up: from the white to the first cushion or ball, and a short way after. */
-  function snkGuide(par, fx, fy) {
-    const R = SNK.R, balls = [par.obj, par.block];
-    let best = 1e9, hitBall = null;
-    for (const b of balls) {
-      const ox = b[0] - par.cue[0], oy = b[1] - par.cue[1], along = ox * fx + oy * fy, perp = Math.abs(ox * fy - oy * fx);
-      if (along > 0 && perp < 2 * R) { const d = along - Math.sqrt(4 * R * R - perp * perp); if (d < best) { best = d; hitBall = b; } }
+  function snkRay(par, x, y, fx, fy) {
+    const R = SNK.R;
+    let best = 1e9, ghost = null, ball = null;
+    for (const b of [par.obj, par.block]) {
+      if (!b) continue;
+      const ox = b[0] - x, oy = b[1] - y, along = ox * fx + oy * fy, perp = Math.abs(ox * fy - oy * fx);
+      if (along > 0 && perp < 2 * R) { const d = along - Math.sqrt(4 * R * R - perp * perp); if (d > 1 && d < best) { best = d; ghost = [x + fx * d, y + fy * d]; ball = b; } }
     }
-    let wall = 1e9, nx = 0, ny = 0;
-    if (fx > 0) { const d = (SNK.W - R - par.cue[0]) / fx; if (d < wall) { wall = d; nx = -1; ny = 0; } }
-    if (fx < 0) { const d = (R - par.cue[0]) / fx; if (d < wall) { wall = d; nx = 1; ny = 0; } }
-    if (fy > 0) { const d = (SNK.L - R - par.cue[1]) / fy; if (d < wall) { wall = d; nx = 0; ny = -1; } }
-    if (fy < 0) { const d = (R - par.cue[1]) / fy; if (d < wall) { wall = d; nx = 0; ny = 1; } }
-    if (best < wall) return { pts: [par.cue, [par.cue[0] + fx * best, par.cue[1] + fy * best]], ghost: [par.cue[0] + fx * best, par.cue[1] + fy * best] };
-    const a = [par.cue[0] + fx * wall, par.cue[1] + fy * wall];
-    const rx = nx ? -fx : fx, ry = ny ? -fy : fy, stub = Math.min(260, wall * 0.3);
-    return { pts: [par.cue, a, [a[0] + rx * stub, a[1] + ry * stub]], ghost: null };
+    let wall = 1e9, side = 0;
+    if (fx > 1e-9) { const d = (SNK.W - R - x) / fx; if (d < wall) { wall = d; side = 1; } }
+    if (fx < -1e-9) { const d = (R - x) / fx; if (d < wall) { wall = d; side = 1; } }
+    if (fy > 1e-9) { const d = (SNK.L - R - y) / fy; if (d < wall) { wall = d; side = 2; } }
+    if (fy < -1e-9) { const d = (R - y) / fy; if (d < wall) { wall = d; side = 2; } }
+    if (best < wall) return { end: ghost, ghost, ball };
+    const end = [x + fx * wall, y + fy * wall];
+    return { end, side, pocket: !!nearPocket(end[0] + (side === 1 ? (fx > 0 ? R : -R) : 0), end[1] + (side === 2 ? (fy > 0 ? R : -R) : 0)) };
+  }
+  function snkGuide(par, fx, fy) {
+    // the white's path: to the first ball, or off one cushion (as it really comes off: the cushion keeps
+    // 0.75 of the pace across it) and on to the next thing it meets
+    // and when it reaches the red, which way the red goes (along the line of centres)
+    const redGoes = h => {
+      if (!h.ghost || h.ball !== par.obj) return null;
+      let ux = par.obj[0] - h.ghost[0], uy = par.obj[1] - h.ghost[1]; const ul = Math.sqrt(ux * ux + uy * uy) || 1; ux /= ul; uy /= ul;
+      return [par.obj, [par.obj[0] + ux * 520, par.obj[1] + uy * 520]];
+    };
+    const a = snkRay(par, par.cue[0], par.cue[1], fx, fy);
+    if (a.ghost) return { pts: [par.cue, a.end], ghost: a.ghost, bounce: false, red: redGoes(a) };
+    if (a.pocket) return { pts: [par.cue, a.end], ghost: null, bounce: false, red: null, pocket: true };
+    let rx = a.side === 1 ? -fx * 0.75 : fx, ry = a.side === 2 ? -fy * 0.75 : fy;
+    const rl = Math.sqrt(rx * rx + ry * ry); rx /= rl; ry /= rl;
+    const b = snkRay(par, a.end[0], a.end[1], rx, ry);
+    return { pts: [par.cue, a.end, b.end], ghost: b.ghost || null, bounce: true, red: redGoes(b) };
   }
   function snkSimulate(par, pts, quick) {
     const sh = snkShot(par, pts);
@@ -393,7 +407,7 @@
       for (const b of balls) {
         if (b.in) continue;
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-        if (sp > 0) { const ns = Math.max(0, sp - 240 * dt); b.vx *= ns / sp; b.vy *= ns / sp; }
+        if (sp > 0) { const ns = Math.max(0, sp - 520 * dt); b.vx *= ns / sp; b.vy *= ns / sp; }
         b.x += b.vx * dt; b.y += b.vy * dt;
         for (const j of JAWS) {
           const jx = b.x - j.x, jy = b.y - j.y, jd = Math.sqrt(jx * jx + jy * jy), m = R + SNK.jawR;
@@ -434,7 +448,7 @@
     const left = Math.sqrt((B.x - P.x) * (B.x - P.x) + (B.y - P.y) * (B.y - P.y));
     let outcome, why, close = false, hit = false;
     if (first === 'colour') { outcome = 'foul'; why = 'Hit the ' + (par.col || 'colour') + ' first. Foul.'; close = !!B.in; }
-    else if (!first) { outcome = 'missed'; why = cushionsFirst ? 'Off the cushion... and missed the red.' : 'Missed the red altogether.'; }
+    else if (!first) { outcome = 'missed'; why = sh.power < 0.45 && !A.in ? 'Not enough on it. It stopped short.' : cushionsFirst ? 'Off the cushion... and missed the red.' : 'Missed the red altogether.'; }
     else if (B.in === P && !A.in) { hit = true; outcome = rattle ? 'rattlein' : 'potted'; why = rattle ? 'Rattled... and in!' : cushionsFirst ? 'Off the cushion and in. Lovely.' : 'Potted.'; close = rattle > 0; }
     else if (B.in && A.in) { outcome = 'inoff'; why = 'Potted, but the white went in too.'; close = true; }
     else if (B.in) { outcome = 'wrongpocket'; why = 'In, but the wrong pocket.'; close = true; }
@@ -479,9 +493,9 @@
       return pts;
     }
     // snooker: find the lines that pot it, take one, and miss it by a bit
-    const hits = snkCandidates(par).filter(a => snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.62), true).hit);
+    const hits = snkCandidates(par).filter(a => snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.55), true).hit);
     const a = (hits.length ? hits[Math.floor(r() * hits.length)] : r() * 6.28) + g() * (0.006 - 0.0042 * sk);
-    return snkPts(Math.cos(a), Math.sin(a), Math.max(0.2, Math.min(1, 0.62 + g() * (0.2 - 0.12 * sk))));
+    return snkPts(Math.cos(a), Math.sin(a), Math.max(0.15, Math.min(1, 0.55 + g() * (0.22 - 0.12 * sk))));
   }
 
   const api = { PAD_W, PAD_H, LIMIT, LIMITS, KINDS, SNKPAD, toPad, fromPad, snkPts, snkGuide, boardFromPad, PEN, DART, SNK, POCKETS, JAWS, RINGS, NUMBERS, EDGE, setup, simulate, botSwipe, cleanSwipe, readSwipe,

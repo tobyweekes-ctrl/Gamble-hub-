@@ -1126,7 +1126,7 @@
 
   // Test hook (harmless in play). `room` is the host side, for automated checks only; the screen never uses it.
   root.__AT = {
-    get state() { return st; }, get scene() { return scene; }, get room() { return host.room; }, get me() { return me; },
+    get state() { return st; }, get scene() { return scene; }, get room() { return host.room; }, get me() { return me; }, get swipe() { return sv; },
     startDaily, startPractice, openSetup, act, openTable
   };
 })(window);
