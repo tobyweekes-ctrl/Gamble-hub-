@@ -443,7 +443,7 @@
     $('chanceHead').textContent = 'Second chance';
     tryScore();
     const par = AT.minigames.setup(k, AT.schedule.rng((Math.random() * 4294967296) >>> 0));
-    swipeView().start(par, { mine: true, limit: AT.minigames.LIMIT, t: -0.3 });
+    swipeView().start(par, { mine: true, limit: AT.minigames.LIMITS[par.kind] || AT.minigames.LIMIT, t: -0.3 });
   }
   function tryScore(extra) {
     const k = tryRun.kind, g = tryRun.goes[k];

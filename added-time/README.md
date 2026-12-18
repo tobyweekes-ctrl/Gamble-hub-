@@ -44,6 +44,14 @@ Phone screens (Online on the home screen; they only work when the page is opened
 - During your second chance, every other phone shows the same set-up and countdown, then plays back your exact shot.
   VAR votes come up on each voter's own phone.
 
+Second-chance games, reworked:
+- **Darts**: the dart lands where you lift your finger, as drawn on the board. Only a very soft flick dips, and a
+  bowed one drifts a little. Bright pub: wallpaper, bunting, neon, a crowd that jumps when it goes in.
+- **Snooker**: seen from above. You're snookered (a colour sits in the way), so it's a cushion shot. Drag to aim
+  (an aim line shows to the first cushion and a little after), let go to lock it, then tap as the power meter swings.
+  Hit the colour first: foul. 10 seconds for this one.
+- Confetti on every hit; the penalty has floodlights and a night sky.
+
 Hosting: any Node 18+ host that keeps a process running and allows WebSockets (Render, Railway, Fly.io, a VPS):
 `cd server && npm install && npm start`, with PORT set by the host.
 

@@ -516,10 +516,11 @@
         s.chance = false; s.chanceUsed = true;
         const sp = this.round.cat.sport;
         const kind = sp === 'darts' ? 'darts' : sp === 'football' ? 'penalty' : sp === 'snooker' ? 'snooker' : CHANCE_GAMES[Math.floor(this.r() * 3)];
-        const c = { seat: i, kind, par: MG.setup(kind, this.r), limit: T.chance, t: -T.whistle, botAt: null };
+        const lim = (MG.LIMITS && MG.LIMITS[kind]) || T.chance;
+        const c = { seat: i, kind, par: MG.setup(kind, this.r), limit: lim, t: -T.whistle, botAt: null };
         if (!this.controlledByPerson(i)) c.botAt = 1.2 + this.r() * 2.5;   // the Sub (or a computer player) has a go
         this.chanceGame = c;
-        this.phase = 'chance'; this.wait = T.whistle + T.chance;
+        this.phase = 'chance'; this.wait = T.whistle + lim;
         this.emit('whistle', { seat: i, card: 'red', red: true, exit: null, chance: true });
         this.emit('chance', { seat: i, kind, par: c.par, limit: c.limit, lead: T.whistle });
         return;

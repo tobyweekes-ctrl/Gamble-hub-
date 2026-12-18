@@ -8,6 +8,7 @@
 (function (root) {
   const PAD_W = 1000, PAD_H = 1333;
   const LIMIT = 6;                 // seconds to take the shot
+  const LIMITS = { penalty: 6, darts: 6, snooker: 10 };   // snooker: line it up, then the power
 
   /* ---------------- swipe helpers ---------------- */
   function cleanSwipe(pts) {
@@ -218,26 +219,29 @@
     if (tg.type === 'bullring') return sc.d <= tg.r;   // bull, outer bull, and a little of the board round them
     return false;
   }
-  function dartShot(sw, par) {
+  /* Where a dart goes: where you let go of the flick, on the board as drawn. A flick that's too soft drops,
+     one that's flung far too hard flies a little high, and a bowed flick drifts sideways. That's all,
+     so the aim is in your hands, not in guessing a speed. */
+  function boardFromPad(px, py) {
+    const c = dartProject(0, DART.boardY, DART.dist);
+    return [(px - c[0]) / c[2], (c[1] - py) / c[2]];          // mm right, mm up from the bull
+  }
+  function dartShot(sw, par, pts) {
     const up = -sw.dy;
-    if (up < 30 || sw.len < 50) return null;
-    const p = Math.max(0.1, Math.min(1.8, sw.speed * up / sw.len / 3.2));
-    const slope = Math.max(-1.5, Math.min(1.5, sw.dx / up));
-    const vz = 6200 + 5200 * p;                 // mm/s: soft drops, hard flies flat and high
-    const t = DART.dist / vz;
-    // power decides the height it lands: soft drops into the bottom of the board, hard flies high
-    const land = -290 + 660 * (p - 0.4) / 0.9;
-    const vy = (DART.boardY + land - DART.throwY + 4900 * t * t) / t;
-    // the swipe direction points at a spot on the board, as drawn
-    const startS = dartProject(0, DART.throwY, 0), boardS = dartProject(0, DART.boardY, DART.dist);
-    const sx = slope * (startS[1] - boardS[1]) / boardS[2];
-    const bow = Math.max(-0.4, Math.min(0.4, sw.bow));
-    const vx = sx / t + bow * 900;
-    return { vx, vy, vz, p, t };
+    if (up < 40 || sw.len < 60) return null;
+    const p = Math.max(0.1, Math.min(2.2, sw.speed * up / sw.len / 2.4));
+    const end = pts[pts.length - 1], aim = boardFromPad(end[0], end[1]);
+    let lx = aim[0], ly = aim[1];
+    if (p < 0.4) ly -= (0.4 - p) * 900;                         // soft: it dips
+    if (p > 2.0) ly += (p - 2.0) * 250;                         // properly flung: it rises a touch
+    lx += Math.max(-0.4, Math.min(0.4, sw.bow)) * 90 + (par.sway || 0) * 600 * (p - 0.9);
+    const vz = 6800 + 2600 * Math.min(1.5, p), t = DART.dist / vz;
+    const vy = (DART.boardY + ly - DART.throwY + 4900 * t * t) / t;
+    return { vx: lx / t, vy, vz, p, t };
   }
   function dartSimulate(par, pts) {
     const sw = pts ? readSwipe(pts) : null;
-    const sh = sw && dartShot(sw, par);
+    const sh = sw && dartShot(sw, par, pts);
     if (!sh) return { kind: 'darts', hit: false, outcome: 'drop', close: false, frames: [[0, DART.throwY, 0]], land: null, why: 'Dropped it.' };
     let x = 0, y = DART.throwY, z = 0, vy = sh.vy, t = 0;
     const dt = 1 / 480, frames = [];
@@ -252,7 +256,7 @@
     const hit = z >= DART.dist && inTarget(par.target, sc);
     // how near: distance to the target's edge (rough), for slow motion
     let close = false, why;
-    if (sc.ring === 'off') { why = by < -170 ? (sh.p < 0.55 ? 'Too soft. It dropped.' : 'Low.') : by > 170 ? (sh.p > 1.15 ? 'Too hard. Over the top.' : 'High.') : 'Off the board.'; close = sc.d < 200; }
+    if (sc.ring === 'off') { why = by < -170 ? (sh.p < 0.4 ? 'Too soft. It dropped.' : 'Low.') : by > 170 ? (sh.p > 2.1 ? 'Too hard. Over the top.' : 'High.') : 'Off the board.'; close = sc.d < 200; }
     else if (hit) { why = sc.ring === 'treble' ? 'Treble! In.' : sc.ring === 'double' ? 'Double! In.' : sc.ring === 'bull' ? 'Bull!' : 'In the bed.'; }
     else why = sc.n === 25 ? 'Bull, wrong target.' : 'Hit the ' + sc.n + '.';
     if (par.target.type === 'bed' && sc.ring !== 'off') {
@@ -292,120 +296,152 @@
   function potted(x, y) {
     for (const p of POCKETS) {
       const dx = x - p.x, dy = y - p.y;
-      if (p.corner ? dx * dx + dy * dy < 46 * 46 : (dx * dx < 22 * 22 && dy * dy < 46 * 46)) return p;
+      if (p.corner ? dx * dx + dy * dy < 54 * 54 : (dx * dx < 26 * 26 && dy * dy < 50 * 50)) return p;
     }
     return null;
   }
 
+  /* The shot: you're snookered. A colour sits in the way, so the white has to come off a cushion to reach
+     the red and put it in the marked pocket. Hit the colour first and it's a foul.
+     Seen from above, the baulk half of the table. You line it up, then pick the power.
+     The shot travels as two points: [500 + 1000*dx, 700 + 1000*dy, 0] the aim, [1000*power, 0, 1] the power. */
+  const SNKPAD = { x0: 55.5, y0: 190, s: 0.5 };                // table mm -> pad units (top-down view)
+  const toPad = (x, y) => [SNKPAD.x0 + x * SNKPAD.s, SNKPAD.y0 + y * SNKPAD.s];
+  const fromPad = (px, py) => [(px - SNKPAD.x0) / SNKPAD.s, (py - SNKPAD.y0) / SNKPAD.s];
+  const COLOURS = ['yellow', 'green', 'brown', 'blue', 'pink', 'black'];
   function snkSetup(r) {
-    // a red somewhere sensible, a pocket it can go in, and the cue ball behind it at a fair angle
-    const pockets = [0, 1, 2, 3, 4, 5];
-    for (let tries = 0; tries < 50; tries++) {
-      const pi = pockets[Math.floor(r() * 6)];
-      const P = POCKETS[pi];
-      const ox = 260 + r() * (SNK.W - 520), oy = 700 + r() * (SNK.L - 1400);
-      // direction from the object ball to the pocket
-      let ux = P.x - ox, uy = P.y - oy; const ud = Math.sqrt(ux * ux + uy * uy); ux /= ud; uy /= ud;
-      if (ud < 300 || ud > 1100) continue;
-      if (!P.corner && Math.abs(uy) > 0.75) continue;    // middle pockets only take balls coming across
-      // cue ball: behind the line of the pot, cut up to about 35 degrees, 300 to 800 mm away
-      const cut = (r() - 0.5) * 1.1, back = 230 + r() * 330;
-      const bx = -ux + cut * -uy, by = -uy + cut * ux; const bd = Math.sqrt(bx * bx + by * by);
-      const cx = ox + bx / bd * back, cy = oy + by / bd * back;
-      if (cx < 80 || cx > SNK.W - 80 || cy < 80 || cy > SNK.L - 80) continue;
-      const par = { kind: 'snooker', cue: [Math.round(cx), Math.round(cy)], obj: [Math.round(ox), Math.round(oy)], pocket: pi };
-      // only a layout that can be potted at a normal weight
+    const R = SNK.R, H = SNK.L / 2;
+    for (let tries = 0; tries < 400; tries++) {
+      const pi = Math.floor(r() * 4), P = POCKETS[pi];       // corners at the top, middles at the bottom of the view
+      // the red: 180 to 480 mm out from the pocket, on a line the pocket will take
+      const dist = 180 + r() * 300;
+      let ux, uy;
+      if (P.corner) { const a = 0.25 + r() * 0.5; ux = P.x === 0 ? a : -a; uy = 1 - Math.abs(ux) * 0.6; }
+      else { ux = P.x === 0 ? 1 : -1; uy = (r() - 0.5) * 0.9; }
+      let ul = Math.sqrt(ux * ux + uy * uy); ux /= ul; uy /= ul;
+      const ox = P.x + ux * dist, oy = P.y + uy * dist;
+      if (ox < 90 || ox > SNK.W - 90 || oy < 90 || oy > H - 90) continue;
+      // the white: well away, somewhere in the half
+      const cx = 140 + r() * (SNK.W - 280), cy = 160 + r() * (H - 320);
+      const dx = ox - cx, dy = oy - cy, dd = Math.sqrt(dx * dx + dy * dy);
+      if (dd < 650) continue;
+      // the colour: on the straight line from the white to the red, a little off dead centre
+      const f = 0.4 + r() * 0.25, off = (r() - 0.5) * 18;
+      const bx = cx + dx * f - dy / dd * off, by = cy + dy * f + dx / dd * off;
+      const par = { kind: 'snooker', cue: [Math.round(cx), Math.round(cy)], obj: [Math.round(ox), Math.round(oy)], block: [Math.round(bx), Math.round(by)], col: COLOURS[Math.floor(r() * 6)], pocket: pi };
+      // fair but not easy: a few lines pot it at a sensible weight, and the straight line doesn't
       let ways = 0;
-      for (let dx = -300; dx <= 300 && ways < 3; dx += 6) if (snkSimulate(par, [[500, 800, 0], [500 + dx, 1000, 400]]).hit) ways++;
-      if (ways >= 3) return par;
+      for (const a of snkCandidates(par)) if (snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.62), true).hit && ++ways > 30) break;
+      if (ways >= 3 && ways <= 30) return par;
     }
-    return { kind: 'snooker', cue: [889, 1400], obj: [889, 2400], pocket: 5 };
+    return { kind: 'snooker', cue: [900, 1200], obj: [300, 260], block: [640, 820], col: 'blue', pocket: 0 };
   }
-  // the camera looks from behind the cue ball along the line to the red
-  function snkView(par) {
-    let ax = par.obj[0] - par.cue[0], ay = par.obj[1] - par.cue[1]; const d = Math.sqrt(ax * ax + ay * ay); ax /= d; ay /= d;
-    return { ax, ay, px: ay, py: -ax };   // forward, and right
+  /* Aims worth trying: off a cushion (with the cushion's 0.75 bounce) to somewhere near the red. Cheap geometry first. */
+  function snkCandidates(par) {
+    const out = [], R = SNK.R;
+    for (let k = 0; k < 1440; k++) {
+      const a = k / 1440 * 6.2831853, fx = Math.cos(a), fy = Math.sin(a), g = snkGuide(par, fx, fy);
+      if (g.ghost) continue;
+      const w = g.pts[1];
+      let rx = fx, ry = fy;
+      if (w[0] <= R + 0.5 || w[0] >= SNK.W - R - 0.5) rx = -fx * 0.75; else ry = -fy * 0.75;
+      const rl = Math.sqrt(rx * rx + ry * ry); rx /= rl; ry /= rl;
+      const ox = par.obj[0] - w[0], oy = par.obj[1] - w[1], along = ox * rx + oy * ry;
+      if (along > 0 && Math.abs(ox * ry - oy * rx) < 2 * R + 40) out.push(a);
+    }
+    return out;
   }
+  function snkPts(dx, dy, power) { return [[Math.round(500 + 1000 * dx), Math.round(700 + 1000 * dy), 0], [Math.round(1000 * power), 0, 1]]; }
   function snkShot(par, pts) {
-    // drag back from the cue ball: the drag sets aim (pull left to send it right) and power (length)
-    const a = pts[0], b = pts[pts.length - 1];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
-    if (dy < 25) return null;
-    const v = snkView(par);
-    const turn = Math.max(-0.15, Math.min(0.15, -dx * 0.00052));   // fine: about a sixtieth of a degree per pad unit across
-    let fx = v.ax + v.px * turn, fy = v.ay + v.py * turn; const fd = Math.sqrt(fx * fx + fy * fy); fx /= fd; fy /= fd;
-    const pull = Math.min(520, Math.sqrt(dx * dx + dy * dy));
-    const speed = 300 + pull * 7.2;        // mm/s, up to about 4 m/s
-    return { fx, fy, speed, pull, turn };
+    if (!pts || pts.length < 2) return null;
+    let fx = (pts[0][0] - 500) / 1000, fy = (pts[0][1] - 700) / 1000;
+    const fd = Math.sqrt(fx * fx + fy * fy); if (fd < 0.2) return null;
+    fx /= fd; fy /= fd;
+    const power = Math.max(0, Math.min(1, pts[1][0] / 1000));
+    if (power < 0.03) return null;
+    return { fx, fy, power, speed: 450 + power * 3300 };     // mm/s
   }
-  function snkSimulate(par, pts) {
-    const sh = pts && snkShot(par, pts);
+  /* What the aim line shows while lining up: from the white to the first cushion or ball, and a short way after. */
+  function snkGuide(par, fx, fy) {
+    const R = SNK.R, balls = [par.obj, par.block];
+    let best = 1e9, hitBall = null;
+    for (const b of balls) {
+      const ox = b[0] - par.cue[0], oy = b[1] - par.cue[1], along = ox * fx + oy * fy, perp = Math.abs(ox * fy - oy * fx);
+      if (along > 0 && perp < 2 * R) { const d = along - Math.sqrt(4 * R * R - perp * perp); if (d < best) { best = d; hitBall = b; } }
+    }
+    let wall = 1e9, nx = 0, ny = 0;
+    if (fx > 0) { const d = (SNK.W - R - par.cue[0]) / fx; if (d < wall) { wall = d; nx = -1; ny = 0; } }
+    if (fx < 0) { const d = (R - par.cue[0]) / fx; if (d < wall) { wall = d; nx = 1; ny = 0; } }
+    if (fy > 0) { const d = (SNK.L - R - par.cue[1]) / fy; if (d < wall) { wall = d; nx = 0; ny = -1; } }
+    if (fy < 0) { const d = (R - par.cue[1]) / fy; if (d < wall) { wall = d; nx = 0; ny = 1; } }
+    if (best < wall) return { pts: [par.cue, [par.cue[0] + fx * best, par.cue[1] + fy * best]], ghost: [par.cue[0] + fx * best, par.cue[1] + fy * best] };
+    const a = [par.cue[0] + fx * wall, par.cue[1] + fy * wall];
+    const rx = nx ? -fx : fx, ry = ny ? -fy : fy, stub = Math.min(260, wall * 0.3);
+    return { pts: [par.cue, a, [a[0] + rx * stub, a[1] + ry * stub]], ghost: null };
+  }
+  function snkSimulate(par, pts, quick) {
+    const sh = snkShot(par, pts);
     const balls = [{ x: par.cue[0], y: par.cue[1], vx: 0, vy: 0, in: null }, { x: par.obj[0], y: par.obj[1], vx: 0, vy: 0, in: null }];
-    if (!sh) return { kind: 'snooker', hit: false, outcome: 'nothing', close: false, frames: [[balls[0].x, balls[0].y, balls[1].x, balls[1].y]], why: 'Never let go.' };
+    if (par.block) balls.push({ x: par.block[0], y: par.block[1], vx: 0, vy: 0, in: null });
+    const snap = () => { const f = []; for (const b of balls) f.push(Math.round(b.x), Math.round(b.y), b.in ? 1 : 0); return f; };
+    if (!sh) return { kind: 'snooker', hit: false, outcome: 'nothing', close: false, frames: [snap()], why: 'Never struck it.', key: 0 };
     balls[0].vx = sh.fx * sh.speed; balls[0].vy = sh.fy * sh.speed;
     const R = SNK.R, dt = 1 / 600, frames = [];
-    let contact = false, rattle = 0, jawHits = 0, t = 0, keyPot = null, keyJaw = null, keyNear = null, nearD = 1e9;
+    let first = null, cushionsFirst = 0, rattle = 0, keyPot = null, keyJaw = null, keyNear = null, nearD = 1e9;
     const TP = POCKETS[par.pocket];
-    for (let i = 0; i < 600 * 8; i++) {
-      t += dt;
+    for (let i = 0; i < 600 * 9; i++) {
       for (const b of balls) {
         if (b.in) continue;
         const sp = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
-        if (sp > 0) { const ns = Math.max(0, sp - 260 * dt); b.vx *= ns / sp; b.vy *= ns / sp; }
+        if (sp > 0) { const ns = Math.max(0, sp - 240 * dt); b.vx *= ns / sp; b.vy *= ns / sp; }
         b.x += b.vx * dt; b.y += b.vy * dt;
-        // jaws
         for (const j of JAWS) {
           const jx = b.x - j.x, jy = b.y - j.y, jd = Math.sqrt(jx * jx + jy * jy), m = R + SNK.jawR;
           if (jd < m && jd > 0) {
             const nx = jx / jd, ny = jy / jd, vn = b.vx * nx + b.vy * ny;
-            if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; jawHits++; if (b === balls[1]) { rattle++; if (keyJaw == null) keyJaw = frames.length; } }
+            if (vn < 0) { b.vx -= 1.6 * vn * nx; b.vy -= 1.6 * vn * ny; if (b === balls[1]) { rattle++; if (keyJaw == null) keyJaw = frames.length; } }
             b.x = j.x + nx * m; b.y = j.y + ny * m;
           }
         }
         const pk = potted(b.x, b.y);
         if (pk) { b.in = pk; b.vx = 0; b.vy = 0; if (b === balls[1] && keyPot == null) keyPot = frames.length; continue; }
-        // cushions, except across a pocket mouth
         if (!nearPocket(b.x, b.y)) {
-          if (b.x < R) { b.x = R; b.vx = -b.vx * 0.72; }
-          if (b.x > SNK.W - R) { b.x = SNK.W - R; b.vx = -b.vx * 0.72; }
-          if (b.y < R) { b.y = R; b.vy = -b.vy * 0.72; }
-          if (b.y > SNK.L - R) { b.y = SNK.L - R; b.vy = -b.vy * 0.72; }
-        } else {
-          // inside the pocket throat: keep it on the table side of the pocket's back
-          if (b.x < -30 || b.x > SNK.W + 30 || b.y < -30 || b.y > SNK.L + 30) { b.in = nearPocket(b.x, b.y) || POCKETS[0]; b.vx = b.vy = 0; }
-        }
+          let bounced = false;
+          if (b.x < R) { b.x = R; b.vx = -b.vx * 0.75; bounced = true; }
+          if (b.x > SNK.W - R) { b.x = SNK.W - R; b.vx = -b.vx * 0.75; bounced = true; }
+          if (b.y < R) { b.y = R; b.vy = -b.vy * 0.75; bounced = true; }
+          if (b.y > SNK.L - R) { b.y = SNK.L - R; b.vy = -b.vy * 0.75; bounced = true; }
+          if (bounced && b === balls[0] && !first) cushionsFirst++;
+        } else if (b.x < -30 || b.x > SNK.W + 30 || b.y < -30 || b.y > SNK.L + 30) { b.in = nearPocket(b.x, b.y) || POCKETS[0]; b.vx = b.vy = 0; }
       }
-      // ball on ball: equal weights, an even knock along the line of centres
-      const A = balls[0], B = balls[1];
-      if (!A.in && !B.in) {
+      for (let a = 0; a < balls.length; a++) for (let c = a + 1; c < balls.length; c++) {
+        const A = balls[a], B = balls[c]; if (A.in || B.in) continue;
         const dx = B.x - A.x, dy = B.y - A.y, d = Math.sqrt(dx * dx + dy * dy);
         if (d < 2 * R && d > 0) {
-          const nx = dx / d, ny = dy / d;
-          const rel = (A.vx - B.vx) * nx + (A.vy - B.vy) * ny;
-          if (rel > 0) { const k = rel * 0.97; A.vx -= k * nx; A.vy -= k * ny; B.vx += k * nx; B.vy += k * ny; contact = true; }
+          const nx = dx / d, ny = dy / d, rel = (A.vx - B.vx) * nx + (A.vy - B.vy) * ny;
+          if (rel > 0) { const k = rel * 0.97; A.vx -= k * nx; A.vy -= k * ny; B.vx += k * nx; B.vy += k * ny; if (a === 0 && !first) first = c === 1 ? 'red' : 'colour'; }
           const push = (2 * R - d) / 2; A.x -= nx * push; A.y -= ny * push; B.x += nx * push; B.y += ny * push;
         }
       }
+      const B = balls[1];
       if (!B.in) { const nd = (B.x - TP.x) * (B.x - TP.x) + (B.y - TP.y) * (B.y - TP.y); if (nd < nearD) { nearD = nd; keyNear = frames.length; } }
-      if (i % 10 === 0) frames.push([A.x, A.y, B.x, B.y, A.in ? 1 : 0, B.in ? 1 : 0]);
-      const moving = balls.some(b => !b.in && (b.vx * b.vx + b.vy * b.vy) > 1);
-      if (!moving && i > 30) break;
+      if (i % 10 === 0) frames.push(snap());
+      if (i > 30 && !balls.some(b => !b.in && (b.vx * b.vx + b.vy * b.vy) > 1)) break;
+      if (quick && (first === 'colour' || (B.in && !balls[0].in && balls[0].vx * balls[0].vx + balls[0].vy * balls[0].vy < 250000))) break;   // decided, for a quick look only
     }
-    const A = balls[0], B = balls[1];
-    frames.push([A.x, A.y, B.x, B.y, A.in ? 1 : 0, B.in ? 1 : 0]);
-    const objIn = !!B.in, cueIn = !!A.in;
-    const P = POCKETS[par.pocket];
-    const hit = B.in === P && !cueIn;
+    frames.push(snap());
+    const A = balls[0], B = balls[1], P = POCKETS[par.pocket];
     const left = Math.sqrt((B.x - P.x) * (B.x - P.x) + (B.y - P.y) * (B.y - P.y));
-    let outcome, why, close = false;
-    if (hit) { outcome = rattle ? 'rattlein' : 'potted'; why = rattle ? 'Rattled... and in!' : 'Potted.'; close = rattle > 0; }
-    else if (objIn && !cueIn) { outcome = 'wrongpocket'; why = 'In, but the wrong pocket.'; close = true; }
-    else if (objIn && cueIn) { outcome = 'inoff'; why = 'Potted, but the white went in too.'; close = true; }
-    else if (!contact) { outcome = 'missed'; why = 'Missed the red altogether.'; }
+    let outcome, why, close = false, hit = false;
+    if (first === 'colour') { outcome = 'foul'; why = 'Hit the ' + (par.col || 'colour') + ' first. Foul.'; close = !!B.in; }
+    else if (!first) { outcome = 'missed'; why = cushionsFirst ? 'Off the cushion... and missed the red.' : 'Missed the red altogether.'; }
+    else if (B.in === P && !A.in) { hit = true; outcome = rattle ? 'rattlein' : 'potted'; why = rattle ? 'Rattled... and in!' : cushionsFirst ? 'Off the cushion and in. Lovely.' : 'Potted.'; close = rattle > 0; }
+    else if (B.in && A.in) { outcome = 'inoff'; why = 'Potted, but the white went in too.'; close = true; }
+    else if (B.in) { outcome = 'wrongpocket'; why = 'In, but the wrong pocket.'; close = true; }
     else if (rattle) { outcome = 'rattle'; why = 'Rattled in the jaws. Stayed out.'; close = true; }
-    else { outcome = 'out'; why = left < 160 ? 'Just wide.' : 'Nowhere near.'; close = left < 160; }
+    else { outcome = 'out'; why = left < 160 ? (sh.power < 0.3 ? 'Not enough on it.' : 'Just wide.') : 'Nowhere near.'; close = left < 160; }
     const key = Math.min(frames.length - 1, keyPot != null ? keyPot : keyJaw != null ? keyJaw + 4 : keyNear != null ? keyNear : frames.length - 1);
-    return { kind: 'snooker', hit, outcome, close, frames, why, key, shot: { fx: sh.fx, fy: sh.fy, pull: sh.pull } };
+    return { kind: 'snooker', hit, outcome, close, frames, why, key, shot: { fx: sh.fx, fy: sh.fy, power: sh.power } };
   }
 
   /* ---------------- one entry point ---------------- */
@@ -435,22 +471,21 @@
     }
     if (par.kind === 'darts') {
       let ax = 0, ay = 0;
-      if (par.target.type === 'bed') { const e1 = EDGE[par.target.seg], e2 = EDGE[(par.target.seg + 1) % 20]; ax = (e1[0] + e2[0]) * 60; ay = (e1[1] + e2[1]) * 60; }
-      ax += g() * (55 - 22 * sk); ay += g() * (75 - 35 * sk);
-      const p = 0.4 + (ay + 290) * 0.9 / 660;
-      const s0 = dartProject(0, DART.throwY, 0), b = dartProject(0, DART.boardY, DART.dist);
-      return flick(ax * b[2] / (s0[1] - b[1]), 3.2 * p, r);
+      if (par.target.type === 'bed') { const e1 = EDGE[par.target.seg], e2 = EDGE[(par.target.seg + 1) % 20]; const mx = e1[0] + e2[0], my = e1[1] + e2[1], m = Math.sqrt(mx * mx + my * my); ax = mx / m * 133; ay = my / m * 133; }
+      ax += g() * (52 - 34 * sk); ay += g() * (58 - 38 * sk);
+      const c = dartProject(0, DART.boardY, DART.dist), ex = Math.round(c[0] + ax * c[2]), ey = Math.round(c[1] - ay * c[2]);
+      const sx = 500 + Math.round(g() * 30), sy = 1250, n = 8, dur = 150 + Math.floor(r() * 60), pts = [];
+      for (let k = 0; k <= n; k++) { const u = k / n; pts.push([Math.round(sx + (ex - sx) * u), Math.round(sy + (ey - sy) * u), Math.round(dur * u)]); }
+      return pts;
     }
-    // snooker: find the line that pots it, then miss it by a bit
-    const hits = [];
-    for (let dx = -300; dx <= 300; dx += 6) if (snkSimulate(par, [[500, 800, 0], [500 + dx, 1000, 400]]).hit) hits.push(dx);
-    const aim = hits.length ? hits[Math.floor(hits.length / 2)] : 0;
-    const len = 200 + g() * (60 - 35 * sk);
-    return [[500, 800, 0], [Math.round(500 + aim + g() * (30 - 19 * sk)), Math.round(800 + Math.max(40, len)), 400]];
+    // snooker: find the lines that pot it, take one, and miss it by a bit
+    const hits = snkCandidates(par).filter(a => snkSimulate(par, snkPts(Math.cos(a), Math.sin(a), 0.62), true).hit);
+    const a = (hits.length ? hits[Math.floor(r() * hits.length)] : r() * 6.28) + g() * (0.006 - 0.0042 * sk);
+    return snkPts(Math.cos(a), Math.sin(a), Math.max(0.2, Math.min(1, 0.62 + g() * (0.2 - 0.12 * sk))));
   }
 
-  const api = { PAD_W, PAD_H, LIMIT, KINDS, PEN, DART, SNK, POCKETS, JAWS, RINGS, NUMBERS, EDGE, setup, simulate, botSwipe, cleanSwipe, readSwipe,
-    penProject, dartProject, snkView, snkShot, scoreAt, segmentOf, inTarget };
+  const api = { PAD_W, PAD_H, LIMIT, LIMITS, KINDS, SNKPAD, toPad, fromPad, snkPts, snkGuide, boardFromPad, PEN, DART, SNK, POCKETS, JAWS, RINGS, NUMBERS, EDGE, setup, simulate, botSwipe, cleanSwipe, readSwipe,
+    penProject, dartProject, snkShot, scoreAt, segmentOf, inTarget };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else { root.AT = root.AT || {}; root.AT.minigames = api; }
 })(typeof window !== 'undefined' ? window : globalThis);
