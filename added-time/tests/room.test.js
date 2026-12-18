@@ -294,16 +294,16 @@ ok(categoriesNeeded(2) === 8 && categoriesNeeded(3) === 12 && categoriesNeeded(4
     const others = [0, 1, 2].filter(j => j !== h);
     ok(room.act(h, 'varVote', [true]).ok === false, 'you cannot vote on your own');
     others.forEach(j => room.act(j, 'varVote', [true]));
-    ok(G.phase === 'flight' && G.seats[h].varLog.length === 1, 'all yes: the answer stands and the ball moves on');
+    ok(G.phase === 'flight' && G.seats[h].varLog.length === 1 && G.seats[h].cards === 0, 'all yes: the answer stands, no card, and the ball moves on');
   }
-  // two wrong answers on a topic and it changes
+  // a wrong answer: a card and a new topic
   {
     const { room, G, h } = setup('HHH', 48);
     G.seats.forEach(x => { x.varUsed = true; });
-    const n = G.round.n; room.act(h, 'submit', ['zzqx nonsense']);
+    const n = G.round.n, cards = G.seats[h].cards; room.act(h, 'submit', ['zzqx nonsense']);
+    ok(G.seats[h].cards === cards + 1, 'a wrong answer is a card');
     while (G.phase !== 'live') room.tickOnce();
-    room.act(G.holder, 'submit', ['qqzx rubbish']);
-    ok(G.round.n === n + 1, 'two wrong answers: a new topic');
+    ok(G.round.n === n + 1, 'and a new topic');
   }
   // not in the daily (it stays the same for everyone); the hint still works there
   {

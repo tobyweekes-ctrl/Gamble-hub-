@@ -292,14 +292,15 @@
       return true;
     }
 
-    /* A wrong answer: the ball goes on round the table. Two wrong on one topic, and it changes. */
+    /* A wrong answer is a card, the same as being caught by the whistle: a yellow, or a red on your second.
+       Every card brings a new topic. (Built for online tables of real people, where nobody freezes for long.) */
     wrongOut(seat) {
       const rd = this.round;
       this.pending = null; this.phase = 'live';
       rd.wrongBy.add(seat); rd.wrongs++;
-      const j = this.nextFrom(seat, this.dir);
-      if (rd.wrongs >= 2) { this.emit('swap', { seat: j, wrongs: 2 }); this.swapTopic(j); return; }
-      this.passTo(j);
+      this.holder = seat;
+      this.emit('wrongCard', { seat });
+      this.whistle();
     }
 
     /* A fresh topic straight away, with the ball staying where it is. */

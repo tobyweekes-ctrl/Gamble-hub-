@@ -129,6 +129,7 @@
         case 'round': out.rtype = ev.rtype; out.cat = catView(ev.cat); break;
         case 'reject': if (mine) out.canVar = !!ev.canVar; break;
         case 'ambiguous': if (mine) out.options = ev.options.slice(); else delete out.text; break;
+        case 'wrongCard': break;
         case 'nutmeg': if (mine) out.options = ev.options.slice(); break;
         case 'hint': if (mine) out.hint = ev.hint; break;                   // a hint is for the person who used it
         case 'pick': if (mine) out.options = ev.options.map(catView); break;

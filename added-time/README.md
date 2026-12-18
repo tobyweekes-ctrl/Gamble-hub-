@@ -26,9 +26,19 @@ added-time/
   tests/people.js       scripted people who only see their seat's messages (used by the tests)
 ```
 
-## Ready for online (not built yet)
+## Online (server built, phone screens not yet)
 
-The online part isn't built, but the game is split so it can be.
+Online tables are real people only, no computer players. `server/server.js` (Node 20+, one dependency, `ws`) serves the
+page and runs every table itself, so no phone holds the answers or the clock: `cd server && npm install && npm start`
+(port 8080, or `PORT`). One WebSocket per phone at `/ws`: make a table and get a four-letter code, others join with it
+(up to 10), the host starts. Each phone only ever acts for the seat the server gave it. A dropped phone is marked away
+(the Sub covers) and gets its seat back with its token. The message list is at the top of `server.js`.
+`node tests/server.test.js` plays a whole game with three phones over real sockets, including a drop and rejoin.
+Still to build: the phone screens for making and joining a table (the game screen already reads the same messages).
+
+Rules for tables of people: 10 seconds a turn (7 in Quick Feet), topped up on every pass; a wrong answer is a card
+(yellow, then red) and a new topic, unless VAR is called and the rest of the table votes it in.
+
 
 - **Seats.** A table has 2 to 10 seats. Each is a person (`human`) or a computer player (`bot`). A person can drop out
   (`away`): the Sub plays their turns until they come back. Nobody is assumed to be seat 0.

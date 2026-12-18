@@ -265,6 +265,7 @@
       case 'varVote': scene.say(i, e.yes ? 'Yes' : 'No', 'line', 1.6); break;
       case 'varDenied': scene.endVar && scene.endVar(); clearChoices(); log('VAR: decision stands (' + e.yes + '–' + e.no + ').', 'sys'); scene.say('ref', 'No goal', 'line', 1.4); break;
       case 'swap': log('New topic.', 'sys'); break;
+      case 'wrongCard': log(nameOf(i) + ': wrong answer. That\u2019s a card.', 'sys'); break;
       case 'status': {
         scene.setAway(i, e.status === 'away');
         log(nameOf(i) + (e.status === 'away' ? ' has dropped out. The Sub is on.' : ' is back.'), 'sys');
